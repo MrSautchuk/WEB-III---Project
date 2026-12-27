@@ -18,7 +18,7 @@
 
     .fokus-kpi-card:hover {
         transform: translateY(-2px);
-        border-color: rgba(56, 189, 248, 0.42);
+        border-color: rgba(var(--tema-destaque-rgb), 0.42);
     }
 
     .fokus-kpi-icon {
@@ -33,26 +33,23 @@
     }
 
     .fokus-kpi-icon.icon-blue {
-        background: rgba(14, 116, 244, 0.15);
-        border: 1px solid rgba(56, 189, 248, 0.28);
-        color: #0284c7;
+        background: rgba(var(--tema-destaque-rgb), 0.15);
+        border: 1px solid rgba(var(--tema-destaque-rgb), 0.28);
+        color: var(--tema-link);
     }
 
-    html[data-bs-theme="dark"] .fokus-kpi-icon.icon-blue {
-        color: #38bdf8;
-    }
 
     .fokus-kpi-icon.icon-green {
         background: rgba(34, 197, 94, 0.14);
         border: 1px solid rgba(34, 197, 94, 0.28);
-        color: #22c55e;
+        color: var(--tema-sucesso);
     }
 
     .fokus-kpi-green-ball {
         width: 18px;
         height: 18px;
         border-radius: 50%;
-        background: #22c55e;
+        background: var(--tema-sucesso);
         box-shadow: 0 0 12px rgba(74, 222, 128, 0.75);
     }
 
@@ -77,13 +74,10 @@
     }
 
     .fokus-kpi-value.val-green {
-        color: #16a34a;
+        color: var(--tema-sucesso);
         font-size: 1.55rem;
     }
 
-    html[data-bs-theme="dark"] .fokus-kpi-value.val-green {
-        color: #4ade80;
-    }
 
     .fokus-kpi-value.val-text {
         font-size: 1.45rem;
@@ -114,15 +108,12 @@
     }
 
     .fokus-kpi-badge-dot.dot-blue {
-        background: rgba(14, 165, 233, 0.2);
-        border: 1px solid rgba(56, 189, 248, 0.45);
-        box-shadow: 0 0 10px rgba(14, 165, 233, 0.35);
+        background: rgba(var(--tema-destaque-rgb), 0.2);
+        border: 1px solid rgba(var(--tema-destaque-rgb), 0.45);
+        box-shadow: 0 0 10px rgba(var(--tema-destaque-rgb), 0.35);
     }
     .fokus-kpi-badge-dot.dot-blue::after {
-        background: #0284c7;
-    }
-    html[data-bs-theme="dark"] .fokus-kpi-badge-dot.dot-blue::after {
-        background: #38bdf8;
+        background: var(--tema-link);
     }
 
     .fokus-kpi-badge-dot.dot-green {
@@ -131,7 +122,7 @@
         box-shadow: 0 0 10px rgba(34, 197, 94, 0.35);
     }
     .fokus-kpi-badge-dot.dot-green::after {
-        background: #22c55e;
+        background: var(--tema-sucesso);
     }
 
     .fokus-kpi-badge-dot.dot-amber {
@@ -140,7 +131,7 @@
         box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
     }
     .fokus-kpi-badge-dot.dot-amber::after {
-        background: #f59e0b;
+        background: var(--tema-alerta);
     }
 
     /* =====================================================
@@ -166,9 +157,9 @@
         width: 34px;
         height: 34px;
         border-radius: 10px;
-        background: rgba(14, 116, 244, 0.16);
-        border: 1px solid rgba(56, 189, 248, 0.28);
-        color: #0284c7;
+        background: rgba(var(--tema-destaque-rgb), 0.16);
+        border: 1px solid rgba(var(--tema-destaque-rgb), 0.28);
+        color: var(--tema-link);
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -176,9 +167,6 @@
         flex-shrink: 0;
     }
 
-    html[data-bs-theme="dark"] .fokus-panel-header-icon {
-        color: #38bdf8;
-    }
 
     .fokus-panel-title {
         font-size: 1.02rem;
@@ -232,20 +220,17 @@
     }
 
     .fokus-mod-card.mod-blue {
-        border-color: rgba(56, 189, 248, 0.3);
-        box-shadow: inset 0 0 22px rgba(14, 165, 233, 0.05);
+        border-color: rgba(var(--tema-destaque-rgb), 0.3);
+        box-shadow: inset 0 0 22px rgba(var(--tema-destaque-rgb), 0.05);
     }
     .fokus-mod-card.mod-blue .fokus-mod-icon {
-        background: rgba(2, 132, 199, 0.18);
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        color: #0284c7;
-    }
-    html[data-bs-theme="dark"] .fokus-mod-card.mod-blue .fokus-mod-icon {
-        color: #38bdf8;
+        background: rgba(var(--tema-destaque-rgb), 0.18);
+        border: 1px solid rgba(var(--tema-destaque-rgb), 0.35);
+        color: var(--tema-link);
     }
     .fokus-mod-card.mod-blue:hover {
-        border-color: #38bdf8;
-        box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+        border-color: var(--tema-link);
+        box-shadow: 0 0 20px rgba(var(--tema-destaque-rgb), 0.2);
         transform: translateY(-2px);
     }
 
@@ -256,10 +241,10 @@
     .fokus-mod-card.mod-green .fokus-mod-icon {
         background: rgba(16, 185, 129, 0.16);
         border: 1px solid rgba(52, 211, 153, 0.35);
-        color: #10b981;
+        color: var(--tema-sucesso);
     }
     .fokus-mod-card.mod-green:hover {
-        border-color: #34d399;
+        border-color: var(--tema-sucesso);
         box-shadow: 0 0 20px rgba(16, 185, 129, 0.2);
         transform: translateY(-2px);
     }
@@ -271,13 +256,10 @@
     .fokus-mod-card.mod-amber .fokus-mod-icon {
         background: rgba(217, 119, 6, 0.18);
         border: 1px solid rgba(251, 191, 36, 0.4);
-        color: #d97706;
-    }
-    html[data-bs-theme="dark"] .fokus-mod-card.mod-amber .fokus-mod-icon {
-        color: #fbbf24;
+        color: var(--tema-alerta);
     }
     .fokus-mod-card.mod-amber:hover {
-        border-color: #fbbf24;
+        border-color: var(--tema-alerta);
         box-shadow: 0 0 24px rgba(245, 158, 11, 0.25);
         transform: translateY(-2px);
     }
@@ -289,13 +271,10 @@
     .fokus-mod-card.mod-cyan .fokus-mod-icon {
         background: rgba(6, 182, 212, 0.18);
         border: 1px solid rgba(34, 211, 238, 0.4);
-        color: #0891b2;
-    }
-    html[data-bs-theme="dark"] .fokus-mod-card.mod-cyan .fokus-mod-icon {
-        color: #22d3ee;
+        color: var(--tema-info);
     }
     .fokus-mod-card.mod-cyan:hover {
-        border-color: #22d3ee;
+        border-color: var(--tema-info);
         box-shadow: 0 0 24px rgba(6, 182, 212, 0.25);
         transform: translateY(-2px);
     }
@@ -372,9 +351,9 @@
 
     .fokus-step-card:hover {
         background: var(--fk-inner-card-hover);
-        border-color: rgba(56, 189, 248, 0.45);
+        border-color: rgba(var(--tema-destaque-rgb), 0.45);
         transform: translateY(-2px);
-        box-shadow: 0 8px 22px rgba(0, 114, 255, 0.15);
+        box-shadow: 0 8px 22px rgba(var(--tema-destaque-rgb), 0.15);
     }
 
     .fokus-step-left {
@@ -388,26 +367,23 @@
         width: 34px;
         height: 34px;
         border-radius: 9px;
-        background: linear-gradient(135deg, #0072ff 0%, #0051cc 100%);
-        color: #ffffff;
+        background: var(--tema-botao);
+        color: var(--tema-sobre-botao);
         font-weight: 700;
         font-size: 0.92rem;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
-        box-shadow: 0 4px 12px rgba(0, 114, 255, 0.35);
+        box-shadow: 0 4px 12px rgba(var(--tema-destaque-rgb), 0.35);
     }
 
     .fokus-step-icon {
         font-size: 1.15rem;
-        color: #0284c7;
+        color: var(--tema-link);
         flex-shrink: 0;
     }
 
-    html[data-bs-theme="dark"] .fokus-step-icon {
-        color: #60a5fa;
-    }
 
     .fokus-step-title {
         font-size: 0.9rem;

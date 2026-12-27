@@ -37,7 +37,7 @@ PUBLICAS = {
 }
 SO_LOGIN = {                                                         # sem permissão na matriz: valem para qualquer perfil
     'schema', 'swagger-ui', 'redoc', 'home',
-    'password_change', 'admin_password_change', 'site:tema_alternar',  # claro/escuro é livre; o modelo exige permissão
+    'password_change', 'admin_password_change', 'site:iluminacao',  # claro/escuro é preferência de cada pessoa
     'accounts:seguranca', 'accounts:senha_trocar', 'accounts:sessoes_encerrar', 'accounts:retomar',
     'accounts:mfa_verificar', 'accounts:mfa_cadastrar', 'accounts:mfa_codigos', 'accounts:mfa_codigos_novos',
     'accounts:mfa_trocar',                                           # a própria conta
@@ -271,7 +271,7 @@ class SeparacaoEntreLojasTests(BaseDuasLojas):
         ConfigTema.objects.all().delete()
         geral = ConfigTema.objects.create(loja=None, modelo='T01')
         entrar(self.client, self.a['ADMIN'].usuario)
-        self.client.post(reverse('site:tema_alternar'), {'modelo': 'T05'})
+        self.client.post(reverse('site:aparencia'), {'modelo': 'T05', 'tom': 'claro'})
         geral.refresh_from_db()
         self.assertEqual(geral.modelo, 'T01')
         self.assertEqual(ConfigTema.get_tema_ativo(self.a['loja']).modelo, 'T05')

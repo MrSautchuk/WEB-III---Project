@@ -15,6 +15,9 @@ urlpatterns = [
     # Rota pública institucional / landing page (Doc ① §11.1)
     path('apresentacao/', views.LandingPageView.as_view(), name='landing'),
 
-    # Rota autenticada para alternância entre os 10 modelos canônicos e personalização (Doc ① §11.6 a §11.9)
-    path('tema/alternar/', views.AlternarTemaView.as_view(), name='tema_alternar'),
+    # Tela de escolha do tema da loja, com prévia ao vivo (Doc ① §11.12)
+    path('aparencia/', views.AparenciaView.as_view(), name='aparencia'),
+
+    # Preferência de cada pessoa: Claro, Escuro ou o tom da loja
+    path('tema/iluminacao/', views.IluminacaoView.as_view(), name='iluminacao'),
 ]

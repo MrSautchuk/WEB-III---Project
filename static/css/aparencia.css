@@ -1,0 +1,38 @@
+/* Os códigos foram gerados com auxilio de I.A. */
+/* Tela Aparência. As cores da prévia chegam pelas variáveis --p-*, definidas em aparencia.js */
+.ap-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .5rem; }
+.ap-grade-tons { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ap-opcao { display: flex; flex-direction: column; border: 2px solid var(--tema-borda-campo); border-radius: .5rem; padding: 0 0 .4rem;
+            overflow: hidden; background: var(--tema-superficie); color: var(--tema-escrita); font-size: .8rem; line-height: 1.25; }
+.ap-opcao strong { font-weight: 500; padding: 0 .35rem; }
+.ap-opcao[aria-pressed="true"] { border-color: var(--tema-link); box-shadow: 0 0 0 2px var(--tema-link); }
+.ap-opcao[aria-pressed="true"] strong { font-weight: 700; }
+.ap-opcao:focus-visible, .ap-faixa-cor:focus-visible { outline: 3px solid var(--tema-link); outline-offset: 3px; }
+.ap-faixa { display: flex; height: 1.4rem; margin-bottom: .35rem; }
+.ap-faixa i { flex: 1; }
+.ap-opcao-menor { font-size: .72rem; }
+.ap-opcao-menor .ap-faixa { height: .9rem; }
+.ap-amostra { width: 1.9rem; height: 1.9rem; border-radius: .4rem; border: 1px solid var(--tema-borda-campo); flex-shrink: 0; }
+.ap-faixa-cor { appearance: none; width: 100%; height: 1rem; border-radius: .5rem; border: 1px solid var(--tema-borda-campo); cursor: pointer; }
+.ap-faixa-cor::-webkit-slider-thumb { appearance: none; width: .8rem; height: 1.6rem; border-radius: .3rem; background: #fff; border: 2px solid #1a202c; }
+.ap-faixa-cor::-moz-range-thumb { width: .6rem; height: 1.4rem; border-radius: .3rem; background: #fff; border: 2px solid #1a202c; }
+.ap-hex { color: var(--tema-escrita); }
+.ap-aviso { min-height: 2.6rem; }
+
+.ap-previa { display: flex; min-height: 330px; border: 1px solid var(--tema-borda-campo); border-radius: .6rem; overflow: hidden; }
+.ap-previa nav { width: 128px; flex-shrink: 0; padding: .9rem .6rem; background: var(--p-barra); color: var(--p-sobre-barra); }
+.ap-previa nav button { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid transparent;
+                        color: var(--p-sobre-barra-suave); padding: .35rem .5rem; margin-top: .25rem; }
+.ap-previa nav button[aria-current] { border-color: var(--p-sobre-barra); color: var(--p-sobre-barra); font-weight: 700; }
+.ap-previa > div { flex: 1; min-width: 0; padding: 1rem; background: var(--p-fundo); color: var(--p-escrita); }
+.ap-cartao { background: var(--p-superficie); border: 1px solid var(--p-borda); border-radius: .5rem; padding: 1rem; margin-top: .75rem; }
+.ap-cartao p { color: var(--p-escrita-suave); margin: .25rem 0; }
+.ap-previa .ap-link { color: var(--p-link); text-decoration: underline; }
+.ap-previa .ap-botao { background: var(--p-botao); color: var(--p-sobre-botao); border: 0; border-radius: .4rem; padding: .45rem 1rem; font-weight: 600; margin-top: .75rem; }
+.ap-previa .ap-botao:hover { background: var(--p-botao-hover); }
+.ap-previa .ap-confirma { background: var(--p-sucesso); color: var(--p-superficie); }
+.ap-previa .ap-alerta { border: 1px solid var(--p-alerta); border-left-width: 5px; color: var(--p-alerta); border-radius: .4rem; padding: .5rem .75rem; margin-top: .75rem; }
+.ap-previa table { width: 100%; }
+.ap-previa th, .ap-previa td { padding: .4rem .25rem; border-bottom: 1px solid var(--p-borda); }
+.ap-previa label { display: block; margin-bottom: .5rem; }
+.ap-previa input { display: block; width: 100%; background: var(--p-campo); color: var(--p-escrita); border: 1px solid var(--p-borda-campo); border-radius: .4rem; padding: .4rem .6rem; }

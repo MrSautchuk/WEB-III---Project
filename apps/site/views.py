@@ -5,23 +5,28 @@ POR QUE FAZ:
   - Serve o CSS dinâmico /tema.css sanitizado contra CSS injection.
   - Na rota raiz '/', entrega a página de apresentação (Landing Page) como porta de entrada principal.
   - Oferece a página de apresentação em /apresentacao/ respeitando a política anti-enumeração (§17.2).
-  - Permite aos usuários alternar entre os 10 modelos de catálogo (T01 a T09) e personalizar as 3 cores (T10).
+  - Oferece a tela Aparência: 10 modelos, 6 tons e prévia ao vivo.
 """
 
-from django.http import HttpResponse, Http404, JsonResponse, HttpResponseRedirect
+from django.http import HttpResponse, Http404, JsonResponse
 from django.shortcuts import render, redirect
 from django.views import View
 from django.contrib.auth.decorators import login_not_required
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_GET
 from django.contrib import messages
 from django.conf import settings
 
 from .models import ConfigTema, ConfigSite
-from .utils_tema import gerar_css_tema, PRESETS_MODELOS, validar_cor_hex
+from .forms import TemaForm
+from .utils_tema import dados_da_escolha
 from apps.core.tenancy import get_tenant
 from apps.tenancy.permissions import usuario_is_dev
-from apps.accounts.rbac import tem_funcionalidade, FUNC_SITE_TEMA_EDITAR
+from apps.accounts.rbac import RBACFuncionalidadeRequiredMixin, FUNC_SITE_TEMA_EDITAR
+from apps.accounts.servicos import auditar
+from apps.marketplaces.enums import EventoAuditoriaEnum
 
 
 @login_not_required
@@ -31,16 +36,9 @@ def tema_css_view(request):
     Endpoint público que serve o CSS gerado do tema ativo.
     Garante sanitização estrita de hexadecimais contra CSS injection.
     """
-    tenant = get_tenant(request)
-    config_tema = ConfigTema.get_tema_ativo(loja=tenant)
+    config_tema = ConfigTema.get_tema_ativo(ConfigTema.loja_do_usuario(request))
 
-    css_content = gerar_css_tema(
-        cor_fundos=config_tema.cor_fundos,
-        cor_destaques=config_tema.cor_destaques,
-        cor_escritas=config_tema.cor_escritas
-    )
-
-    response = HttpResponse(css_content, content_type='text/css; charset=utf-8')
+    response = HttpResponse(config_tema.css(), content_type='text/css; charset=utf-8')
     response['Cache-Control'] = 'public, max-age=31536000, immutable'
     return response
 
@@ -82,111 +80,62 @@ class LandingPageView(View):
         })
 
 
-class AlternarTemaView(View):
+class IluminacaoView(View):
+    """Preferência de cada pessoa: Claro, Escuro ou o tom da loja. Não altera o tema de mais ninguém."""
+
+    def post(self, request):
+        escolha = request.POST.get('iluminacao', '')
+        if escolha not in ('light', 'dark', 'loja'):
+            return JsonResponse({'success': False, 'error': 'Opção inválida.'}, status=400)
+        resposta = JsonResponse({'success': True, 'iluminacao': escolha})
+        if escolha == 'loja':
+            request.session.pop('hub_iluminacao', None)
+            resposta.delete_cookie('hub_iluminacao')
+        else:
+            request.session['hub_iluminacao'] = escolha
+            resposta.set_cookie('hub_iluminacao', escolha, max_age=31536000, samesite='Lax')
+        return resposta
+
+
+class AparenciaView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, View):
     """
-    Controla a alternância dos 10 Modelos Canônicos de Design (T01 a T10):
-      - T01 a T09: aplica os tokens do catálogo canônico (Doc ① §11.6).
-      - T10 (Personalizado): recebe e aplica as 3 cores (Fundos, Destaques, Escritas) e eixos de estilo.
-    Persiste a escolha no modelo ConfigTema escopado pelo tenant do usuário ou global.
+    O QUE FAZ: Tela de escolha do tema com prévia ao vivo (Doc ① §11.12). Nada muda até o Aplicar.
+    PERMISSÕES RBAC: site.tema_editar.
+    MULTI-TENANCY: grava só o tema da própria loja; o geral (sem loja) é só do DEV.
     """
-    def post(self, request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return JsonResponse({'error': 'Não autenticado'}, status=403)
+    funcionalidade_requerida = FUNC_SITE_TEMA_EDITAR
 
-        # 1. Trata alternância direta de modo de iluminação (Claro / Escuro / Auto)
-        iluminacao = request.POST.get('iluminacao', '').strip().lower()
-        if iluminacao in ('light', 'dark', 'auto'):
-            request.session['hub_iluminacao'] = iluminacao
-            if request.headers.get('x-requested-with') == 'XMLHttpRequest' or not request.POST.get('modelo'):
-                response = JsonResponse({'success': True, 'iluminacao': iluminacao})
-                response.set_cookie('hub_iluminacao', iluminacao, max_age=31536000, samesite='Lax')
-                return response
+    def dispatch(self, request, *args, **kwargs):
+        self.loja = ConfigTema.loja_do_usuario(request)
+        return super().dispatch(request, *args, **kwargs)
 
-        # Trocar o tema vale para a loja toda e exige permissão; claro/escuro, acima, é preferência de cada pessoa
-        if not tem_funcionalidade(request.user, FUNC_SITE_TEMA_EDITAR):
-            return JsonResponse({'success': False, 'error': 'Seu perfil não pode alterar o tema.'}, status=403)
+    def get(self, request):
+        return self.mostrar(request)
 
-        modelo = request.POST.get('modelo', '').strip().upper()
-        tenant = get_tenant(request)
+    def mostrar(self, request, status=200):
+        atual = ConfigTema.get_tema_ativo(self.loja)
+        dados = {**dados_da_escolha(), 'atual': {'modelo': atual.modelo, 'tom': atual.tom, 'fundos': atual.cor_fundos,
+                                                 'destaques': atual.cor_destaques}}
+        return render(request, 'site/aparencia.html', {'dados': dados, 'atual': atual, 'loja_do_tema': self.loja}, status=status)
 
-        # Localiza ou inicializa o ConfigTema para o escopo
-        config = None
-        if tenant:
-            config = ConfigTema.objects.filter(loja=tenant).first()
-        elif usuario_is_dev(request.user):
-            config = ConfigTema.objects.filter(loja__isnull=True).first()      # o tema global é só do DEV
+    def post(self, request):
+        if not self.loja and not usuario_is_dev(request.user):
+            raise PermissionDenied('Seu usuário não está ligado a uma loja.')
+        antes = ConfigTema.get_tema_ativo(self.loja).resumo()
+        config = ConfigTema.objects.filter(loja=self.loja).first() or ConfigTema(loja=self.loja)
+        if request.POST.get('acao') == 'restaurar':
+            config.restaurar_padrao()
         else:
-            return JsonResponse({'success': False, 'error': 'Seu usuário não está ligado a uma loja.'}, status=403)
-        if not config:
-            config = ConfigTema(loja=tenant)
-
-        sucesso = False
-        mensagem = ""
-
-        if modelo in PRESETS_MODELOS and modelo != 'T10':
-            preset = PRESETS_MODELOS[modelo]
-            config.modelo = modelo
-            config.cor_fundos = preset['fundos']
-            config.cor_destaques = preset['destaques']
-            config.cor_escritas = preset['escritas']
-            config.raio = preset['raio']
-            config.sombra = preset['sombra']
-            config.densidade = preset['densidade']
-            config.movimento = preset['movimento']
-            config.tipografia = preset['tipografia']
-            config.icones = preset['icones']
-            config.save()
-            sucesso = True
-            mensagem = f"Tema alternado com sucesso para {preset['nome']} ({modelo})!"
-            messages.success(request, mensagem)
-
-        elif modelo == 'T10':
-            # Personalizado: 3 cores (com suporte a inputs de texto e fallback para color pickers)
-            cor_fundos = request.POST.get('cor_fundos', '').strip() or request.POST.get('picker_fundos', '').strip()
-            cor_destaques = request.POST.get('cor_destaques', '').strip() or request.POST.get('picker_destaques', '').strip()
-            cor_escritas = request.POST.get('cor_escritas', '').strip() or request.POST.get('picker_escritas', '').strip()
-
-            try:
-                config.modelo = 'T10'
-                config.cor_fundos = validar_cor_hex(cor_fundos, "cor_fundos")
-                config.cor_destaques = validar_cor_hex(cor_destaques, "cor_destaques")
-                config.cor_escritas = validar_cor_hex(cor_escritas, "cor_escritas")
-
-                if 'raio' in request.POST and request.POST['raio']:
-                    config.raio = request.POST['raio']
-                if 'sombra' in request.POST and request.POST['sombra']:
-                    config.sombra = request.POST['sombra']
-                if 'densidade' in request.POST and request.POST['densidade']:
-                    config.densidade = request.POST['densidade']
-
-                config.save()
-                sucesso = True
-                mensagem = "Tema personalizado T10 (3 cores) salvo com sucesso!"
-                messages.success(request, mensagem)
-            except Exception as e:
-                sucesso = False
-                mensagem = f"Erro na validação das cores: {e}"
-                messages.error(request, mensagem)
-                if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-                    return JsonResponse({'success': False, 'error': str(e)}, status=400)
-        else:
-            messages.error(request, f"Modelo de tema '{modelo}' não reconhecido.")
-
-        referer = request.META.get('HTTP_REFERER') or '/'
-        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-            resp = JsonResponse({
-                'success': sucesso,
-                'message': mensagem,
-                'modelo': config.modelo,
-                'versao': config.versao,
-                'cor_fundos': config.cor_fundos,
-                'cor_destaques': config.cor_destaques,
-                'cor_escritas': config.cor_escritas,
-                'redirect_url': referer
-            })
-        else:
-            resp = HttpResponseRedirect(referer)
-
-        if 'hub_iluminacao' in request.session:
-            resp.set_cookie('hub_iluminacao', request.session['hub_iluminacao'], max_age=31536000, samesite='Lax')
-        return resp
+            form = TemaForm(request.POST)
+            if not form.is_valid():
+                messages.error(request, 'Tema não aplicado: escolha um modelo, um tom e cores no formato #RRGGBB.')
+                return self.mostrar(request, status=400)
+            config.aplicar(**form.cleaned_data)
+        config.save()
+        auditar(request, EventoAuditoriaEnum.TEMA_ALTERADO,
+                f'Tema {"da loja " + self.loja.nome if self.loja else "geral"}: de {antes} para {config.resumo()}.')
+        messages.success(request, f'Tema aplicado: {config.resumo()}.')
+        resposta = redirect('site:aparencia')
+        request.session.pop('hub_iluminacao', None)      # senão a preferência Claro/Escuro esconderia o tom aplicado
+        resposta.delete_cookie('hub_iluminacao')
+        return resposta

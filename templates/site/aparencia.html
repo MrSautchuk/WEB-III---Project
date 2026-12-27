@@ -1,0 +1,123 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Aparência — FOKUS{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/aparencia.css' %}?v=20261227">{% endblock %}
+{% block page_title %}Aparência{% endblock %}
+{% block page_subtitle %}Em uso: {{ atual.resumo }}. Nada muda até você aplicar.{% endblock %}
+{% block toolbar_actions %}
+<button type="button" class="btn btn-outline-secondary" id="ap-cancelar">Cancelar</button>
+<form method="post" data-confirmar="Voltar ao tema padrão do sistema?">
+    {% csrf_token %}<input type="hidden" name="acao" value="restaurar">
+    <button class="btn btn-outline-secondary" type="submit">Restaurar padrão</button>
+</form>
+<form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="modelo" id="ap-campo-modelo"><input type="hidden" name="tom" id="ap-campo-tom">
+    <input type="hidden" name="cor_fundos" id="ap-campo-fundos"><input type="hidden" name="cor_destaques" id="ap-campo-destaques">
+    <button class="btn btn-primary" type="submit">Aplicar</button>
+</form>
+{% endblock %}
+
+{% block content %}
+<p class="text-muted">
+    {% if loja_do_tema %}Vale para todas as pessoas da loja {{ loja_do_tema.nome }}.
+    {% else %}Este é o tema geral: vale para o login e para as lojas que não escolheram um próprio.{% endif %}
+</p>
+<div class="card mb-3"><div class="card-body">
+    <h2 class="h6">Tema</h2>
+    <div class="ap-grade" id="ap-modelos"></div>
+    <h2 class="h6 mt-3">Tom</h2>
+    <div class="ap-grade ap-grade-tons" id="ap-tons"></div>
+</div></div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card mb-3"><div class="card-body">
+            <h2 class="h6">Prévia</h2>
+            <div class="ap-previa" id="ap-previa">
+                <nav aria-label="Menu da prévia">
+                    <strong>Menu</strong>
+                    <button type="button" data-ap-ir>Painel</button>
+                    <button type="button" data-ap-ir>Clientes</button>
+                    <button type="button" data-ap-ir>Cadastro</button>
+                </nav>
+                <div>
+                    <section data-ap-tela>
+                        <strong>Painel</strong>
+                        <div class="ap-cartao">
+                            <strong>Cliente Exemplo</strong><p>Texto suave, usado em detalhes</p>
+                            <span class="ap-link">Link do sistema</span><br>
+                            <button type="button" class="ap-botao">Novo pedido</button>
+                        </div>
+                        <div class="ap-cartao"><div class="ap-alerta mt-0"><i class="bi bi-exclamation-triangle"></i> Atenção: estoque baixo em 2 produtos.</div></div>
+                    </section>
+                    <section data-ap-tela hidden>
+                        <strong>Clientes</strong>
+                        <div class="ap-cartao">
+                            <table><thead><tr><th>Nome</th><th>Situação</th></tr></thead><tbody>
+                                <tr><td><span class="ap-link">Cliente Um</span></td><td>Ativo</td></tr>
+                                <tr><td><span class="ap-link">Cliente Dois</span></td><td>Inativo</td></tr>
+                            </tbody></table>
+                            <button type="button" class="ap-botao">Novo cliente</button>
+                        </div>
+                    </section>
+                    <section data-ap-tela hidden>
+                        <strong>Cadastro</strong>
+                        <div class="ap-cartao">
+                            <label>Nome<input value="Cliente Exemplo"></label>
+                            <label>Cidade<input value="São Paulo"></label>
+                            <button type="button" class="ap-botao ap-confirma">Salvar</button>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div></div>
+        <div class="card"><div class="card-body">
+            <h2 class="h6">Contraste</h2>
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Par</th><th class="text-end">Razão</th><th class="text-end">Mínimo</th></tr></thead>
+                <tbody id="ap-contraste"></tbody>
+            </table>
+        </div></div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card mb-3"><div class="card-body">
+            <h2 class="h6" id="ap-titulo"></h2>
+            <div class="d-flex align-items-center gap-2 py-1"><span class="ap-amostra" id="ap-cor-fundo"></span><span class="flex-fill">Fundos</span><code class="ap-hex" id="ap-hex-fundo"></code></div>
+            <div class="d-flex align-items-center gap-2 py-1"><span class="ap-amostra" id="ap-cor-destaque"></span><span class="flex-fill">Destaques</span><code class="ap-hex" id="ap-hex-destaque"></code></div>
+            <div class="d-flex align-items-center gap-2 py-1"><span class="ap-amostra" id="ap-cor-escrita"></span><span class="flex-fill">Escritas</span><code class="ap-hex" id="ap-hex-escrita"></code></div>
+            <div class="d-flex align-items-center gap-2 py-1"><span class="ap-amostra" id="ap-cor-barra"></span><span class="flex-fill">Barras</span><code class="ap-hex" id="ap-hex-barra"></code></div>
+            <p class="small text-muted mt-2 mb-2" id="ap-nota"></p>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="ap-personalizar">Personalizar</button>
+        </div></div>
+        <div id="ap-livre">
+            <div class="card mb-3"><div class="card-body">
+                <h2 class="h6">Fundos</h2>
+                <label class="form-label w-100">Cor<input type="range" class="ap-faixa-cor" id="ap-fh" max="359"></label>
+                <label class="form-label w-100">Intensidade<input type="range" class="ap-faixa-cor" id="ap-fs" max="60"></label>
+                <label class="form-label">Escolher direto<input type="color" class="form-control form-control-color" id="ap-fc"></label>
+            </div></div>
+            <div class="card mb-3"><div class="card-body">
+                <h2 class="h6">Destaques</h2>
+                <label class="form-label w-100">Cor<input type="range" class="ap-faixa-cor" id="ap-dh" max="359"></label>
+                <label class="form-label w-100">Intensidade<input type="range" class="ap-faixa-cor" id="ap-ds" max="100"></label>
+                <label class="form-label w-100">Brilho (a parte listrada não atinge 4,5:1)<input type="range" class="ap-faixa-cor" id="ap-dl" min="5" max="95" step="0.5" aria-describedby="ap-aviso"></label>
+                <p class="ap-aviso small text-muted mb-1" id="ap-aviso" aria-live="polite"></p>
+                <label class="form-label">Escolher direto<input type="color" class="form-control form-control-color" id="ap-dc"></label>
+            </div></div>
+            <div class="card"><div class="card-body">
+                <h2 class="h6">Paletas sugeridas</h2>
+                <div class="ap-grade" id="ap-paletas"></div>
+            </div></div>
+        </div>
+    </div>
+</div>
+{{ dados|json_script:"ap-dados" }}
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ csp_nonce }}" src="{% static 'js/tema-calculo.js' %}?v=20261227"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/aparencia.js' %}?v=20261227"></script>
+{% endblock %}

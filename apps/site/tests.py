@@ -4,48 +4,53 @@ O QUE FAZ: Suíte de testes automatizados de segurança, contraste WCAG 2.1, pre
 POR QUE FAZ: Garante que as proteções arquiteturais e contratos visuais do ecossistema Django funcionem sem regressões.
 """
 
+import json
+import random
+import shutil
+import subprocess
+
 from apps.core.testes_apoio import entrar
-from django.test import TestCase, Client, override_settings
+from django.conf import settings
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 from django.core.exceptions import ValidationError
 from django.contrib.auth.models import User
 
+from . import temas
 from .models import ConfigTema, ConfigSite
-from .utils_tema import (
-    calcular_razao_contraste, validar_cor_hex, validar_contraste_wcag,
-    gerar_css_tema, PRESETS_MODELOS
-)
+from .utils_tema import EIXOS_MODELO, gerar_css_tema, validar_cor_hex
+from apps.catalogo.models import Categoria, Produto
+from apps.marketplaces.models import LogAuditoria
 from apps.tenancy.models import Loja, PerfilUsuario, PapelUsuarioEnum
 
 
 class TemaContrasteESegurancaTests(TestCase):
     """Validações de contraste WCAG 2.1 e blindagem contra injeção de CSS (Doc ① §22.1 item 13)."""
 
-    def test_presets_canonicos_possuem_contraste_valido(self):
-        """Todos os 10 modelos canônicos (T01 a T10) devem cumprir WCAG 2.1 estrito."""
-        for modelo_id, p in PRESETS_MODELOS.items():
-            with self.subTest(modelo=modelo_id):
-                res = validar_contraste_wcag(
-                    cor_fundos=p['fundos'],
-                    cor_destaques=p['destaques'],
-                    cor_escritas=p['escritas'],
-                    modelo=modelo_id
-                )
-                self.assertTrue(res['valido'], f"Modelo {modelo_id} reprovou no teste de contraste")
+    def test_todos_os_modelos_e_paletas_passam_no_contraste(self):
+        casos = [(m, None) for m in temas.MODELOS] + [(temas.LIVRE, v[1:]) for v in temas.PALETAS.values()]
+        casos += [(temas.LIVRE, c) for c in (('#FFFFFF', '#FFFFFF'), ('#000000', '#000000'), ('#FFFF00', '#FFD400'), ('#F0FDF4', '#059669'))]
+        for modelo, livres in casos:
+            for tom in temas.TONS:
+                with self.subTest(modelo=modelo, tom=tom, livres=livres):
+                    self.assertEqual(temas.reprovados(modelo, tom, livres), [])
 
-    def test_contraste_insuficiente_diagnosticado_sem_bloquear(self):
-        """Cores com contraste baixo retornam valido=False de forma consultiva sem lançar ValidationError."""
-        fundo_branco = "#FFFFFF"
-        cinza_muito_claro = "#DDDDDD"
-
-        res = validar_contraste_wcag(
-            cor_fundos=fundo_branco,
-            cor_destaques=cinza_muito_claro,
-            cor_escritas=cinza_muito_claro,
-            modelo='T05'
-        )
-        self.assertFalse(res['valido'])
-        self.assertLess(res['ratio_escritas'], res['min_escritas'])
+    def test_previa_do_navegador_calcula_as_mesmas_cores_do_servidor(self):
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('node não instalado')
+        sorteio = random.Random(7)
+        livres = [v[1:] for v in temas.PALETAS.values()] + [('#FFFFFF', '#000000'), ('#FF0000', '#FFD400'), ('#808080', '#808080')]
+        livres += [tuple(f'#{sorteio.randrange(1 << 24):06X}' for _ in range(2)) for _ in range(40)]
+        casos = [[tom, *par] for par in livres for tom in temas.TONS]
+        codigo = ("const T=require(process.argv[1]);const c=JSON.parse(require('fs').readFileSync(0));"
+                  "console.log(JSON.stringify(c.map(x=>T.cores(...x))))")
+        js = str(settings.BASE_DIR / 'static/js/tema-calculo.js')
+        saida = subprocess.run([node, '-e', codigo, js], input=json.dumps(casos), capture_output=True, text=True, check=True, timeout=60)
+        for (tom, f, d), do_navegador in zip(casos, json.loads(saida.stdout), strict=True):
+            self.assertEqual(do_navegador, temas.cores(temas.LIVRE, tom, (f, d)), (tom, f, d))
 
     def test_rejeicao_estrita_de_css_injection(self):
         """Valores que tentam injetar regras CSS arbitrárias devem ser sumariamente rejeitados."""
@@ -71,7 +76,6 @@ class TemaContrasteESegurancaTests(TestCase):
         self.assertTrue(response['Content-Type'].startswith('text/css'))
         self.assertIn('max-age=31536000', response.get('Cache-Control', ''))
         self.assertIn('--tema-fundo:', response.content.decode('utf-8'))
-        self.assertIn('.btn-primary', response.content.decode('utf-8'))
 
     def test_context_processor_tema_resiliente(self):
         """O context processor deve fornecer tema padrão sem levantar exceção sob qualquer condição."""
@@ -197,70 +201,6 @@ class NavbarOperacionalTests(TestCase):
         self.assertContains(response, 'dev_admin')
         self.assertContains(response, 'Sair do Sistema')
 
-    def test_navbar_contem_10_modelos_de_tema_e_modal_t10(self):
-        """A navbar deve apresentar as opções T01 a T10 e o modal de 3 cores."""
-        entrar(self.client, username="dev_admin", password="DevPassword123!")
-        response = self.client.get('/')
-        self.assertEqual(response.status_code, 200)
-
-        # 10 modelos canônicos
-        self.assertContains(response, 'T01 — Alegre')
-        self.assertContains(response, 'T02 — Sofisticado')
-        self.assertContains(response, 'T03 — Sóbrio')
-        self.assertContains(response, 'T04 — Animado')
-        self.assertContains(response, 'T05 — Profissional')
-        self.assertContains(response, 'T06 — Luxuoso')
-        self.assertContains(response, 'T07 — SoftClean')
-        self.assertContains(response, 'T08 — Noturno')
-        self.assertContains(response, 'T09 — Acessível')
-        self.assertContains(response, 'T10 — Personalizado (3 Cores)')
-
-        # Modal T10
-        self.assertContains(response, 'modalTemaPersonalizado')
-        self.assertContains(response, 'name="cor_fundos"')
-        self.assertContains(response, 'name="cor_destaques"')
-        self.assertContains(response, 'name="cor_escritas"')
-
-    def test_alternar_tema_presets_canonicos(self):
-        """Alternar para T08 Noturno deve persistir no banco e refletir no endpoint /tema.css."""
-        entrar(self.client, username="dev_admin", password="DevPassword123!")
-        response = self.client.post(reverse('site:tema_alternar'), {'modelo': 'T08'}, follow=True)
-        self.assertEqual(response.status_code, 200)
-
-        config = ConfigTema.get_tema_ativo(loja=self.loja)
-        self.assertEqual(config.modelo, 'T08')
-        self.assertEqual(config.cor_fundos, '#12141A')
-        self.assertEqual(config.cor_destaques, '#4FA3FF')
-
-        # O CSS dinâmico deve incorporar as novas cores do T08
-        resp_css = self.client.get(reverse('site:tema_css'))
-        self.assertContains(resp_css, '#4FA3FF')
-        self.assertContains(resp_css, '.navbar-app')
-
-    def test_alternar_tema_t10_personalizado_3_cores(self):
-        """O modelo T10 deve permitir salvar 3 cores personalizadas com validação estrita."""
-        entrar(self.client, username="dev_admin", password="DevPassword123!")
-        dados_t10 = {
-            'modelo': 'T10',
-            'cor_fundos': '#0A0A0F',
-            'cor_destaques': '#00F0FF',
-            'cor_escritas': '#F0F0FF',
-            'raio': 'arredondado',
-            'sombra': 'marcada'
-        }
-        response = self.client.post(reverse('site:tema_alternar'), dados_t10, follow=True)
-        self.assertEqual(response.status_code, 200)
-
-        config = ConfigTema.get_tema_ativo(loja=self.loja)
-        self.assertEqual(config.modelo, 'T10')
-        self.assertEqual(config.cor_fundos, '#0A0A0F')
-        self.assertEqual(config.cor_destaques, '#00F0FF')
-        self.assertEqual(config.cor_escritas, '#F0F0FF')
-        self.assertEqual(config.raio, 'arredondado')
-
-        resp_css = self.client.get(reverse('site:tema_css'))
-        self.assertContains(resp_css, '#00F0FF')
-
     def test_arquivos_estaticos_admin_e_hub_respondem_200(self):
         """Verifica se os arquivos estáticos nativos do Django Admin e do Hub retornam 200."""
         entrar(self.client, username="dev_admin", password="DevPassword123!")
@@ -273,43 +213,129 @@ class NavbarOperacionalTests(TestCase):
         resp_app_js = self.client.get('/static/js/app.js')
         self.assertEqual(resp_app_js.status_code, 200)
 
-    def test_gerar_css_tema_inclui_inversao_para_modo_escuro(self):
-        """A rota /tema.css deve emitir regras separadas para [data-bs-theme='dark'] com inversão."""
-        css = gerar_css_tema(cor_fundos='#F8FAFC', cor_destaques='#1E3A8A', cor_escritas='#0F172A')
-        self.assertIn('[data-bs-theme="light"]', css)
-        self.assertIn('[data-bs-theme="dark"]', css)
-        self.assertIn('#12141A', css)  # Fundo invertido escuro
-        self.assertIn('#FFFFFF', css)  # Escrita invertida clara
 
-    def test_alternar_iluminacao_persiste_em_sessao_e_cookies(self):
-        """Alternar a iluminação para 'dark' deve gravar na sessão e nos cookies."""
-        entrar(self.client, username="dev_admin", password="DevPassword123!")
-        resp = self.client.post(
-            reverse('site:tema_alternar'),
-            {'iluminacao': 'dark'},
-            HTTP_X_REQUESTED_WITH='XMLHttpRequest'
-        )
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(self.client.session.get('hub_iluminacao'), 'dark')
-        self.assertIn('hub_iluminacao', resp.cookies)
-        self.assertEqual(resp.cookies['hub_iluminacao'].value, 'dark')
+class AparenciaTests(TestCase):
+    """Tela de escolha do tema (Doc ① §11.12) e preferência de cada pessoa."""
 
-    def test_alternar_tema_t10_com_fallback_de_pickers(self):
-        """Se cor_fundos vier vazio, deve utilizar o valor de picker_fundos."""
-        entrar(self.client, username="dev_admin", password="DevPassword123!")
-        dados_pickers = {
-            'modelo': 'T10',
-            'picker_fundos': '#FFFBEB',
-            'picker_destaques': '#D97706',
-            'picker_escritas': '#78350F',
-        }
-        resp = self.client.post(reverse('site:tema_alternar'), dados_pickers, follow=True)
-        self.assertEqual(resp.status_code, 200)
+    def setUp(self):
+        self.url = reverse('site:aparencia')
+        self.a = Loja.objects.create(nome='Loja A', slug='a', cnpj='11.111.111/0001-11')
+        self.b = Loja.objects.create(nome='Loja B', slug='b', cnpj='22.222.222/0001-22')
+        self.admin = self._pessoa('admin_a', 'ADMIN', self.a)
+        entrar(self.client, self.admin)
 
-        config = ConfigTema.get_tema_ativo(loja=self.loja)
-        self.assertEqual(config.modelo, 'T10')
-        self.assertEqual(config.cor_fundos, '#FFFBEB')
-        self.assertEqual(config.cor_destaques, '#D97706')
-        self.assertEqual(config.cor_escritas, '#78350F')
+    @staticmethod
+    def _pessoa(nome, papel, loja):
+        u = User.objects.create_user(nome, password='x')
+        PerfilUsuario.objects.create(usuario=u, papel=papel, loja=loja)
+        return u
+
+    def css(self):
+        return self.client.get(reverse('site:tema_css')).content.decode()
+
+    def test_padrao_do_projeto_e_o_azul_no_escuro(self):
+        tema = ConfigTema.get_tema_ativo(self.a)
+        self.assertEqual((tema.modelo, tema.tom, tema.cor_fundos, tema.cor_destaques), ('T10', 'escuro', '#5E7FBF', '#2F7BFF'))
+        self.assertIn('--tema-destaque: #3D84FF;', self.css())
+
+    def test_tela_mostra_todos_os_temas_e_tons_e_o_menu_so_leva_a_ela(self):
+        r = self.client.get(self.url)
+        dados = r.context['dados']
+        self.assertEqual((len(dados['prontos']), len(dados['tons']), len(dados['paletas'])), (9, 6, len(temas.PALETAS)))
+        for trecho in ('Aplicar', 'Cancelar', 'Restaurar padrão', 'ap-personalizar', 'ap-previa', 'js/tema-calculo.js'):
+            self.assertContains(r, trecho)
+        self.assertNotContains(r, 'modalTemaPersonalizado')
+
+    def test_aplicar_modelo_pronto_grava_eixos_audita_e_muda_o_css(self):
+        versao = ConfigTema.get_tema_ativo(self.a).calcular_versao()
+        self.assertRedirects(self.client.post(self.url, {'modelo': 'T01', 'tom': 'tom3'}), self.url)
+        tema = ConfigTema.objects.get(loja=self.a)
+        self.assertEqual((tema.modelo, tema.tom, tema.icones), ('T01', 'tom3', EIXOS_MODELO['T01'][-1]))
+        self.assertNotEqual(tema.versao, versao)
+        self.assertIn(f"--tema-fundo: {temas.cores('T01', 'tom3')['fundo']};", self.css())
+        log = LogAuditoria.objects.filter(evento='TEMA_ALTERADO').get()
+        self.assertIn('T10 Outro, Escuro', log.detalhes)
+        self.assertIn('T01 Profissional, Tom 3', log.detalhes)
+
+    def test_t10_guarda_as_cores_mesmo_passando_por_um_tema_pronto(self):
+        self.client.post(self.url, {'modelo': 'T10', 'tom': 'claro', 'cor_fundos': '#fffbeb', 'cor_destaques': '#D97706'})
+        self.client.post(self.url, {'modelo': 'T08', 'tom': 'escuro', 'cor_fundos': '#000000', 'cor_destaques': '#000000'})
+        tema = ConfigTema.objects.get(loja=self.a)
+        self.assertEqual((tema.modelo, tema.cor_fundos, tema.cor_destaques), ('T08', '#FFFBEB', '#D97706'))
+
+    def test_restaurar_volta_ao_padrao_do_projeto(self):
+        self.client.post(self.url, {'modelo': 'T10', 'tom': 'claro', 'cor_fundos': '#F0FDF4', 'cor_destaques': '#059669'})
+        self.client.post(self.url, {'acao': 'restaurar'})
+        self.assertEqual(ConfigTema.objects.get(loja=self.a).calcular_versao(), ConfigTema().calcular_versao())
+
+    def test_valor_invalido_e_recusado_sem_gravar(self):
+        for dados in ({'modelo': 'T99', 'tom': 'claro'}, {'modelo': 'T01', 'tom': 'x'}, {'modelo': 'T10', 'tom': 'claro'},
+                      {'modelo': 'T10', 'tom': 'claro', 'cor_fundos': 'red;}', 'cor_destaques': '#2F7BFF'}, {}):
+            with self.subTest(dados=dados):
+                self.assertEqual(self.client.post(self.url, dados).status_code, 400)
+        self.assertFalse(ConfigTema.objects.exists())
+
+    def test_uma_loja_nunca_herda_nem_muda_o_tema_de_outra(self):
+        self.client.post(self.url, {'modelo': 'T04', 'tom': 'claro'})
+        self.assertEqual(ConfigTema.get_tema_ativo(self.b).modelo, 'T10')
+        self.assertEqual(ConfigTema.get_tema_ativo(None).modelo, 'T10')
+        entrar(self.client, self._pessoa('admin_b', 'ADMIN', self.b))
+        self.client.post(self.url, {'modelo': 'T07', 'tom': 'claro'})
+        self.assertEqual([ConfigTema.objects.get(loja=x).modelo for x in (self.a, self.b)], ['T04', 'T07'])
+        sem_loja = self._pessoa('admin_sem_loja', 'ADMIN', None)
+        entrar(self.client, sem_loja)
+        self.assertEqual(self.client.post(self.url, {'modelo': 'T04', 'tom': 'claro'}).status_code, 403)
+        self.assertFalse(ConfigTema.objects.filter(loja=None).exists())
+        entrar(self.client, self._pessoa('dev', 'DEV', None))                   # DEV sem loja cuida do tema geral
+        self.client.post(self.url, {'modelo': 'T02', 'tom': 'claro'})
+        self.assertEqual(ConfigTema.objects.get(loja=None).modelo, 'T02')
+        self.assertEqual(ConfigTema.objects.get(loja=self.a).modelo, 'T04')
+
+    def test_avisos_do_topo_sao_so_da_propria_loja(self):
+        for loja in (self.a, self.b):
+            categoria = Categoria.objects.create(loja=loja, nome='Geral', slug='geral')
+            Produto.objects.create(loja=loja, categoria=categoria, sku=f'SKU-{loja.slug}', nome=f'Produto da {loja.nome}', preco=10)
+        entrar(self.client, self._pessoa('admin_b', 'ADMIN', self.b))
+        r = self.client.get('/')
+        avisos = str(r.context['notificacoes_sistema'])
+        self.assertIn('Loja B', avisos)
+        self.assertNotIn('Loja A', avisos)
+        entrar(self.client, self._pessoa('admin_sem_loja', 'ADMIN', None))
+        self.assertEqual(self.client.get(self.url).context['notificacoes_sistema'], [])
+
+    def test_claro_e_escuro_valem_so_para_a_pessoa(self):
+        url = reverse('site:iluminacao')
+        r = self.client.post(url, {'iluminacao': 'light'})
+        self.assertEqual((r.status_code, r.cookies['hub_iluminacao'].value), (200, 'light'))
+        self.assertContains(self.client.get('/'), 'data-tom="claro"')
+        self.assertFalse(ConfigTema.objects.exists())
+        self.assertEqual(self.client.post(url, {'iluminacao': 'x'}).status_code, 400)
+        self.client.post(url, {'iluminacao': 'loja'})
+        self.assertContains(self.client.get('/'), 'data-tom=""')
+        self.client.post(url, {'iluminacao': 'light'})
+        self.client.post(self.url, {'modelo': 'T01', 'tom': 'escuro'})          # aplicar mostra o tom aplicado
+        self.assertContains(self.client.get('/'), 'data-tom=""')
+
+    def test_css_traz_o_tom_da_loja_e_as_duas_preferencias(self):
+        css = gerar_css_tema('T01', 'tom3')
+        for seletor, tom in ((':root {', 'tom3'), (':root[data-tom="claro"] {', 'claro'), (':root[data-tom="escuro"] {', 'escuro')):
+            self.assertIn(f"--tema-fundo: {temas.cores('T01', tom)['fundo']};", css.split(seletor)[1].split('}')[0])
 
 
+class MigracaoDosTemasTests(TransactionTestCase):
+    """T01 e T05 trocaram de lugar: cada loja precisa continuar com o tema que tinha."""
+
+    def test_cada_loja_mantem_o_tema_escolhido(self):
+        antes, depois = [('site', '0001_initial')], [('site', '0002_tema_quatro_cores')]
+        ex = MigrationExecutor(connection)
+        ex.migrate(antes)
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(depois))
+        Antigo = ex.loader.project_state(antes).apps.get_model('site', 'ConfigTema')
+        ids = {m: Antigo.objects.create(modelo=m, cor_fundos='#F0FDF4', cor_destaques='#059669').pk for m in ('T01', 'T05', 'T08', 'T10')}
+        ex = MigrationExecutor(connection)
+        ex.migrate(depois)
+        Novo = ex.loader.project_state(depois).apps.get_model('site', 'ConfigTema')
+        novos = {m: Novo.objects.get(pk=pk) for m, pk in ids.items()}
+        self.assertEqual({m: n.modelo for m, n in novos.items()}, {'T01': 'T05', 'T05': 'T01', 'T08': 'T08', 'T10': 'T10'})
+        self.assertEqual({n.tom for n in novos.values()}, {'escuro'})
+        self.assertEqual((novos['T10'].cor_destaques, novos['T08'].cor_destaques), ('#059669', '#2F7BFF'))

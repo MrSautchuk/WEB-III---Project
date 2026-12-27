@@ -10,23 +10,14 @@ import hashlib
 from django.db import models
 from django.core.exceptions import ValidationError
 from apps.tenancy.models import Loja
+from . import temas
 from .utils_tema import (
-    PRESETS_MODELOS, validar_cor_hex, validar_contraste_wcag,
-    calcular_derivados_tema
+    DESTAQUES_PADRAO, EIXOS, EIXOS_MODELO, FUNDOS_PADRAO, MODELO_PADRAO, NOMES, TOM_PADRAO, VERSAO_CSS,
+    gerar_css_tema, tom_escuro, validar_cor_hex,
 )
 
-CHOICES_MODELOS = [
-    ('T01', 'T01 — Alegre'),
-    ('T02', 'T02 — Sofisticado'),
-    ('T03', 'T03 — Sóbrio'),
-    ('T04', 'T04 — Animado'),
-    ('T05', 'T05 — Profissional (Padrão)'),
-    ('T06', 'T06 — Luxuoso'),
-    ('T07', 'T07 — SoftClean'),
-    ('T08', 'T08 — Noturno'),
-    ('T09', 'T09 — Acessível'),
-    ('T10', 'T10 — Outro (Personalizado)'),
-]
+CHOICES_MODELOS = [(m, f'{m} — {nome}') for m, nome in NOMES.items()]
+CHOICES_TONS = list(temas.TONS.items())
 
 CHOICES_RAIO = [
     ('reto', 'Reto (0)'),
@@ -69,25 +60,20 @@ CHOICES_ICONES = [
 class ConfigTema(models.Model):
     """
     Entidade de persistência do tema ativo (Doc ① §11.12).
-    Armazena as três cores, eixos de estilo e variantes com suporte a tenancy.
+    Guarda modelo, tom e as duas cores do T10. As demais cores são calculadas, nunca gravadas.
     """
     loja = models.ForeignKey(
         Loja, on_delete=models.CASCADE, null=True, blank=True,
         related_name='config_temas', verbose_name="Loja (Tenant)"
     )
     modelo = models.CharField(
-        max_length=5, choices=CHOICES_MODELOS, default='T05',
+        max_length=5, choices=CHOICES_MODELOS, default=MODELO_PADRAO,
         verbose_name="Modelo de Design"
     )
-    cor_fundos = models.CharField(
-        max_length=7, default='#F8FAFC', verbose_name="Cor de Fundos"
-    )
-    cor_destaques = models.CharField(
-        max_length=7, default='#1E3A8A', verbose_name="Cor de Destaques"
-    )
-    cor_escritas = models.CharField(
-        max_length=7, default='#0F172A', verbose_name="Cor de Escritas"
-    )
+    tom = models.CharField(max_length=10, choices=CHOICES_TONS, default=TOM_PADRAO, verbose_name="Tom")
+    # Só valem no T10; nos demais modelos ficam guardadas para quando a pessoa voltar a ele
+    cor_fundos = models.CharField(max_length=7, default=FUNDOS_PADRAO, verbose_name="Cor de Fundos (T10)")
+    cor_destaques = models.CharField(max_length=7, default=DESTAQUES_PADRAO, verbose_name="Cor de Destaques (T10)")
     raio = models.CharField(
         max_length=15, choices=CHOICES_RAIO, default='suave',
         verbose_name="Raio dos Cantos"
@@ -133,56 +119,52 @@ class ConfigTema(models.Model):
         # Validação estrita de formato hexadecimal anti-injection (mantida)
         self.cor_fundos = validar_cor_hex(self.cor_fundos, "cor_fundos")
         self.cor_destaques = validar_cor_hex(self.cor_destaques, "cor_destaques")
-        self.cor_escritas = validar_cor_hex(self.cor_escritas, "cor_escritas")
 
     def save(self, *args, **kwargs):
         # Valida antes de persistir
         self.full_clean()
 
-        # Calcula hash sha256 para versionamento do /tema.css?v=<hash>
-        hash_payload = (
-            f"{self.modelo}-{self.cor_fundos}-{self.cor_destaques}-{self.cor_escritas}-"
-            f"{self.raio}-{self.sombra}-{self.densidade}-{self.movimento}-{self.tipografia}-{self.icones}"
-        )
-        self.versao = hashlib.sha256(hash_payload.encode('utf-8')).hexdigest()[:16]
+        self.versao = self.calcular_versao()
         super().save(*args, **kwargs)
+
+    def calcular_versao(self):
+        """Muda a cada escolha diferente; entra no endereço do /tema.css para renovar o cache."""
+        valores = [VERSAO_CSS, self.modelo, self.tom, self.cor_fundos, self.cor_destaques, *(getattr(self, e) for e in EIXOS)]
+        return hashlib.sha256('-'.join(valores).encode('utf-8')).hexdigest()[:16]
+
+    def css(self):
+        return gerar_css_tema(self.modelo, self.tom, self.cor_fundos, self.cor_destaques)
+
+    @property
+    def escuro(self):
+        return tom_escuro(self.tom)
+
+    def aplicar(self, modelo, tom, cor_fundos=None, cor_destaques=None):
+        """Troca a escolha, com os eixos de estilo do modelo. Não salva."""
+        self.modelo, self.tom = modelo, tom
+        if modelo == temas.LIVRE:
+            self.cor_fundos, self.cor_destaques = cor_fundos, cor_destaques
+        for eixo, valor in zip(EIXOS, EIXOS_MODELO[modelo], strict=True):
+            setattr(self, eixo, valor)
+
+    def restaurar_padrao(self):
+        self.aplicar(MODELO_PADRAO, TOM_PADRAO, FUNDOS_PADRAO, DESTAQUES_PADRAO)
+
+    def resumo(self):
+        cores = f' ({self.cor_fundos}, {self.cor_destaques})' if self.modelo == temas.LIVRE else ''
+        return f'{self.modelo} {NOMES[self.modelo]}, {self.get_tom_display()}{cores}'
+
+    @staticmethod
+    def loja_do_usuario(request):
+        """Loja do perfil da pessoa. Não usa get_tenant: ele devolve a primeira loja a quem não tem uma."""
+        perfil = getattr(getattr(request, 'user', None), 'perfil', None)
+        return getattr(perfil, 'loja', None)
 
     @classmethod
     def get_tema_ativo(cls, loja=None):
-        """
-        Retorna o tema ativo para a loja ou o tema global padrão.
-        Se não existir registro no banco, devolve uma instância não salva com preset T05.
-        """
-        if loja:
-            tema_loja = cls.objects.filter(loja=loja).first()
-            if tema_loja:
-                return tema_loja
-
-        tema_global = cls.objects.filter(loja__isnull=True).first()
-        if tema_global:
-            return tema_global
-
-        tema_qualquer = cls.objects.first()
-        if tema_qualquer:
-            return tema_qualquer
-
-        # Fallback padrão T05 Profissional
-        preset = PRESETS_MODELOS['T05']
-        instancia = cls(
-            modelo='T05',
-            cor_fundos=preset['fundos'],
-            cor_destaques=preset['destaques'],
-            cor_escritas=preset['escritas'],
-            raio=preset['raio'],
-            sombra=preset['sombra'],
-            densidade=preset['densidade'],
-            movimento=preset['movimento'],
-            tipografia=preset['tipografia'],
-            icones=preset['icones'],
-            shell_variante=preset['shell_variante'],
-            versao='t05-default'
-        )
-        return instancia
+        """Tema da loja, senão o geral, senão o padrão do projeto (não salvo). Nunca o de outra loja."""
+        tema = cls.objects.filter(loja=loja).first() if loja else None
+        return tema or cls.objects.filter(loja__isnull=True).first() or cls()
 
 
 class ConfigSite(models.Model):

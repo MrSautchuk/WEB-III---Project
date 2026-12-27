@@ -1,49 +1,37 @@
 /* Os códigos foram gerados com auxilio de I.A. */
         /* =====================================================
-           VARIÁVEIS DE TEMA (ESCURO PADRÃO & CLARO) — FOKUS ADMIN
+           VARIÁVEIS DA CASCA: todas vêm do tema (/tema.css)
            ===================================================== */
-        :root,
-        html[data-bs-theme="dark"] {
-            --fk-bg-body: #030916;
-            --fk-bg-layout: radial-gradient(circle at 20% 0%, rgba(0, 114, 255, 0.12) 0%, transparent 45%),
-                            radial-gradient(circle at 85% 20%, rgba(14, 165, 233, 0.08) 0%, transparent 45%),
-                            linear-gradient(180deg, #040b1a 0%, #020712 100%);
-            --fk-sidebar-bg: linear-gradient(180deg, #050d20 0%, #030815 100%);
-            --fk-sidebar-border: rgba(56, 189, 248, 0.14);
-            --fk-text-main: #ffffff;
-            --fk-text-muted: #7c93b2;
-            --fk-text-nav: #94a3b8;
-            --fk-nav-hover-bg: rgba(30, 58, 138, 0.28);
-            --fk-card-bg: linear-gradient(155deg, rgba(10, 25, 54, 0.92) 0%, rgba(6, 15, 34, 0.95) 100%);
-            --fk-panel-bg: linear-gradient(160deg, rgba(9, 22, 48, 0.9) 0%, rgba(5, 13, 30, 0.94) 100%);
-            --fk-inner-card-bg: rgba(8, 20, 44, 0.85);
-            --fk-inner-card-hover: rgba(14, 34, 72, 0.92);
-            --fk-border-subtle: rgba(56, 189, 248, 0.18);
-            --fk-pill-bg: rgba(9, 22, 48, 0.88);
-            --fk-pill-hover: rgba(16, 36, 74, 0.96);
-            --fk-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-            --fk-divider: rgba(56, 189, 248, 0.12);
+        :root {
+            --fk-bg-body: var(--tema-fundo);
+            --fk-bg-layout: var(--tema-fundo);
+            --fk-sidebar-bg: var(--tema-barra);
+            --fk-sidebar-border: var(--tema-borda);
+            --fk-text-main: var(--tema-escrita);
+            --fk-text-muted: var(--tema-escrita-suave);
+            --fk-text-nav: var(--tema-escrita-suave);
+            --fk-nav-hover-bg: var(--tema-superficie-alt);
+            --fk-card-bg: var(--tema-superficie);
+            --fk-panel-bg: var(--tema-superficie);
+            --fk-inner-card-bg: var(--tema-superficie-alt);
+            --fk-inner-card-hover: var(--tema-superficie);
+            --fk-border-subtle: var(--tema-borda);
+            --fk-pill-bg: var(--tema-superficie);
+            --fk-pill-hover: var(--tema-superficie-alt);
+            --fk-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+            --fk-divider: var(--tema-borda);
         }
 
-        html[data-bs-theme="light"] {
-            --fk-bg-body: #f1f5f9;
-            --fk-bg-layout: radial-gradient(circle at 20% 0%, rgba(0, 114, 255, 0.06) 0%, transparent 45%),
-                            linear-gradient(180deg, #f8fafc 0%, #eef2f6 100%);
-            --fk-sidebar-bg: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-            --fk-sidebar-border: #e2e8f0;
-            --fk-text-main: #0f172a;
-            --fk-text-muted: #64748b;
-            --fk-text-nav: #475569;
-            --fk-nav-hover-bg: #eff6ff;
-            --fk-card-bg: #ffffff;
-            --fk-panel-bg: #ffffff;
-            --fk-inner-card-bg: #f8fafc;
-            --fk-inner-card-hover: #f1f5f9;
-            --fk-border-subtle: #e2e8f0;
-            --fk-pill-bg: #ffffff;
-            --fk-pill-hover: #f1f5f9;
-            --fk-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-            --fk-divider: #e2e8f0;
+        /* No menu, o texto acompanha a cor Barras. Os realces só escurecem, para o contraste nunca cair */
+        .fokus-admin-sidebar {
+            --fk-text-main: var(--tema-sobre-barra);
+            --fk-text-muted: var(--tema-sobre-barra-suave);
+            --fk-text-nav: var(--tema-sobre-barra-suave);
+            --fk-nav-hover-bg: rgba(0, 0, 0, 0.18);
+            --fk-inner-card-bg: rgba(0, 0, 0, 0.18);
+            --fk-inner-card-hover: rgba(0, 0, 0, 0.3);
+            --fk-border-subtle: rgba(255, 255, 255, 0.2);
+            --fk-divider: rgba(255, 255, 255, 0.2);
         }
 
         body {
@@ -111,16 +99,16 @@
             right: -30px;
             width: 30px;
             height: 56px;
-            background: linear-gradient(135deg, #0072ff 0%, #0051cc 100%);
-            color: #ffffff;
-            border: 1px solid rgba(56, 189, 248, 0.45);
+            background: var(--tema-botao);
+            color: var(--tema-sobre-botao);
+            border: 1px solid rgba(var(--tema-destaque-rgb), 0.45);
             border-left: none;
             border-radius: 0 12px 12px 0;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            box-shadow: 4px 0 16px rgba(0, 114, 255, 0.35);
+            box-shadow: 4px 0 16px rgba(var(--tema-destaque-rgb), 0.35);
             z-index: 1060;
             transition: all 0.2s ease;
             padding: 0;
@@ -129,7 +117,7 @@
         .fokus-sidebar-tab:hover {
             width: 34px;
             right: -34px;
-            background: linear-gradient(135deg, #0084ff 0%, #0062e6 100%);
+            background: var(--tema-botao-hover);
         }
 
         .fokus-sidebar-tab i {
@@ -212,6 +200,7 @@
             gap: 4px;
             flex: 1;
             overflow-y: auto;
+            scrollbar-width: none;      /* sem barra visível; a roda do mouse, o toque e o teclado continuam rolando */
         }
 
         .fokus-nav-link {
@@ -250,19 +239,18 @@
         }
 
         .fokus-nav-link:hover i.nav-icon {
-            color: #0284c7;
+            color: var(--tema-sobre-barra);
         }
 
         .fokus-nav-link.active {
-            background: linear-gradient(90deg, #0072ff 0%, #0055cc 100%);
-            color: #ffffff !important;
+            background: rgba(0, 0, 0, 0.3);
+            color: var(--tema-sobre-barra) !important;
             font-weight: 600;
-            box-shadow: 0 6px 20px rgba(0, 114, 255, 0.34);
-            border-color: rgba(56, 189, 248, 0.35);
+            box-shadow: inset 4px 0 0 var(--tema-sobre-barra);
         }
 
         .fokus-nav-link.active i.nav-icon {
-            color: #ffffff !important;
+            color: var(--tema-sobre-barra) !important;
         }
 
         /* Submenu retrátil na Sidebar */
@@ -292,6 +280,13 @@
             font-weight: 600;
         }
 
+        /* Janela baixa: menu mais compacto, para caber sem rolar */
+        @media (max-height: 760px) {
+            .fokus-sidebar-header { padding-bottom: 12px; }
+            .fokus-sidebar-nav { gap: 2px; }
+            .fokus-nav-link { padding-top: 5px; padding-bottom: 5px; line-height: 1.3; }
+        }
+
         /* Rodapé do usuário na Sidebar */
         .fokus-sidebar-footer {
             padding-top: 14px;
@@ -317,15 +312,15 @@
 
         .fokus-sidebar-user-btn:hover {
             background: var(--fk-inner-card-hover);
-            border-color: rgba(56, 189, 248, 0.35);
+            border-color: rgba(var(--tema-destaque-rgb), 0.35);
         }
 
         .fokus-user-avatar {
             width: 30px;
             height: 30px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #0284c7, #1d4ed8);
-            color: #ffffff;
+            background: var(--tema-botao);
+            color: var(--tema-sobre-botao);
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -377,8 +372,8 @@
 
         .fokus-menu-toggle-btn:hover {
             background: var(--fk-pill-hover);
-            border-color: #38bdf8;
-            color: #0284c7;
+            border-color: var(--tema-link);
+            color: var(--tema-link);
         }
 
         .fokus-greeting-title {
@@ -419,7 +414,7 @@
 
         .fokus-pill-btn:hover {
             background: var(--fk-pill-hover);
-            border-color: rgba(56, 189, 248, 0.45);
+            border-color: rgba(var(--tema-destaque-rgb), 0.45);
         }
 
         .fokus-notif-btn {
@@ -428,7 +423,7 @@
             border-radius: 50%;
             background: var(--fk-pill-bg);
             border: 1px solid var(--fk-border-subtle);
-            color: #0284c7;
+            color: var(--tema-link);
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -439,7 +434,7 @@
 
         .fokus-notif-btn:hover {
             background: var(--fk-pill-hover);
-            border-color: rgba(56, 189, 248, 0.45);
+            border-color: rgba(var(--tema-destaque-rgb), 0.45);
         }
 
         .fokus-notif-dot {
@@ -449,8 +444,8 @@
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background: #00d4ff;
-            box-shadow: 0 0 8px #00d4ff;
+            background: var(--tema-link);
+            box-shadow: 0 0 8px var(--tema-link);
             transition: opacity 0.2s ease, transform 0.2s ease;
         }
 
@@ -491,7 +486,7 @@
         .fokus-notif-clear-btn {
             background: none;
             border: none;
-            color: #38bdf8;
+            color: var(--tema-link);
             font-size: 0.76rem;
             font-weight: 600;
             padding: 0;
@@ -546,25 +541,25 @@
         .fokus-notif-icon.notif-success {
             background: rgba(34, 197, 94, 0.16);
             border: 1px solid rgba(74, 222, 128, 0.35);
-            color: #4ade80;
+            color: var(--tema-sucesso);
         }
 
         .fokus-notif-icon.notif-info {
-            background: rgba(14, 165, 233, 0.16);
-            border: 1px solid rgba(56, 189, 248, 0.35);
-            color: #38bdf8;
+            background: rgba(var(--tema-destaque-rgb), 0.16);
+            border: 1px solid rgba(var(--tema-destaque-rgb), 0.35);
+            color: var(--tema-link);
         }
 
         .fokus-notif-icon.notif-primary {
             background: rgba(59, 130, 246, 0.16);
             border: 1px solid rgba(96, 165, 250, 0.35);
-            color: #60a5fa;
+            color: var(--tema-link);
         }
 
         .fokus-notif-icon.notif-warning {
             background: rgba(245, 158, 11, 0.16);
             border: 1px solid rgba(251, 191, 36, 0.35);
-            color: #fbbf24;
+            color: var(--tema-alerta);
         }
 
         .fokus-notif-body {
@@ -589,7 +584,7 @@
 
         .fokus-notif-item-time {
             font-size: 0.7rem;
-            color: #38bdf8;
+            color: var(--tema-link);
             font-weight: 500;
         }
 
@@ -654,37 +649,6 @@
             border-radius: 16px !important;
             box-shadow: var(--fk-shadow) !important;
             color: var(--fk-text-main) !important;
-        }
-
-        html[data-bs-theme="dark"] #fokus-dynamic-view .table {
-            --bs-table-bg: transparent;
-            --bs-table-color: #e2e8f0;
-            --bs-table-hover-bg: rgba(56, 189, 248, 0.06);
-            --bs-table-border-color: rgba(56, 189, 248, 0.12);
-        }
-
-        html[data-bs-theme="dark"] #fokus-dynamic-view .table-light th {
-            background-color: rgba(15, 32, 66, 0.85) !important;
-            color: #93c5fd !important;
-            border-bottom-color: rgba(56, 189, 248, 0.2) !important;
-        }
-
-        html[data-bs-theme="dark"] #fokus-dynamic-view .text-dark {
-            color: #f8fafc !important;
-        }
-
-        html[data-bs-theme="dark"] #fokus-dynamic-view .bg-white,
-        html[data-bs-theme="dark"] #fokus-dynamic-view .bg-light {
-            background-color: rgba(8, 20, 44, 0.85) !important;
-            color: #f8fafc !important;
-        }
-
-        html[data-bs-theme="dark"] #fokus-dynamic-view .form-control,
-        html[data-bs-theme="dark"] #fokus-dynamic-view .form-select,
-        html[data-bs-theme="dark"] #fokus-dynamic-view .input-group-text {
-            background-color: rgba(8, 20, 44, 0.9) !important;
-            border-color: rgba(56, 189, 248, 0.22) !important;
-            color: #f8fafc !important;
         }
 
         /* =====================================================

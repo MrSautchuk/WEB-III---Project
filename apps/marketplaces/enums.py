@@ -77,6 +77,7 @@ class EventoAuditoriaEnum(models.TextChoices):
     MFA_RECUPERACAO = 'MFA_RECUPERACAO', 'Códigos de Recuperação da 2FA'
     SESSOES_ENCERRADAS = 'SESSOES_ENCERRADAS', 'Sessões Encerradas'
     POLITICA_ACESSO = 'POLITICA_ACESSO', 'Política de Acesso Alterada'
+    TEMA_ALTERADO = 'TEMA_ALTERADO', 'Tema Alterado'
 
     # Gestão de Contas e Conexão
     # Evento gerado quando uma nova conta de integração de marketplace é registrada na loja

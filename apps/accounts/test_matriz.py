@@ -281,15 +281,16 @@ class PermissoesDeCampoTests(BaseMatrizTestCase):
         self.assertTrue(PublicarAnuncioForm(produto=self.produto, autor=supervisor).fields['preco'].disabled)
 
     def test_tema_exige_permissao_mas_claro_escuro_e_livre(self):
-        url = reverse('site:tema_alternar')
+        url, escolha = reverse('site:aparencia'), {'modelo': 'T08', 'tom': 'escuro'}
         self.entrar('USUARIO')
-        self.assertEqual(self.client.post(url, {'modelo': 'T08'}).status_code, 403)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, escolha).status_code, 403)
         self.assertFalse(ConfigTema.objects.filter(modelo='T08').exists())
-        self.assertEqual(self.client.post(url, {'iluminacao': 'dark'}).status_code, 200)
+        self.assertEqual(self.client.post(reverse('site:iluminacao'), {'iluminacao': 'dark'}).status_code, 200)
         self.entrar('ADMIN')
-        self.assertEqual(self.client.post(url, {'modelo': 'T08'}).status_code, 302)
+        self.assertEqual(self.client.post(url, escolha).status_code, 302)
         self.gravar('site.tema_editar', 'ADMIN', False)
-        self.assertEqual(self.client.post(url, {'modelo': 'T07'}).status_code, 403)
+        self.assertEqual(self.client.post(url, escolha).status_code, 403)
 
     def test_salvar_taxas_exige_taxas_editar(self):
         url = reverse('configuracao_taxas')

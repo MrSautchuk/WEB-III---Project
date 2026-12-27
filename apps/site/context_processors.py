@@ -2,43 +2,43 @@
 """
 O QUE FAZ: Context Processor do Sistema de Temas e Navegação (Doc ① §11.5 e Anexo A.5).
 POR QUE FAZ: Injeta variáveis globais de tema (tokens, eixos, versão), shell_template, menu_grupos e notificações do sistema.
-RESILIÊNCIA: NUNCA levanta exceção. Em qualquer falha, retorna transparentemente os valores padrão do preset T05 Profissional.
+RESILIÊNCIA: NUNCA levanta exceção. Em qualquer falha, retorna transparentemente o tema padrão do projeto.
 """
 
 from typing import Dict, Any, List
 from django.urls import reverse
-from .utils_tema import PRESETS_MODELOS, calcular_derivados_tema
+from apps.core.tenancy import get_tenant
+from apps.tenancy.permissions import usuario_is_dev
+from .utils_tema import EIXOS, NOMES
 from apps.accounts.rbac import (
     tem_funcionalidade, funcionalidades_do_usuario, FUNC_SITE_TEMA_EDITAR, FUNC_SITE_VISIBILIDADE_PUBLICA,
     FUNC_ACCOUNTS_ATRIBUIR_PERFIS, FUNC_ACCOUNTS_MATRIZ
 )
 
 
-def _get_fallback_context() -> Dict[str, Any]:
-    """Retorna dicionário canônico com valores do preset T05 Profissional (sem tocar banco de dados)."""
-    p = PRESETS_MODELOS['T05']
-    derivados = calcular_derivados_tema(p['fundos'], p['destaques'], p['escritas'])
+def _contexto_do_tema(config, iluminacao=None) -> Dict[str, Any]:
+    """Dados do tema para o HTML. `iluminacao` é a preferência da pessoa: light, dark ou nenhuma (tom da loja)."""
+    bs_loja = 'dark' if config.escuro else 'light'
     return {
         'tema': {
-            'slug': p['slug'],
-            'modelo': 'T05',
-            'bs_theme': derivados['bs_theme'],
-            'navbar_bs': derivados['navbar_bs'],
-            'fundos': p['fundos'],
-            'destaques': p['destaques'],
-            'escritas': p['escritas'],
-            'raio': p['raio'],
-            'sombra': p['sombra'],
-            'densidade': p['densidade'],
-            'movimento': p['movimento'],
-            'tipografia': p['tipografia'],
-            'icones': p['icones'],
+            'slug': NOMES[config.modelo].lower().replace('ó', 'o').replace('í', 'i'),
+            'modelo': config.modelo,
+            'tom': config.tom,
+            'bs_theme': bs_loja,
+            **{eixo: getattr(config, eixo) for eixo in EIXOS},
         },
-        'tema_versao': 't05-default',
-        'shell_template': 'layouts/shell/topo.html',
-        'menu_grupos': [],
-        'notificacoes_sistema': [],
+        'tema_versao': config.calcular_versao(),
+        'shell_template': f'layouts/shell/{config.shell_variante or "topo"}.html',
+        'iluminacao': iluminacao or 'loja',
+        'tom_pessoal': {'light': 'claro', 'dark': 'escuro'}.get(iluminacao, ''),
+        'html_theme': iluminacao or bs_loja,
     }
+
+
+def _get_fallback_context() -> Dict[str, Any]:
+    """Tema padrão do projeto, sem consultar o banco."""
+    from .models import ConfigTema
+    return {**_contexto_do_tema(ConfigTema()), 'menu_grupos': [], 'notificacoes_sistema': []}
 
 
 def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
@@ -296,65 +296,20 @@ def tema(request) -> Dict[str, Any]:
     """
     try:
         from .models import ConfigTema
-        from apps.core.tenancy import get_tenant
 
-        tenant = None
-        try:
-            tenant = get_tenant(request)
-        except Exception:
-            pass
-
-        config_tema = ConfigTema.get_tema_ativo(loja=tenant)
-        derivados = calcular_derivados_tema(
-            config_tema.cor_fundos,
-            config_tema.cor_destaques,
-            config_tema.cor_escritas
-        )
-
+        loja = ConfigTema.loja_do_usuario(request)
+        config_tema = ConfigTema.get_tema_ativo(loja)
         user = getattr(request, 'user', None)
         menus = _construir_menus_rbac(user)
-        notificacoes = _construir_notificacoes_sistema(user, tenant=tenant)
+        # get_tenant devolve a primeira loja a quem não tem uma: só o DEV pode ver os avisos dela
+        loja_dos_avisos = loja or (get_tenant(request) if usuario_is_dev(user) else None)
+        notificacoes = _construir_notificacoes_sistema(user, tenant=loja_dos_avisos) if loja_dos_avisos else []
 
-        variante = getattr(config_tema, 'shell_variante', 'topo') or 'topo'
-        shell_template = f"layouts/shell/{variante}.html"
+        iluminacao = request.session.get('hub_iluminacao') if hasattr(request, 'session') else None
+        iluminacao = iluminacao or getattr(request, 'COOKIES', {}).get('hub_iluminacao')
+        if iluminacao not in ('light', 'dark'):
+            iluminacao = None
 
-        slug_modelo = PRESETS_MODELOS.get(config_tema.modelo, {}).get('slug', 'profissional')
-
-        iluminacao = None
-        if hasattr(request, 'session'):
-            iluminacao = request.session.get('hub_iluminacao')
-        if not iluminacao and hasattr(request, 'COOKIES'):
-            iluminacao = request.COOKIES.get('hub_iluminacao')
-        if not iluminacao or iluminacao not in ('light', 'dark', 'auto'):
-            iluminacao = derivados['bs_theme']
-
-        html_theme = 'dark' if iluminacao == 'dark' else 'light'
-
-        return {
-            'tema': {
-                'slug': slug_modelo,
-                'modelo': config_tema.modelo,
-                'bs_theme': derivados['bs_theme'],
-                'navbar_bs': derivados['navbar_bs'],
-                'fundos': config_tema.cor_fundos,
-                'destaques': config_tema.cor_destaques,
-                'escritas': config_tema.cor_escritas,
-                'raio': config_tema.raio,
-                'sombra': config_tema.sombra,
-                'densidade': config_tema.densidade,
-                'movimento': config_tema.movimento,
-                'tipografia': config_tema.tipografia,
-                'icones': config_tema.icones,
-            },
-            'tema_versao': config_tema.versao or 'v1',
-            'shell_template': shell_template,
-            'menu_grupos': menus,
-            'notificacoes_sistema': notificacoes,
-            'presets_modelos': PRESETS_MODELOS,
-            'iluminacao': iluminacao,
-            'html_theme': html_theme,
-        }
+        return {**_contexto_do_tema(config_tema, iluminacao), 'menu_grupos': menus, 'notificacoes_sistema': notificacoes}
     except Exception:
-        ctx = _get_fallback_context()
-        ctx['presets_modelos'] = PRESETS_MODELOS
-        return ctx
+        return _get_fallback_context()
