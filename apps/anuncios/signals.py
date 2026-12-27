@@ -231,7 +231,8 @@ def disparar_sincronizacao_anuncios_produto(sender, instance: Produto, created: 
                 cota_nova = anc.calcular_cota_disponivel()
 
                 # Se houver divergência entre a nova cota física e a antiga ou se o preço foi alterado
-                if cota_nova != cota_ant or anc.preco_venda != instance.preco:
+                preco_divergente = instance.preco is not None and anc.preco_venda != instance.preco
+                if cota_nova != cota_ant or preco_divergente:
                     # Coloca o anúncio em estado de aprovação/revisão pendente
                     anc.status_sincronizacao = 'PENDENTE'
                     # Salva os campos de status e data de modificação

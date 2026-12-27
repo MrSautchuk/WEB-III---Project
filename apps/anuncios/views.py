@@ -237,7 +237,7 @@ def _adicionar_mapa_lojas_e_produtos(context, loja_fixa=None):
         produtos_map[str(l.pk)] = [
             {
                 'id': p.pk,
-                'label': f"[{p.sku}] {p.nome} — R$ {p.preco:.2f} (Estoque: {p.estoque})"
+                'label': f"[{p.sku}] {p.nome} — {p.preco_formatado} (Estoque: {p.estoque})"
             }
             for p in l.produtos.filter(status=StatusProdutoEnum.ATIVO).order_by('nome')
         ]

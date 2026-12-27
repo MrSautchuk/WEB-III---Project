@@ -159,6 +159,15 @@ class ProdutoForm(forms.ModelForm):
     )
 
     # Metadados relacionando o formulário à entidade Produto e declarando os campos manipuláveis
+    # Confirmação deliberada de preço abaixo do custo; guarda os valores exibidos no aviso
+    confirmar_preco_abaixo_custo = forms.CharField(required=False, widget=forms.HiddenInput())
+
+    # Indica à view que houve confirmação válida nesta gravação
+    confirmou_preco_abaixo_custo = False
+
+    # Valores do aviso exibido na tela (preço, custo e o código que a confirmação deve devolver)
+    aviso_preco_abaixo_custo = None
+
     class Meta:
         model = Produto
         fields = [
@@ -188,8 +197,8 @@ class ProdutoForm(forms.ModelForm):
             'preco': forms.NumberInput(attrs={
                 'class': 'form-control',
                 'step': '0.01',
-                'min': '0.00',
-                'placeholder': '0.00'
+                'min': '0.01',
+                'placeholder': 'A definir'
             }),
             # Saldo físico de estoque inteiro não-negativo
             'estoque': forms.NumberInput(attrs={
@@ -251,6 +260,10 @@ class ProdutoForm(forms.ModelForm):
         if not pode_alterar_preco(self.autor):
             self.fields['preco'].disabled = True
             self.fields['preco'].help_text = "Seu perfil possui permissão de leitura sobre preços de venda (RN-09)."
+            # Quem não define preço cadastra o produto como rascunho; a ativação exige preço (RN-06)
+            if not self.instance.pk:
+                self.fields['status'].initial = StatusProdutoEnum.RASCUNHO
+                self.initial['status'] = StatusProdutoEnum.RASCUNHO
 
         # Se o perfil não puder realizar ajuste geral de estoque, desativa o campo
         if not pode_ajustar_estoque_geral(self.autor):
@@ -305,7 +318,7 @@ class ProdutoForm(forms.ModelForm):
         # Se campos estiverem desabilitados para USUARIO, preserva valores da instância
         # Preserva os valores originais persistidos caso o usuário comum tenha submetido o formulário com campos travados
         if not pode_alterar_preco(self.autor):
-            preco = self.instance.preco if self.instance.pk else Decimal('0.00')
+            preco = self.instance.preco if self.instance.pk else None
             cleaned_data['preco'] = preco
 
         if not pode_ajustar_estoque_geral(self.autor):
@@ -313,8 +326,6 @@ class ProdutoForm(forms.ModelForm):
             cleaned_data['estoque'] = estoque
 
         # Validação RN-06: Impede valores negativos para preço de venda e estoque
-        if preco is not None and preco < Decimal('0.00'):
-            self.add_error('preco', "O preço de venda não pode ser negativo (RN-06).")
         if estoque is not None and estoque < 0:
             self.add_error('estoque', "O saldo de estoque não pode ser negativo (RN-06).")
 
@@ -323,7 +334,29 @@ class ProdutoForm(forms.ModelForm):
         if categoria and loja and categoria.loja_id != loja.id:
             self.add_error('categoria', "A categoria selecionada não pertence à loja deste produto.")
 
+        # Preço abaixo do custo exige confirmação explícita dos valores exibidos
+        self._exigir_confirmacao_preco_abaixo_custo(preco, cleaned_data.get('custo_aquisicao'), cleaned_data)
+
         return cleaned_data
+
+    # Bloqueia a gravação até o operador confirmar o preço abaixo do custo de aquisição
+    def _exigir_confirmacao_preco_abaixo_custo(self, preco, custo, cleaned_data):
+        """
+        O QUE FAZ: Recusa preço menor que o custo de aquisição enquanto não houver confirmação deliberada.
+        POR QUE FAZ: Evita prejuízo por erro de digitação, sem impedir uma decisão comercial consciente.
+        REGRA: A confirmação vale só para o par preço e custo exibido; mudou um dos dois, confirma-se de novo.
+        """
+        if preco is None or not custo or preco >= custo:
+            return
+        # Edição que não mexe em preço nem em custo não pede nova confirmação
+        if self.instance.pk and not {'preco', 'custo_aquisicao'} & set(self.changed_data):
+            return
+        codigo = f"{preco:.2f}|{custo:.2f}"
+        if cleaned_data.get('confirmar_preco_abaixo_custo') == codigo:
+            self.confirmou_preco_abaixo_custo = True
+            return
+        self.aviso_preco_abaixo_custo = {'preco': preco, 'custo': custo, 'codigo': codigo}
+        self.add_error('confirmar_preco_abaixo_custo', "Confirme o preço abaixo do custo de aquisição para salvar.")
 
 
 # Formulário para vincular uma publicação externa (anúncio de marketplace) a um produto local
@@ -547,6 +580,7 @@ class PublicarAnuncioForm(forms.Form):
         label="Preço de Publicação (R$) *",
         max_digits=10,
         decimal_places=2,
+        min_value=Decimal('0.01'),
         widget=forms.NumberInput(attrs={'class': 'form-control font-monospace', 'step': '0.01'}),
         help_text="Preço inicial com o qual o anúncio será publicado no marketplace."
     )

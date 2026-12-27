@@ -238,6 +238,10 @@ class MagaluConnector(BaseMarketplaceConnector):
         if not self.conta or not self.conta.access_token:
             return False, "Conta Magalu sem credenciais.", None
 
+        # Sem preço válido não há envio (RN-06)
+        if not self.preco_valido(novo_preco):
+            return False, self.MSG_PRECO_INVALIDO, None
+
         # Registra telemetria de atualização de preço
         log = LogSincronizacao.objects.create(
             loja=self.conta.loja,
@@ -298,19 +302,23 @@ class MagaluConnector(BaseMarketplaceConnector):
         if hasattr(produto, 'nome'):
             nome = produto.nome
             sku = produto.sku
-            preco = Decimal(str(dados_extras.get('preco') or produto.preco))
+            preco = self.resolver_preco_publicacao(produto, dados_extras)
             estoque = max(0, int(produto.estoque))
             loja = produto.loja
         # Trata entrada caso o produto seja fornecido como dicionário
         elif isinstance(produto, dict):
             nome = produto.get('title') or produto.get('nome') or 'Produto Magalu'
             sku = produto.get('sku') or 'MGL-TEMP'
-            preco = Decimal(str(produto.get('price') or produto.get('preco') or 100.00))
+            preco = self.resolver_preco_publicacao(produto)
             estoque = max(0, int(produto.get('available_quantity') or produto.get('estoque') or 0))
             loja = conta_alvo.loja if conta_alvo else None
         # Rejeita tipos incompatíveis
         else:
             return False, "Produto inválido para publicação.", {}, None
+
+        # Sem preço válido não há publicação (RN-06)
+        if preco is None:
+            return False, self.MSG_PRECO_INVALIDO, {}, None
 
         # Define identificador externo prefixado com 'MGL-'
         item_id_externo = f"MGL-{sku}"

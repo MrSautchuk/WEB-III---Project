@@ -120,6 +120,8 @@ class EventoAuditoriaEnum(models.TextChoices):
 
     # Evento que audita intervenções manuais diretas de reajuste de preço de venda no catálogo
     ALTERACAO_PRECO = 'ALTERACAO_PRECO', 'Alteração Manual de Preço'
+    # Alerta de preço de venda menor que o custo de aquisição no cadastro ou na edição
+    ALERTA_PRECO_ABAIXO_CUSTO = 'ALERTA_PRECO_ABAIXO_CUSTO', 'Alerta de Preço Abaixo do Custo'
 
     # Evento que registra correções manuais de balanço geral de estoque físico realizadas por gestores (RN-09)
     AJUSTE_ESTOQUE = 'AJUSTE_ESTOQUE', 'Ajuste Geral de Estoque'

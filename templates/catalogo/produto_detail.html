@@ -221,7 +221,8 @@
                     <li class="mb-2"><strong>Categoria:</strong> {{ produto.categoria.nome }}</li>
                     <li class="mb-2">
                         <strong>Preço de Venda:</strong>
-                        <span class="h5 fw-bold text-success font-monospace">R$ {{ produto.preco|floatformat:2 }}</span>
+                        <span class="h5 fw-bold text-success font-monospace">{% if produto.preco is not None %}R$ {{ produto.preco|floatformat:2 }}{% else %}A definir{% endif %}</span>
+                        {% if produto.preco_abaixo_do_custo %}<span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1"></i>Abaixo do custo de aquisição</span>{% endif %}
                     </li>
                     <li class="mb-2">
                         <strong>Estoque Físico:</strong>
@@ -308,7 +309,7 @@
                                             </td>
                                             <td>{{ a.conta.get_canal_display }} ({{ a.conta.apelido_conta }})</td>
                                             <td><code>{{ a.item_id_externo }}</code></td>
-                                            <td class="font-monospace text-success fw-bold">R$ {{ produto.preco|floatformat:2 }}</td>
+                                            <td class="font-monospace text-success fw-bold">{% if produto.preco is not None %}R$ {{ produto.preco|floatformat:2 }}{% else %}A definir{% endif %}</td>
                                             <td class="font-monospace fw-bold">{{ a.calcular_cota_disponivel }} un.</td>
                                             <td>
                                                 <span class="badge bg-warning text-dark"><i class="bi bi-clock-history me-1"></i>Pendente</span>

@@ -155,6 +155,10 @@ class SimuladorPromocionalView(LoginRequiredMixin, ModuloRequeridoMixin, Financi
                 # Bloqueia a execução disparando HTTP 403 Forbidden para impedir espionagem de custos entre concorrentes
                 raise PermissionDenied("Acesso negado: o produto selecionado pertence a outra loja.")
 
+        # Sem preço definido não há margem a simular (RN-06)
+        if produto.preco is None:
+            return JsonResponse({'erro': 'Defina o preço de venda do produto antes de simular.'}, status=400)
+
         # Dispara o motor de inteligência financeira através da camada de serviço
         resultado = SimuladorPromocionalService.simular_impacto_promocional(
             produto=produto,
@@ -581,6 +585,10 @@ class CalcularMargemView(LoginRequiredMixin, ModuloRequeridoMixin, FinancialAcce
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
                 raise PermissionDenied("Acesso negado: produto pertence a outra loja.")
+
+        # Sem preço definido não há margem a simular (RN-06)
+        if produto.preco is None:
+            return JsonResponse({'erro': 'Defina o preço de venda do produto antes de simular.'}, status=400)
 
         canal_nome = data.get('canal', 'mercadolivre_classico')
         desconto = Decimal(str(data.get('desconto_pct', '0.0')))

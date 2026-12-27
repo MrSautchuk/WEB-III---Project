@@ -24,6 +24,27 @@ class BaseMarketplaceConnector(abc.ABC):
     """
     # Fim do bloco descritivo da classe
 
+    # Mensagem única para operações recusadas por falta de preço (RN-06)
+    MSG_PRECO_INVALIDO = "Preço de venda não definido. Informe um preço maior que zero antes de enviar ao canal (RN-06)."
+
+    # Barreira comum a todos os canais: nenhum envio com preço vazio, zero ou negativo (RN-06)
+    @staticmethod
+    def preco_valido(preco) -> bool:
+        return preco is not None and Decimal(str(preco)) > 0
+
+    # Resolve o preço da publicação sem inventar valor padrão; devolve None quando não houver preço válido (RN-06)
+    @classmethod
+    def resolver_preco_publicacao(cls, produto, dados_extras: Optional[Dict[str, Any]] = None) -> Optional[Decimal]:
+        if isinstance(produto, dict):
+            preco = produto.get('price') if produto.get('price') is not None else produto.get('preco')
+        elif produto.preco is None:
+            # Produto sem preço no catálogo não é publicado, mesmo que a chamada informe um preço avulso
+            return None
+        else:
+            preco = (dados_extras or {}).get('preco')
+            preco = produto.preco if preco is None else preco
+        return Decimal(str(preco)) if cls.preco_valido(preco) else None
+
     # Construtor base que recebe e vincula a instância da ContaMarketplace associada ao canal e à loja
     def __init__(self, conta: Optional[ContaMarketplace] = None):
         """

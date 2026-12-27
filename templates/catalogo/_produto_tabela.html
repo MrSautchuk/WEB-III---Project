@@ -26,7 +26,7 @@
                 </td>
                 <td><span class="badge bg-light text-dark border">{{ prod.categoria.nome }}</span></td>
                 {% if is_dev %}<td><small class="text-muted">{{ prod.loja.nome }}</small></td>{% endif %}
-                <td class="text-end fw-bold font-monospace">R$ {{ prod.preco|floatformat:2 }}</td>
+                <td class="text-end fw-bold font-monospace">{% if prod.preco is not None %}R$ {{ prod.preco|floatformat:2 }}{% else %}A definir{% endif %}{% if prod.preco_abaixo_do_custo %} <i class="bi bi-exclamation-triangle text-warning" title="Preço abaixo do custo de aquisição" aria-label="Preço abaixo do custo de aquisição"></i>{% endif %}</td>
                 <td class="text-center">
                     {% if prod.estoque > 5 %}
                     <span class="badge bg-success font-monospace">{{ prod.estoque }} un.</span>

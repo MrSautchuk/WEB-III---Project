@@ -150,13 +150,15 @@ class Produto(models.Model):
         blank=True, null=True, verbose_name="Descrição Detalhada do Produto"
     )
 
-    # Preço base de venda do produto físico cadastrado no ERP/Hub
+    # Preço base de venda. Vazio (NULL) significa "a definir"; zero nunca é aceito (RN-06)
     preco = models.DecimalField(
         max_digits=10,
         decimal_places=2,
-        default=Decimal('0.00'),
-        validators=[MinValueValidator(Decimal('0.00'), message="O preço de venda não pode ser negativo (RN-06).")],
-        verbose_name="Preço de Venda (R$)"
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal('0.01'), message="O preço de venda deve ser maior que zero (RN-06).")],
+        verbose_name="Preço de Venda (R$)",
+        help_text="Deixe vazio enquanto o preço não estiver definido. Obrigatório para ativar o produto."
     )
 
     # Saldo físico real apurado em armazém
@@ -212,10 +214,33 @@ class Produto(models.Model):
         unique_together = [['loja', 'sku']]
         # Ordenação alfabética padrão por nome
         ordering = ['nome']
+        # RN-06 garantida também no banco, inclusive contra gravações que não passam pelo formulário
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(preco__isnull=True) | models.Q(preco__gt=0),
+                name='produto_preco_maior_que_zero',
+                violation_error_message="O preço de venda deve ser maior que zero (RN-06).",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status=StatusProdutoEnum.ATIVO) | models.Q(preco__isnull=False),
+                name='produto_ativo_exige_preco',
+                violation_error_message="Defina o preço de venda antes de ativar o produto (RN-06).",
+            ),
+        ]
 
     # Representação em texto exibindo SKU, nome, preço e estoque físico
     def __str__(self):
-        return f"[{self.sku}] {self.nome} — R$ {self.preco} (Estoque: {self.estoque})"
+        return f"[{self.sku}] {self.nome} — {self.preco_formatado} (Estoque: {self.estoque})"
+
+    # Texto do preço para mensagens, trocando o vazio por "a definir"
+    @property
+    def preco_formatado(self) -> str:
+        return f"R$ {self.preco:.2f}" if self.preco is not None else "Preço a definir"
+
+    # Proteção de margem: preço de venda menor que o custo de aquisição (sem comparação se faltar um dos dois)
+    @property
+    def preco_abaixo_do_custo(self) -> bool:
+        return self.preco is not None and bool(self.custo_aquisicao) and self.preco < self.custo_aquisicao
 
     # Validação de integridade de regras de negócio antes de persistir o modelo
     def clean(self):
@@ -224,6 +249,9 @@ class Produto(models.Model):
         if self.categoria_id and self.loja_id:
             if self.categoria.loja_id != self.loja_id:
                 raise ValidationError({'categoria': 'A categoria selecionada deve pertencer à mesma loja do produto.'})
+        # Produto sem preço definido não pode ser ativado (RN-06)
+        if self.status == StatusProdutoEnum.ATIVO and self.preco is None:
+            raise ValidationError({'status': 'Defina o preço de venda antes de ativar o produto (RN-06).'})
 
     # Sobrescreve save para sanitizar e forçar o SKU em caixa alta sem espaços laterais
     def save(self, *args, **kwargs):

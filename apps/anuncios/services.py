@@ -239,6 +239,9 @@ class AnuncioSincronizacaoService:
         POR QUE FAZ: Trava de Limite (Guardrail / ADR-007) para evitar prejuízos por precificação incorreta
                      (queda > 50% ou alta > 100%). Validação de pré-condição com fail-fast e override por operador.
         """
+        # Preço vazio significa "a definir" e nunca é enviado (RN-06)
+        if novo_preco is None:
+            return False, "Preço de venda não definido (RN-06)."
         # Converte a entrada para Decimal tipado de forma segura
         novo_preco = Decimal(str(novo_preco))
         # Rejeita imediatamente valores menores ou iguais a zero
@@ -380,7 +383,7 @@ class AnuncioSincronizacaoService:
             return {"sucesso": False, "mensagem": "Anúncio inválido para sincronização.", "preco": Decimal('0.00')}
 
         # Converte o novo preço para instância de Decimal
-        novo_preco = Decimal(str(novo_preco))
+        novo_preco = Decimal(str(novo_preco)) if novo_preco is not None else None
 
         # 1. Validação de segurança via Trava de Limite (Guardrail / ADR-007)
         # Executa a validação de oscilação brusca de preço (fat-finger check)

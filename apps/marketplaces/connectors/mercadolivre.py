@@ -798,6 +798,9 @@ class MercadoLivreConnector(BaseMarketplaceConnector):
         if not item_id_externo:
             return False, "Identificador externo de anúncio (MLB...) não informado.", None
 
+        if not self.preco_valido(novo_preco):
+            return False, self.MSG_PRECO_INVALIDO, None
+
         payload = {"price": float(novo_preco)}
 
         from apps.mockar_dados.services import is_simular_rotas_mock_ativo
@@ -1065,17 +1068,21 @@ class MercadoLivreConnector(BaseMarketplaceConnector):
         if hasattr(produto, 'nome'):
             nome = produto.nome
             sku = produto.sku
-            preco = Decimal(str(dados_extras.get('preco') or produto.preco))
+            preco = self.resolver_preco_publicacao(produto, dados_extras)
             estoque = max(0, int(produto.estoque))
             loja = produto.loja
         elif isinstance(produto, dict):
             nome = produto.get('title') or produto.get('nome') or 'Produto Sem Nome'
             sku = produto.get('sku') or 'SKU-TEMP'
-            preco = Decimal(str(produto.get('price') or produto.get('preco') or 100.00))
+            preco = self.resolver_preco_publicacao(produto)
             estoque = max(0, int(produto.get('available_quantity') or produto.get('estoque') or 0))
             loja = conta_alvo.loja if conta_alvo else None
         else:
             return False, "Produto inválido para publicação.", {}, None
+
+        # Sem preço válido não há publicação (RN-06)
+        if preco is None:
+            return False, self.MSG_PRECO_INVALIDO, {}, None
 
         # 2. Configurações da listagem e categoria
         category_id = dados_extras.get('category_id') or 'MLB3530'
@@ -1322,8 +1329,8 @@ class MercadoLivreConnector(BaseMarketplaceConnector):
                     "permalink": f"https://produto.mercadolivre.com.br/MLB-{self.conta.pk}000002",
                 },
             ]
-            if self.conta.loja and hasattr(self.conta.loja, 'produtos') and self.conta.loja.produtos.exists():
-                p = self.conta.loja.produtos.first()
+            p = self.conta.loja.produtos.filter(preco__isnull=False).first() if self.conta.loja else None
+            if p:
                 itens_simulados.append({
                     "item_id_externo": f"MLB{self.conta.pk}000003",
                     "titulo": f"Anúncio Oficial: {p.nome}",

@@ -82,7 +82,7 @@ def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
             })
 
         # 2. Notificação de preço atualizado
-        qs_prod = Produto.objects.order_by('-id')
+        qs_prod = Produto.objects.filter(preco__isnull=False).order_by('-id')
         if tenant:
             qs_prod = qs_prod.filter(loja=tenant)
         prod = qs_prod.first()

@@ -68,6 +68,29 @@ from .forms import (
 # GESTÃO DE CATEGORIAS (RF-03 / RN-01)
 # ==============================================================================
 
+# Registra na auditoria a confirmação deliberada de preço abaixo do custo de aquisição
+def registrar_preco_abaixo_custo(request, form):
+    """
+    O QUE FAZ: Grava LogAuditoria com quem confirmou e quais valores, e repete o aviso na tela.
+    POR QUE FAZ: Dá rastreabilidade à venda abaixo do custo, que o formulário só aceita com confirmação explícita.
+    MULTI-TENANCY: O registro pertence à loja do produto.
+    """
+    if not form.confirmou_preco_abaixo_custo:
+        return
+    produto = form.instance
+    resumo = (
+        f"preço de venda ({produto.preco_formatado}) abaixo do custo de aquisição (R$ {produto.custo_aquisicao:.2f})"
+    )
+    LogAuditoria.objects.create(
+        loja=produto.loja,
+        autor=request.user,
+        evento=EventoAuditoriaEnum.ALERTA_PRECO_ABAIXO_CUSTO,
+        detalhes=f"SKU '{produto.sku}': {resumo}, com confirmação explícita do operador.",
+        ip_origem=request.META.get('REMOTE_ADDR')
+    )
+    messages.warning(request, f"SKU {produto.sku} salvo com {resumo}, conforme sua confirmação.")
+
+
 # Visualização em classe para listar as categorias do tenant com suporte a filtros e busca
 class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     # Docstring documentando a finalidade da listagem, RBAC e particionamento horizontal
@@ -414,11 +437,11 @@ class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
             self.object = form.save()
 
             # Se o produto nasceu com preço ou estoque definido, cria registro de marco zero no histórico
-            if self.object.preco > Decimal('0.00') or self.object.estoque > 0:
+            if self.object.preco is not None or self.object.estoque > 0:
                 HistoricoPreco.objects.create(
                     produto=self.object,
                     loja=self.object.loja,
-                    preco_anterior=Decimal('0.00'),
+                    preco_anterior=None,
                     preco_novo=self.object.preco,
                     estoque_anterior=0,
                     estoque_novo=self.object.estoque,
@@ -433,11 +456,12 @@ class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
                 evento=EventoAuditoriaEnum.CRIACAO_PRODUTO,
                 detalhes=(
                     f"Produto '{self.object.nome}' (SKU: {self.object.sku}) cadastrado "
-                    f"com preço R$ {self.object.preco} e estoque {self.object.estoque} na loja '{self.object.loja.nome}'."
+                    f"com {self.object.preco_formatado} e estoque {self.object.estoque} na loja '{self.object.loja.nome}'."
                 ),
                 ip_origem=self.request.META.get('REMOTE_ADDR')
             )
 
+        registrar_preco_abaixo_custo(self.request, form)
         messages.success(self.request, f"Produto '{self.object.nome}' (SKU: {self.object.sku}) cadastrado com sucesso!")
         return redirect(self.success_url)
 
@@ -481,7 +505,8 @@ class ProdutoDetailView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
             a for a in anuncios
             if a.status_sincronizacao == 'PENDENTE' or (
                 a.status_sincronizacao != 'CANCELADO' and (
-                    a.cota_calculada != a.estoque_publicado or a.preco_venda != self.object.preco
+                    a.cota_calculada != a.estoque_publicado
+                    or (self.object.preco is not None and a.preco_venda != self.object.preco)
                 )
             )
         ]
@@ -554,7 +579,7 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
                     loja=self.object.loja,
                     autor=self.request.user,
                     evento=EventoAuditoriaEnum.ALTERACAO_PRECO,
-                    detalhes=f"Preço do SKU '{self.object.sku}' alterado de R$ {preco_anterior} para R$ {self.object.preco}.",
+                    detalhes=f"Preço do SKU '{self.object.sku}' alterado de {produto_antigo.preco_formatado} para {self.object.preco_formatado}.",
                     ip_origem=self.request.META.get('REMOTE_ADDR')
                 )
 
@@ -577,6 +602,7 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
                 ip_origem=self.request.META.get('REMOTE_ADDR')
             )
 
+        registrar_preco_abaixo_custo(self.request, form)
         messages.success(self.request, f"Produto '{self.object.nome}' atualizado com sucesso!")
         return redirect(self.success_url)
 
@@ -926,6 +952,10 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
             return redirect('produto_detail', public_id=produto.public_id)
 
         # acao == 'enviar'
+        # Produto sem preço definido não é sincronizado (RN-06)
+        if produto.preco is None:
+            messages.error(request, "Defina o preço de venda antes de sincronizar o produto (RN-06).")
+            return redirect('produto_detail', public_id=produto.public_id)
         # Fluxo de envio de preço e estoque para os canais de marketplace
         sucessos = 0
         falhas = 0
@@ -1052,6 +1082,11 @@ class ProdutoSincronizarPrecoLoteView(LoginRequiredMixin, ModuloRequeridoMixin, 
 
         total_anuncios = 0
         sucessos = 0
+        # Produtos sem preço definido ficam fora do envio e são informados ao operador (RN-06)
+        sem_preco = list(qs.filter(preco__isnull=True).values_list('sku', flat=True))
+        if sem_preco:
+            messages.warning(self.request, f"Não sincronizados por falta de preço (RN-06): {', '.join(sem_preco)}.")
+        qs = qs.filter(preco__isnull=False)
         for produto in qs:
             for anuncio in produto.anuncios.select_related('conta_marketplace').all():
                 total_anuncios += 1
@@ -1106,6 +1141,10 @@ class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     # Renderiza o formulário de publicação
     def get(self, request, *args, **kwargs):
         produto = self.get_object()
+        # Produto sem preço definido não é publicado (RN-06)
+        if produto.preco is None:
+            messages.error(request, "Defina o preço de venda antes de publicar o produto (RN-06).")
+            return redirect('produto_detail', public_id=produto.public_id)
         form = PublicarAnuncioForm(produto=produto, autor=request.user)
         context = {
             'produto': produto,
@@ -1117,6 +1156,10 @@ class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     # Processa o formulário, aciona o conector e grava o registro em AnuncioMarketplace e LogAuditoria
     def post(self, request, *args, **kwargs):
         produto = self.get_object()
+        # Produto sem preço definido não é publicado (RN-06)
+        if produto.preco is None:
+            messages.error(request, "Defina o preço de venda antes de publicar o produto (RN-06).")
+            return redirect('produto_detail', public_id=produto.public_id)
         form = PublicarAnuncioForm(request.POST, produto=produto, autor=request.user)
 
         # Validações estruturais do formulário
