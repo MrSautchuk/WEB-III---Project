@@ -252,7 +252,7 @@ Mecanismo no Doc ① §11.1.
 | Autenticado em `/` | Visibilidade ativa: landing com "Ir para o sistema"; desativada: home do perfil **[PADRÃO]** |
 | Páginas ocultas respondem | `404` **[PADRÃO]** |
 | Escopo da configuração | Global, com configuração opcional por loja |
-| Quem altera | Perfis com `site.visibilidade_publica` (§6.3) |
+| Quem altera | Só o `DEV`, porque vale para o sistema inteiro (ADR 025) |
 
 ---
 
@@ -268,19 +268,20 @@ Mecanismo no Doc ① §11.1.
 
 ### 4.2. Tema do produto
 
-> O **mecanismo** (dez modelos, três cores, seletor de cores, paletas, eixos de estilo e variantes de layout) está no Doc ① §11.5 a §11.12. Aqui o produto escolhe o que usa.
+> O **mecanismo** (dez modelos, seis tons, quatro cores, tela de escolha e eixos de estilo) está no Doc ① §11.5 a §11.12. Aqui o produto escolhe o que usa. Decisão: ADR 024.
 
 | Item | Valor |
 | :--- | :--- |
-| Modelos habilitados | Todos, de T01 a T10 (`apps/site/utils_tema.py`) |
-| Modelo padrão | T05 Profissional **[PADRÃO]** |
-| Paleta padrão (Fundos · Destaques · Escritas) | `#F8FAFC` · `#1E3A8A` · `#0F172A` |
-| Cor de marca obrigatória? | Sim/não; se sim, qual vai em **Destaques** **[PREENCHER]** |
-| T10 Outro (seletor de cores e 20 paletas) | Habilitado? Todas as paletas ou um subconjunto? **[PREENCHER]** |
+| Modelos habilitados | Todos, de T01 a T10, nos seis tons |
+| Tema padrão | **T10 no tom Escuro** (`MODELO_PADRAO` e `TOM_PADRAO` em `apps/site/utils_tema.py`) |
+| Cores padrão do T10 | Fundos `#5E7FBF` · Destaques `#2F7BFF`. Escritas e Barras são calculadas |
+| Cor de marca obrigatória? | Não. O azul é o ponto de partida; cada loja pode escolher outro tema |
+| T10 Outro | Habilitado, com todas as paletas sugeridas |
 | Eixos de estilo padrão | Raio suave · sombra suave · densidade confortável · movimento discreto · tipografia sans · ícones em contorno |
-| Quem altera o tema | `site.tema_editar`: padrão 3 e 4; delegar também a: **[PREENCHER]** |
-| Escopo da configuração | Global, com configuração opcional por loja |
-| Restaurar padrão | Volta ao modelo e à paleta padrão definidos acima |
+| Quem altera o tema | `site.tema_editar`: `ADMIN`, só o da própria loja, e `DEV` |
+| Escopo da configuração | Por loja; sem escolha, vale o tema geral e, sem ele, o padrão acima |
+| Preferência pessoal | Claro, Escuro ou o tom da loja, só para a própria pessoa |
+| Restaurar padrão | Volta ao tema padrão e às cores definidos acima |
 
 Contraste mínimo, regras de derivação e validação: Doc ① §11.7. Os tokens ficam em `/tema.css` e o fallback em `static/css/base.css` (Anexo A).
 
@@ -363,14 +364,14 @@ O destino de cada erro é **configuração** (`ERROS_DESTINO`, Doc ① §20.5): 
 
 | Erro | Mensagem e tom | Destino — anônimo | Destino — autenticado | Ação sugerida |
 | :--- | :--- | :--- | :--- | :--- |
-| 400 / CSRF | **[PREENCHER]** | Página | Página | Recarregar a página |
-| 401 | **[PREENCHER]** | `redirecionar:accounts:login` (com `next`) **[PADRÃO]** | — | Entrar |
-| 403 | **[PREENCHER]** | `pagina:site:inicio` **[PADRÃO]** | `pagina:site:home` **[PADRÃO]** | Voltar; solicitar acesso |
-| 404 | **[PREENCHER]** | `pagina:site:inicio` **[PADRÃO]** | `pagina:site:home` **[PADRÃO]** (busca e atalhos permitidos ao perfil) | Voltar ao início |
-| 429 | **[PREENCHER]** | Página | Página | Aguardar (`Retry-After`) |
-| 500 | **[PREENCHER]** (autossuficiente, só `base.css`) | Página fixa | Página fixa | Tentar novamente mais tarde |
+| 400 / CSRF | "Não foi possível entender o pedido" / "A página expirou" | Página | Página | Recarregar a página |
+| 401 | "Entre para continuar" (usada se o destino virar página; na API, JSON) | `redirecionar:login` (com `next`) | — | Entrar |
+| 403 | Sem permissão para a página | `pagina:site:raiz` | `pagina:home` | Voltar; solicitar acesso |
+| 404 | Página não encontrada | `pagina:site:raiz` | `pagina:home` | Voltar ao início |
+| 429 | "Muitas tentativas", com o tempo de espera | `pagina:site:raiz` | `pagina:home` | Aguardar (`Retry-After`) |
+| 500 | "Algo deu errado do nosso lado" (sem banco nem sessão, só `erros.css`) | Página fixa | Página fixa | Tentar novamente mais tarde |
 
-Destinos editáveis como dado por `site.paginas_erro` (Doc ① §20.5, item 7): **[PREENCHER: sim/não]**.
+Destinos editáveis como dado por `site.paginas_erro` (Doc ① §20.5, item 7): **não**; ficam em `hub/settings.py`.
 
 ### 4.9. Implementação base
 
@@ -401,11 +402,11 @@ Regras do Doc ① §11.2: toda função de usuário tem item de menu **na aplica
 | Logs | Logs de Auditoria | `log_auditoria_list` | `core.auditoria_ver` | 1, 3, 4 |
 | Administração | Usuários | `usuario_list` | Papel (sem chave na matriz) | 1 (só consulta), 3, 4 |
 | Administração | Matriz RBAC | `accounts:matriz` | `accounts.matriz` | 3 (só consulta), 4 |
-| Administração | Aparência (tema) | `site:tema_alternar` | `site.tema_editar` | 3, 4 (delegável) |
-| Administração | Visibilidade pública | `site:visibilidade` | `site.visibilidade_publica` | 3, 4 (delegável) |
+| Administração | Aparência (tema) | `site:aparencia` | `site.tema_editar` | 3, 4 (delegável) |
+| Administração | Visibilidade pública | `site:visibilidade` (tela ainda não criada) | `site.visibilidade_publica` | 4 (não delegável) |
 | Administração | Usuários (redefinir senha, revogar 2FA) | **[PREENCHER]** | `accounts.redefinir_senha` | 3, 4 (delegável) |
-| Administração | Segurança do acesso | **[PREENCHER]** | `accounts.politica_acesso` | 3, 4 |
-| Administração | Páginas de erro (se editável) | **[PREENCHER]** | `site.paginas_erro` | 3, 4 (delegável) |
+| Administração | Segurança do acesso | **[PREENCHER]** | `accounts.politica_acesso` | 4 (geral) |
+| Administração | Páginas de erro (se editável) | **[PREENCHER]** | `site.paginas_erro` | 4 (geral) |
 | Dropdown do perfil | Segurança da conta | **[PREENCHER]** | Titular (só autenticação) | Todos |
 
 O menu segue a matriz RBAC e os módulos ativos da loja (`templates/layouts/shell/topo.html`). A coluna Perfis mostra o padrão da matriz, salvo indicação.
@@ -444,7 +445,7 @@ Parâmetros globais: valem para **todas as lojas**. Estado em 27/12/2026, gerado
 | Módulo | Permissão | Código | `USUARIO` (0) | `SUPERVISOR` (1) | `ADMIN` (3) | `DEV` (4) |
 | :--- | :--- | :--- | :-: | :-: | :-: | :-: |
 | Aparência & Identidade Visual | Personalizar Tema & Cores | `site.tema_editar` | Desligado | Desligado | Ligado | Ligado |
-| Aparência & Identidade Visual | Visibilidade Pública | `site.visibilidade_publica` | Desligado | Desligado | Ligado | Ligado |
+| Aparência & Identidade Visual | Visibilidade Pública | `site.visibilidade_publica` | Bloqueado | Bloqueado | Bloqueado | Ligado |
 | Governança & Identidade | Matriz RBAC | `accounts.matriz` | Bloqueado | Bloqueado | Ligado | Ligado |
 | Governança & Identidade | Atribuir Perfis Hierárquicos | `accounts.atribuir_perfis` | Bloqueado | Bloqueado | Ligado | Ligado |
 | Governança & Identidade | Redefinir Credenciais de Acesso | `accounts.alterar_senha` | Bloqueado | Bloqueado | Ligado | Ligado |
@@ -497,7 +498,7 @@ Total de 29 permissões. Ligadas: `USUARIO` 8, `SUPERVISOR` 15, `ADMIN` 23, `DEV
 
 | Só pode ser concedida a | Funcionalidades |
 | :--- | :--- |
-| DEV | `tenancy.loja_*`, `core.mockar_dados`, `core.testes_executar` |
+| DEV | `site.visibilidade_publica`, `accounts.politica_acesso`, `tenancy.loja_*`, `core.mockar_dados`, `core.testes_executar` |
 | ADMIN e DEV | `accounts.matriz`, `accounts.atribuir_perfis`, `accounts.alterar_senha`, `marketplaces.conector_configurar` |
 | SUPERVISOR, ADMIN e DEV | `catalogo.produto_excluir`, `anuncios.anuncio_publicar`, `anuncios.preco_ajustar`, `marketplaces.sincronizar_manual` |
 
@@ -506,7 +507,8 @@ A matriz também não altera a separação entre lojas nem permite ao `USUARIO` 
 **Limites conhecidos:**
 
 - A matriz é global: toda mudança vale para todas as lojas. Por isso, só o DEV altera.
-- `site.visibilidade_publica` ainda não tem tela; só o Django Admin altera.
+- `site.visibilidade_publica` ainda não tem tela.
+- O que vale para todas as lojas é exclusivo do DEV enquanto não houver RBAC por tenant (ADR 025).
 - A lista de usuários segue o papel (SUPERVISOR, ADMIN e DEV), sem chave na matriz.
 
 **Nível da matriz: sistema — só o DEV altera (DP-09):**
@@ -854,11 +856,14 @@ Preencha apenas o que **diferir** do baseline; o restante é **[PADRÃO]**.
 | Busca por LNLN: modo (`LNLN_BUSCA_MODO`) | `bloquear`; `observar` só na calibração | **[PADRÃO]** |
 | Prazo para apagar os contadores de busca por LNLN (LGPD) | Definido por projeto (Doc ① §21.1) | **[PREENCHER]** |
 | Rate limit: callback OAuth | 20/min por IP | **[PADRÃO]** |
-| Rate limit: webhook | 60/min por origem | **[PADRÃO]** |
+| Rate limit: chamadas à API do marketplace (sincronizar, publicar) | Não definido | 30/min por usuário |
+| Rate limit: webhook | 60/min por origem | 300/min por rede: cada canal avisa todas as lojas pelos mesmos IPs |
 | Rate limit: páginas públicas e API anônima | 120/min por rede | **[PADRÃO]** |
 | Corpo da requisição (`DATA_UPLOAD_MAX_MEMORY_SIZE`) | 1 MiB (teto padrão: até 5 MiB; menor é permitido) | **[PADRÃO]** |
 | Campos / arquivos por requisição (`DATA_UPLOAD_MAX_NUMBER_FIELDS` / `_FILES`) | 500 / 10 | **[PADRÃO]** |
-| Teto por arquivo (`ENTRADA_ARQUIVO_MAX_BYTES`) | 5 MiB; cada campo pode ser menor | **[PREENCHER]** (ver §8.7) |
+| JSON recebido ou gravado | Por campo | 64 KiB; pedidos e webhooks 256 KiB; até 20 níveis. Log maior é resumido, não recusado |
+| Endereço da página / itens por lote / quantidade / senha | Por campo | 4 KiB / 100 / 1.000.000 / 128 caracteres |
+| Teto por arquivo (`ENTRADA_ARQUIVO_MAX_BYTES`) | 5 MiB; cada campo pode ser menor | Não se aplica: o sistema não recebe arquivos |
 | Limite acima de 5 MiB | Só com ADR (`ENTRADA_LIMITES_ADR`) | **[PREENCHER ou "não"]** |
 | Limite de corpo no proxy (`client_max_body_size`) | Maior limite da aplicação + margem (ex.: 6 MiB) | **[PREENCHER]** |
 | Expiração do token de acesso (se houver API) | 15 min (Doc ① §18.2) | **[PADRÃO]** |

@@ -58,15 +58,15 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #010 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #013 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
-| Branch atual / PR aberto | `chore/padrao-django-v3-4-e-lnln` / nenhum |
+| Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 313 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 349 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Não medida |
 | Decisões pendentes do responsável | Aprovar a proposta DT-06; incluir ou não o `segno` (QR code da 2FA); provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
-| Próximo passo recomendado | Revisar esta entrega; depois, limites de entrada, demais escopos de limite de tentativas e páginas de erro |
+| Próximo passo recomendado | LNLN e verificações da CI que reprovem o PR |
 
 ### 2.1. Marcos (`project_spec.md` §1.8)
 
@@ -74,7 +74,7 @@
 | :-: | :--- | :--- |
 | Sprints 1 a 3 | Ver o `project_spec.md` §1.8 | Ver o `README.md` |
 | Padrão v3.4 | Documentação | Concluída, em revisão |
-| Padrão v3.4 | Código (§4) | A iniciar |
+| Padrão v3.4 | Código (§4) | Em andamento; ver o registro |
 
 ### 2.2. Onde está o quê
 
@@ -214,15 +214,15 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | 1 | Usuário customizado (UUID e campos de conta) antes da primeira migração; Argon2id | Doc ① §10.4, §16.1 | ☑ com exceção (ADR-023) | #008 |
 | 2 | Baseline de settings; cookies `HttpOnly` (inclusive CSRF) e `__Host-` | Doc ① §12.3, §13.1 | ☑ | #009 |
 | 3 | Cabeçalhos de segurança, CSP com nonce (imposta), ordem do `MIDDLEWARE`, CORS fechado | Anexo ①-A | ☑ Falta medir a nota em servidor real | #009 |
-| 4 | Kit de erros (400, 401, 403, 403 CSRF, 404, 429, 500) e `ERROS_DESTINO` | Doc ① §20.2, §20.5 | ☐ | |
-| 5 | `LoginObrigatorioMiddleware`; autorização declarada; ordem 401 → 403 → 404 | Doc ① §17.2, §17.7 | ☑ Com o `LoginRequiredMiddleware` do Django | #010 |
-| 6 | `django-ratelimit` (falha fechada, helper de lockout, camadas do login e escopos da §19.4) e `core/rede.py` | Doc ① §19 | Parcial: login e IP feitos; faltam os demais escopos | #006 |
+| 4 | Kit de erros (400, 401, 403, 403 CSRF, 404, 429, 500) e `ERROS_DESTINO` | Doc ① §20.2, §20.5 | ☑ | #011 |
+| 5 | `LoginObrigatorioMiddleware`; autorização declarada; ordem 401 → 403 → 404 | Doc ① §17.2, §17.7 | ☑ `LoginObrigatorioMiddleware` próprio, que responde 401 na API | #011 |
+| 6 | `django-ratelimit` (falha fechada, helper de lockout, camadas do login e escopos da §19.4) e `core/rede.py` | Doc ① §19 | ☑ | #011 |
 | 7 | Login → 2FA (todos os usuários) → troca obrigatória → home; expiração do login (`SessaoSeguraMiddleware`); helper `entrar()` para os testes | Doc ① §16.2, §16.5, §16.6, §16.8 | ☑ | #008 |
 | 8 | Recuperação Modo A (`django-anymail`) e Modo B (senha temporária gerada na troca) | Doc ① §16.3, §16.7, §16.9 | ☑ Falta escolher o provedor de e-mail | #008 |
 | 9 | Validação Front × Back, `static/js/validacao.js` e helper de paridade | Doc ① §15.2, §15.8 | ☐ | |
-| 10 | Limites de entrada (`apps/core/limites.py`, *system check* `core.E002`) e `ler_zip_seguro` | Doc ① §15.4, §15.5 | ☐ | |
+| 10 | Limites de entrada (`apps/core/limites.py`, *system check* `core.E002`) e `ler_zip_seguro` | Doc ① §15.4, §15.5 | ☑ Sem envio de arquivos, `ler_zip_seguro` não se aplica | #011 |
 | 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | Parcial: falta a do LNLN | #010 |
-| 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | ☐ | |
+| 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | Parcial: três cores; faltam Barras e os 6 tons | |
 | 13 | `TENANCY_MODE` declarado; ADR se não for `single`; **nível da matriz RBAC** declarado (de sistema, só o Desenvolvedor altera) | Doc ① §10.6, §17.6, §7.9 | ☐ | |
 | 14 | `projeto/design/` criado; teste do caderno passando | Doc ① §7.9 | ☐ | |
 | 15 | Antes do primeiro deploy público: CSP imposta, e-mail real (ou Modo A desabilitado), **A+** registrado no §2 | Anexo ①-A §8 | ☐ | |
@@ -256,6 +256,41 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #013 — Configuração geral só com o DEV
+
+- **Pedido:** sem RBAC por tenant, o que for geral fica somente com o `DEV`.
+- **Decisão:** ADR 025.
+- **Conferência:** único item geral ao alcance do `ADMIN` era a visibilidade da página pública. Passa a ser exclusiva do `DEV`, com teto fixo, que vale mesmo sobre registros antigos da matriz e contra o próprio `DEV`, que não consegue concedê-la a outro perfil. Toda permissão nova precisa ter o alcance decidido, conferido por teste. O tema já seguia a regra: o `ADMIN` altera só o da própria loja.
+- **Migrações:** nenhuma.
+- **Testes:** 347 aprovados na suíte completa e mais dois criados depois, no app `accounts`.
+- **Commit:** `5a9aac2`, sem push.
+
+### [2026-12-27] #012 — Tema azul do FOKUS e tela Aparência
+
+- **Pedido:** azul do FOKUS como padrão deste projeto, no T10 e no Escuro, com escolha do tema por prévia ao vivo.
+- **Decisões:** ADR 024.
+- **Feito no código:**
+  - `ConfigTema` guarda modelo, tom e as duas cores do T10; as demais são calculadas (`apps/site/temas.py`);
+  - menu, topo, painel e classes do Bootstrap seguem o tema em qualquer tom;
+  - tela Aparência (`/aparencia/`): 10 temas, 6 tons, prévia navegável, contraste, Aplicar, Cancelar e Restaurar padrão. O menu do topo só leva a ela e guarda a preferência Claro/Escuro de cada pessoa;
+  - toda mudança de tema vai para a auditoria (`TEMA_ALTERADO`).
+- **Defeito corrigido:** o tema e os avisos do topo usavam a primeira loja para qualquer pessoa; agora usam a loja do perfil.
+- **Migrações:** `site 0002` (troca T01 e T05 nos dados salvos e mantém a escolha de cada loja) e `marketplaces 0014`. Ensaiadas em uma cópia do banco.
+- **Testes:** suíte completa, 346 aprovados; telas vistas no Chrome sobre uma cópia do banco.
+- **Commit:** `f545e40`, sem push.
+
+### [2026-12-27] #011 — Limites de entrada e de tentativas, páginas de erro e chave obrigatória
+
+- **Pedido:** concluir os limites, as páginas de erro e a exigência da chave de criptografia.
+- **Entradas:** todo campo de texto, número e JSON tem máximo (`apps/core/limites.py`; valores no Doc ② §10.1). JSON ou número inválido responde `400`.
+- **Tentativas:** limites por rota em `LIMITES_ROTAS_PADRAO` (`hub/settings.py`). Com o cache fora do ar, estas rotas liberam e registram; o login continua recusando.
+- **Erros:** 400, 401, 403, 403 CSRF, 404, 429 e 500 (`apps/core/erros.py`); a API responde JSON.
+- **Chave:** sem `FIELD_ENCRYPTION_KEY` válida, o sistema não inicia; não há mais chave derivada da `SECRET_KEY`. `python manage.py recifrar_segredos` recupera o que foi cifrado com a derivada e serve para trocar a chave.
+- **Migrações:** `accounts 0003`, `anuncios 0008`, `catalogo 0009`, `marketplaces 0013` e `pedidos 0006`; só validação, sem mudar dados.
+- **Testes:** 341 aprovados, 28 deles novos (`apps/core/test_limites.py`). Nos testes, os limites por rota ficam desligados, salvo nos que os conferem.
+- **Pendente:** limite de tamanho no proxy de produção.
+- **Commit:** `ecb13fb`, sem push.
 
 ### [2026-12-27] #010 — Login por padrão e separação entre lojas
 
@@ -305,14 +340,14 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 
 - **Pedido:** Django 6.1.4 ou superior no padrão; confirmação antes de mudar a versão do Python ou do Django; congelar as dependências na versão testada.
 - **Dependências:** os 17 pacotes que estavam com `>=` passam a `==`, na versão já instalada e testada. Nenhum pacote mudou de versão.
-- **Feito no padrão, a pedido do responsável:** Doc ① §7.2, §7.7, §22.2 e §23.1, Doc ③ e modelo do `AGENTS.md`. O `AGENTS.md` da raiz recebeu o mesmo lembrete.
+- **Também:** o `AGENTS.md` da raiz lembra que mudar a versão do Python ou do Django exige confirmação.
 - **Migrações:** nenhuma.
 - **Testes:** suíte completa, 259 aprovados; `pip-audit` sem vulnerabilidade conhecida; versões também resolvem no Python 3.12 da CI.
 - **Commit:** `276aca5`.
 
 ### [2026-12-27] #006 — Primeiras correções de segurança e nível da matriz RBAC
 
-- **Pedido:** levar a segurança do padrão v3.4 ao código e registrar no padrão a regra de quem altera a matriz RBAC.
+- **Pedido:** levar a segurança do padrão v3.4 ao código.
 - **Feito no código:**
   - webhooks: conteúdo sem assinatura válida não cria pedido nem baixa estoque. No Mercado Livre, o pedido é confirmado na API com a credencial da conta; Shopee e Magalu exigem assinatura e vendedor conhecido;
   - retorno do OAuth: exige login, o `state` da própria sessão, de uso único, e conta da loja da pessoa;
@@ -320,7 +355,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
   - login com limite de tentativas por conta e rede, inclusive no Admin (`core/ratelimit.py`), e página 429;
   - IP do cliente por uma só função (`core/rede.py`) em toda a auditoria.
   - `DEBUG=True` só inicia com endereços locais em `ALLOWED_HOSTS`; o `.env.example` passa a trazer `DEBUG=False`.
-- **Feito no padrão, a pedido do responsável:** Doc ① §17.4 a §17.7, §22.1, §23.4 e §23.5, e Doc ③. Matriz de sistema só o Desenvolvedor altera; o Administrador só altera matriz de tenant. A DP-09 deixa de ser exceção. Também a trava do `DEBUG` (§4.5) e o Redis no ambiente local (§19.3).
+- **Decisão revista:** a DP-09 (só o `DEV` altera a matriz) deixa de ser exceção ao padrão.
 - **Dependências:** `django-ratelimit` e `redis` no `requirements.txt` (obrigatórias pelo Doc ① §19). Criado o `requirements.dev.txt` (DP-04), usado também pela CI; `django_extensions` só entra em `INSTALLED_APPS` com `DEBUG=True`.
 - **Configuração:** Redis também no ambiente local, igual à produção, com `REDIS_URL` no `.env` (instalação no `README.md`). Sem ela, `DEBUG=False` não inicia (`django_ratelimit.E003`). Novas variáveis no `.env.example`.
 - **Atualização de segurança:** Django 6.1.2 → 6.1.4, sqlparse 0.6.0 → 0.6.1, certifi 2026.7.22 → 2026.10.18 e Werkzeug 3.1.8 → 3.1.9, por vulnerabilidades conhecidas apontadas pelo `pip-audit`.
@@ -377,7 +412,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | Migrações / Dependências | `catalogo` 0006 a 0008 e `marketplaces` 0011 (inclui eventos que estavam sem migração). Nenhuma dependência |
 | Segurança | Validação no servidor e no banco; os conectores deixaram de usar R$ 100,00 quando faltava preço |
 | Testes | `pytest`: 222 testes, todos passaram (com o host do ngrok no `ALLOWED_HOSTS`); 19 são novos |
-| Branch / Commit | `chore/padrao-django-v3-4-e-lnln` / Pendente — aguarda pedido do responsável |
+| Branch / Commit | `branch/idd_v3.4-implementada` / Pendente — aguarda pedido do responsável |
 | PR / Merge | Pendente — aguarda pedido do responsável |
 
 **Resumo:** produto com preço zero ou negativo passa a ter preço vazio na migração, e o que estava ativo sem preço volta para rascunho.
@@ -396,7 +431,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | Migrações / Dependências | Nenhuma |
 | Segurança | Nenhum item alterado |
 | Testes | `pytest`: 203 testes, 200 passaram e 3 falharam (`ProxyReverseAndNgrokHttpsUrlTestCase`), porque o `ALLOWED_HOSTS` do `.env` local não inclui o host do ngrok; com ele, passam. `check` sem erros. `makemigrations --check` acusa mudanças anteriores em `catalogo` e `marketplaces` |
-| Branch / Commit | `chore/padrao-django-v3-4-e-lnln` / Pendente — aguarda revisão do responsável |
+| Branch / Commit | `branch/idd_v3.4-implementada` / Pendente — aguarda revisão do responsável |
 | PR / Merge | Pendente — aguarda pedido do responsável |
 
 **Resumo:** a documentação passa a ter um lugar único. O `project_spec.md` foi preenchido a partir das regras, dos requisitos, dos ADRs e do código; o que depende da equipe continua como **[PREENCHER]**. Ruff, pytest e cobertura ignoram `idd_v*`, porque o motor do LNLN é copiado sem alteração.

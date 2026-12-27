@@ -50,6 +50,8 @@ Nosso Caderno de Design reúne as decisões estruturantes implementadas ao longo
 | **ADR 021** | Governança de Código e Integridade Acadêmica (IA Nível 2) | Diretrizes FATEC / Autoria Híbrida | `7aa267f` | [adr-021-governanca-codigo-e-conformidade-ia.md](adr-021-governanca-codigo-e-conformidade-ia.md) |
 | **ADR 022** | Arquitetura de Apresentação, Temas e Ergonomia Operacional | Client-Side Storage / Grid Responsivo | `5dedfaa` | [adr-022-ergonomia-operacional-temas-e-grid.md](adr-022-ergonomia-operacional-temas-e-grid.md) |
 | **ADR 023** | Conta de segurança ligada ao usuário padrão do Django | Extensão um para um / 2FA | `499f355` | [adr-023-conta-de-seguranca-ligada-ao-usuario-do-django.md](adr-023-conta-de-seguranca-ligada-ao-usuario-do-django.md) |
+| **ADR 024** | Tema padrão azul no tom Escuro e escolha pela tela Aparência | Tema por loja / Prévia ao vivo | `f545e40` | [adr-024-tema-padrao-azul-e-tela-de-aparencia.md](adr-024-tema-padrao-azul-e-tela-de-aparencia.md) |
+| **ADR 025** | Configuração geral é exclusiva do DEV | RBAC de sistema / Teto fixo | `5a9aac2` | [adr-025-configuracao-geral-exclusiva-do-dev.md](adr-025-configuracao-geral-exclusiva-do-dev.md) |
 
 **Versões substituídas** (texto do Marco 1, só para histórico; sem valor de decisão):
 
