@@ -110,9 +110,9 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
             {
                 'codigo': 'site.visibilidade_publica',
                 'nome': 'Visibilidade Pública',
-                'descricao': 'Alternar entre Landing Page e Login na rota raiz /.',
-                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': True, 'DEV': True},
-                'delegavel': True,
+                'descricao': 'Alternar entre Landing Page e Login na rota raiz /. Vale para o sistema inteiro.',
+                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': False, 'DEV': True},
+                'delegavel': False,
             },
         ]
     },
@@ -375,6 +375,7 @@ TETO_FUNCIONALIDADES: Dict[str, frozenset] = {
     'accounts.atribuir_perfis': _ADMINISTRACAO,
     'accounts.alterar_senha': _ADMINISTRACAO,
     'accounts.politica_acesso': _SO_DEV,         # vale para todas as lojas
+    'site.visibilidade_publica': _SO_DEV,         # vale para todas as lojas
     # Lojas: operação exclusiva do DEV (RN-07); a listagem mostra todas as lojas
     'tenancy.loja_ver': _SO_DEV,
     'tenancy.loja_criar': _SO_DEV,
@@ -429,8 +430,8 @@ FUNCIONALIDADES_RESERVADAS = {
     },
     FUNC_SITE_VISIBILIDADE_PUBLICA: {
         'nome': 'Ativar/desativar as páginas públicas',
-        'padrao_grupos': [3, 4],
-        'delegavel': True,
+        'padrao_grupos': [4],
+        'delegavel': False,
     },
 }
 

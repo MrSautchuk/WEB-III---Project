@@ -15,7 +15,8 @@ from django.urls import reverse
 
 from apps.accounts.models import RegraRBAC
 from apps.accounts.rbac import (
-    MAPA_FUNCIONALIDADES, PAPEL_PARA_GRUPO, funcionalidades_do_usuario, pode_ser_concedida, tem_funcionalidade
+    MAPA_FUNCIONALIDADES, PAPEL_PARA_GRUPO, TETO_FUNCIONALIDADES, funcionalidades_do_usuario, pode_ser_concedida,
+    tem_funcionalidade,
 )
 from apps.anuncios.forms import AnuncioForm
 from apps.anuncios.models import Anuncio, AnuncioComposicao
@@ -279,6 +280,40 @@ class PermissoesDeCampoTests(BaseMatrizTestCase):
         self.gravar('anuncios.preco_ajustar', 'SUPERVISOR', False)
         self.assertTrue(AnuncioForm(instance=self.anuncio, user=supervisor).fields['preco_venda'].disabled)
         self.assertTrue(PublicarAnuncioForm(produto=self.produto, autor=supervisor).fields['preco'].disabled)
+
+    def test_o_que_e_geral_fica_so_com_o_dev(self):
+        """Sem matriz por loja, o que vale para todas as lojas é do DEV, mesmo com registro antigo concedendo."""
+        for codigo in ('site.visibilidade_publica', 'accounts.politica_acesso', 'tenancy.loja_editar', 'core.mockar_dados'):
+            for papel in ('USUARIO', 'SUPERVISOR', 'ADMIN'):
+                RegraRBAC.objects.update_or_create(funcionalidade=codigo, papel=papel, defaults={'concedido': True})
+                self.assertFalse(tem_funcionalidade(self.usuarios[papel], codigo), (codigo, papel))
+
+    def test_nem_o_dev_atribui_o_que_e_geral_a_outro_perfil(self):
+        gerais = [codigo for codigo, teto in TETO_FUNCIONALIDADES.items() if teto == {'DEV'}]
+        self.assertIn('site.visibilidade_publica', gerais)
+        self.entrar('DEV')
+        colunas = {f['codigo']: f['colunas'] for m in self.client.get(reverse('accounts:matriz')).context['modulos']
+                   for f in m['funcionalidades']}
+        for codigo in gerais:
+            self.assertTrue(all(c['bloqueado'] for c in colunas[codigo]), codigo)
+            for papel in ('USUARIO', 'SUPERVISOR', 'ADMIN'):
+                r = self.client.post(reverse('accounts:matriz_toggle'), content_type='application/json',
+                                     data=json.dumps({'funcionalidade': codigo, 'papel': papel, 'concedido': True}))
+                self.assertEqual(r.status_code, 400, (codigo, papel))
+        self.assertFalse(RegraRBAC.objects.filter(funcionalidade__in=gerais, concedido=True).exists())
+
+    def test_permissao_nova_precisa_ter_o_alcance_decidido(self):
+        """Só entra aqui o que grava ou mostra apenas a própria loja. O que é geral recebe _SO_DEV em TETO_FUNCIONALIDADES."""
+        da_loja = {
+            'site.tema_editar', 'accounts.matriz', 'accounts.atribuir_perfis', 'accounts.alterar_senha',   # matriz: só consulta
+            'catalogo.categoria_gerenciar', 'catalogo.produto_ver', 'catalogo.produto_criar', 'catalogo.produto_editar',
+            'catalogo.produto_excluir', 'marketplaces.conector_ver', 'marketplaces.conector_configurar',
+            'marketplaces.sincronizar_manual', 'anuncios.anuncio_ver', 'anuncios.anuncio_publicar', 'anuncios.preco_ajustar',
+            'pedidos.pedido_ver', 'pedidos.pedido_baixar_estoque', 'financeiro.simulador_acessar', 'financeiro.taxas_editar',
+            'financeiro.parametros_canais', 'core.logs_ver', 'core.auditoria_ver',
+        }
+        gerais = {codigo for codigo, teto in TETO_FUNCIONALIDADES.items() if teto == {'DEV'}}
+        self.assertEqual(set(MAPA_FUNCIONALIDADES) - gerais, da_loja)
 
     def test_tema_exige_permissao_mas_claro_escuro_e_livre(self):
         url, escolha = reverse('site:aparencia'), {'modelo': 'T08', 'tom': 'escuro'}

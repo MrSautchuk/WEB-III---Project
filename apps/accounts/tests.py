@@ -91,10 +91,11 @@ class RBACFuncionalidadesReservadasTests(TestCase):
             self.assertTrue(tem_funcionalidade(self.user_dev, func))
 
     def test_administrador_possui_funcionalidades_padrao_grupos_3_e_4(self):
-        """Perfil ADMIN (Grupo 3) possui as 4 permissões do ecossistema por padrão."""
+        """Perfil ADMIN (Grupo 3) possui as permissões do ecossistema por padrão, menos a visibilidade pública, que é geral."""
         self.assertEqual(get_grupo_usuario(self.user_admin), 3)
-        for func in [FUNC_ACCOUNTS_MATRIZ, FUNC_ACCOUNTS_ATRIBUIR_PERFIS, FUNC_SITE_TEMA_EDITAR, FUNC_SITE_VISIBILIDADE_PUBLICA]:
+        for func in [FUNC_ACCOUNTS_MATRIZ, FUNC_ACCOUNTS_ATRIBUIR_PERFIS, FUNC_SITE_TEMA_EDITAR]:
             self.assertTrue(tem_funcionalidade(self.user_admin, func))
+        self.assertFalse(tem_funcionalidade(self.user_admin, FUNC_SITE_VISIBILIDADE_PUBLICA))
 
     def test_usuario_operacional_nao_possui_funcionalidades_reservadas(self):
         """Perfil USUARIO (Grupo 0) não possui acesso às funcionalidades administrativas."""
