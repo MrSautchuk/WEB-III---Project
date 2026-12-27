@@ -646,7 +646,9 @@ DEBUG = env.bool('DEBUG', default=False)
 
 ### 4.5. `DEBUG`
 
-`DEBUG=True` pode ser utilizado no ambiente de desenvolvimento local.
+`DEBUG=False` é o valor padrão do código e do `.env.example`. `DEBUG=True` é uma escolha **só do `.env` local**, em servidor acessado apenas pela própria máquina.
+
+**Trava obrigatória:** a aplicação NÃO DEVE iniciar com `DEBUG=True` e algum endereço externo em `ALLOWED_HOSTS` (domínio, túnel como o ngrok, IP de rede ou `*`). O `settings.py` levanta `ImproperlyConfigured` (Seção 12.3). O aviso do `check --deploy` não basta: ele não impede a publicação.
 
 O valor padrão utilizado pelo código deve ser seguro:
 
@@ -1898,9 +1900,15 @@ O Django já trata boa parte da segurança por middlewares. Eles DEVEM permanece
 
 ```python
 # settings.py — baseline de segurança (valores seguros por padrão; DEBUG apenas local)
+# no topo do arquivo: from django.core.exceptions import ImproperlyConfigured
 DEBUG = env.bool('DEBUG', default=False)
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])           # nunca ['*'] fora do local
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])  # com esquema: https://dominio
+
+# Trava (Seção 4.5): DEBUG=True só inicia com endereços desta máquina
+_externos = sorted(set(ALLOWED_HOSTS) - {'localhost', '127.0.0.1', '::1', '[::1]', 'testserver'})
+if DEBUG and _externos:
+    raise ImproperlyConfigured(f'DEBUG=True com endereço externo em ALLOWED_HOSTS: {_externos}. Use DEBUG=False.')
 
 # Transporte (HTTPS)
 SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=not DEBUG)
@@ -3131,12 +3139,13 @@ Consequências que os testes conferem (Seção 17.7): a resposta dos passos 1 e 
 
 1. **Escala numerada de grupos** (padrão do ecossistema: 0 a 4). O número **identifica o grupo e não é ordem de privilégio**; a ordem é declarada no Doc ② §6.1. Os grupos **3 (Administrador)** e **4 (Desenvolvedor)** são reservados, com sentido fixo no ecossistema; **0 a 2** são perfis operacionais com nomes definidos pelo produto.
 2. **Matriz Funcionalidade × Perfil como dado**, editável por toggle/checkbox. É a **fonte única** para checagem no backend, visibilidade de menus e templates. Padrão: negar.
-3. **Verificação central:** mixin/decorator (ex.: `RBACRequiredMixin`, `@require_funcionalidade('codigo')`) e template tag. Proibido espalhar `if user.groups...` pelo código.
+3. **Verificação central, no servidor e a cada requisição:** mixin/decorator (ex.: `RBACRequiredMixin`, `@require_funcionalidade('codigo')`) e template tag. Toda requisição, por qualquer método, consulta a matriz em vigor para o perfil de quem pede; permissão que a tela mostra desligada e o servidor não confere é **falha de segurança**. Regra fixa no código só pode **restringir** além da matriz (teto), nunca ser uma segunda fonte que a ignore. Proibido espalhar `if user.groups...` pelo código.
 4. **Regras de elevação e edição:**
    - ninguém atribui perfil acima do próprio nível de privilégio;
    - o Desenvolvedor (4) atribui qualquer perfil; o Administrador (3) atribui até o 3;
    - ninguém edita as **próprias** permissões; o Administrador não altera as permissões do grupo 4;
-   - perfis operacionais não editam a matriz; a interface da matriz é visível somente para 3 e 4.
+   - perfis operacionais não editam a matriz; a interface da matriz é visível somente para 3 e 4;
+   - **quem altera a matriz depende do nível dela** (declaração obrigatória, Seção 17.6): em nível de **sistema**, somente o Desenvolvedor (4), e o Administrador (3) apenas consulta; em nível de **tenant**, o Administrador altera só a do próprio tenant.
 5. **Proteção do último** Administrador/Desenvolvedor (não pode ser removido ou rebaixado).
 6. **Segregação de funções** por produto (ex.: perfil operacional sem acesso a configurações globais ou a dados sensíveis): Doc ② §6.4.
 7. Toda alteração de perfil ou de matriz é **auditada** (Seção 21) e invalida caches.
@@ -3151,7 +3160,7 @@ Nomes fixos, registrados na matriz (Seção 17.4) por apps do ecossistema. Padr�
 
 | Funcionalidade | Permite | Padrão | Delegável? |
 | :--- | :--- | :-: | :-: |
-| `accounts.matriz` | Ver e editar a matriz RBAC | Grupos 3 e 4 | **Não** |
+| `accounts.matriz` | Ver a matriz RBAC. **Alterar** depende do nível dela (Seção 17.6): de sistema, só o grupo 4; de tenant, também o 3, no próprio tenant | Grupos 3 e 4 | **Não** |
 | `accounts.atribuir_perfis` | Atribuir perfis (com as regras de elevação da Seção 17.4) | Grupos 3 e 4 | Não |
 | `accounts.redefinir_senha` | Redefinir a senha de outro usuário com **senha temporária** (Modo B) e revogar a 2FA dele (Seção 16.7), para alvo de nível igual ou inferior | Grupos 3 e 4 | Sim |
 | `accounts.politica_acesso` | Alterar o tempo máximo de login e a inatividade (Seção 16.8) | Grupos 3 e 4 | **Não** |
@@ -3168,7 +3177,19 @@ Nas funcionalidades delegáveis, a matriz pode conceder o acesso a outros perfis
 - A atribuição de perfil a um usuário carrega **escopo** (global ou tenant), quando o modo de tenancy não for `single` (Seção 10.6).
 - **Superadministrador** é um perfil com escopo **global**. Por padrão é o grupo 4; o produto pode estender ao grupo 3 no Doc ② §6.1.
 - O Administrador de um tenant atua **somente** no seu tenant. Qualquer operação entre tenants é auditada (Seção 21.1).
-- A matriz é **global** por padrão. Sobreposição por tenant só existe se declarada no Doc ② §8.8.
+
+**Nível da matriz RBAC: definição obrigatória antes de construir ou ajustar o projeto.** O Doc ② §8.8 declara um dos dois níveis. Sem declaração, vale **sistema**.
+
+| Nível | A matriz vale para | Quem altera | Administrador (3) |
+| :--- | :--- | :--- | :--- |
+| **Sistema** (padrão) | Todos os tenants e usuários da instalação | **Somente o Desenvolvedor (4)** | Consulta, sem alterar |
+| **Tenant** | Cada tenant tem as suas regras, sobre um padrão definido pelo Desenvolvedor | O Desenvolvedor, em todos; o Administrador, **só no próprio tenant** | Altera, com os limites abaixo |
+
+- **Motivo:** em uma matriz única, a mudança feita pelo Administrador de um tenant vale para os demais. Ele também poderia religar para si uma permissão que lhe foi retirada. A separação dos dados entre tenants não impede isso.
+- **Em `single`**, a matriz é sempre de sistema, e a mesma regra vale.
+- **Condições para o nível de tenant**, todas prontas **antes** de liberar a alteração ao Administrador: regra gravada com o tenant e unicidade por tenant; consulta e cache da permissão com o tenant na chave; gravação limitada ao tenant da sessão, nunca ao informado na requisição; teto definido pelo Desenvolvedor, que o Administrador não ultrapassa; bloqueio para ampliar as próprias permissões ou as do próprio perfil; auditoria; testes de isolamento entre tenants.
+- **Alternativa mais simples, a avaliar primeiro:** criar um **novo nível de usuário**, configurado pelo Desenvolvedor na matriz de sistema. O nível de tenant só se justifica se os tenants precisarem de permissões diferentes para o **mesmo** perfil, ou se o próprio Administrador tiver de administrá-las.
+- **Projeto existente:** antes de fazer a matriz valer onde ela não era consultada, listar as regras gravadas em cada ambiente e o que passará a ser bloqueado, para o responsável decidir.
 
 ---
 
@@ -3355,6 +3376,8 @@ A linha 19 usa o código **verdadeiro** de propósito: supõe que ele já vazou.
 2. **Negar por padrão na autorização:** toda view **autenticada** declara a funcionalidade exigida (`@require_funcionalidade('codigo')` ou `RBACRequiredMixin`), ou se declara explicitamente "só autenticação" (`@somente_autenticado`, ex.: Meu Perfil). O decorator/mixin marca a view com um atributo (ex.: `view.autorizacao = 'modulo.acao'`).
 3. **Teste sentinela de autorização:** percorre todas as rotas (como `rotas_com_uuid`, sem o filtro de UUID) e falha se alguma view não tiver a marca de autorização, nem a de pública. Uma rota nova sem regra de acesso não passa no teste.
 4. **Teste da matriz (linha 17):** para cada funcionalidade da matriz e cada perfil sem ela, as rotas marcadas com a funcionalidade respondem `403`.
+5. **Teste do efeito da matriz:** para cada funcionalidade, desligar bloqueia a requisição e religar libera. Falha se uma funcionalidade nova não tiver efeito em nenhuma rota.
+6. **Teste do nível da matriz (Seção 17.6):** em nível de sistema, a alteração enviada pelo Administrador direto ao servidor responde `403` e nada muda. Em nível de tenant, a mudança no tenant A não altera nenhuma permissão no tenant B, e o Administrador não amplia as próprias.
 
 **Testes estruturais** (rodam uma vez, no `core`):
 
@@ -3461,7 +3484,7 @@ LNLN_CHAVE=
 LNLN_BUSCA_MODO=bloquear
 
 # Cache compartilhado (rate limit em produção, Seção 19.3)
-REDIS_URL=
+REDIS_URL=redis://127.0.0.1:6379/1
 
 # E-mail (Seção 16.9)
 EMAIL_PROVEDOR=
@@ -3537,7 +3560,10 @@ Settings do baseline:
 ```python
 # settings.py — rate limit (Seção 19)
 INSTALLED_APPS += ['django_ratelimit']
-CACHES = {'default': env.cache('REDIS_URL', default='locmemcache://')}   # Redis em produção
+CACHES = {'default': env.cache('REDIS_URL', default='locmemcache://')}   # Redis no ambiente local e em produção
+IS_TESTING = 'test' in sys.argv or 'pytest' in sys.modules               # no topo do arquivo: import sys
+if IS_TESTING:                         # os testes não dependem do Redis nem apagam os contadores reais
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 RATELIMIT_ENABLE = env.bool('RATELIMIT_ENABLE', default=True)
 RATELIMIT_USE_CACHE = 'default'
 RATELIMIT_FAIL_OPEN = False            # cache fora do ar bloqueia, em vez de liberar (falhar fechado)
@@ -3550,8 +3576,8 @@ CONEXAO_DIRETA = env.bool('CONEXAO_DIRETA', default=False)           # True só 
 SILENCED_SYSTEM_CHECKS = []
 if CACHES['default']['BACKEND'] == 'django.core.cache.backends.redis.RedisCache':
     SILENCED_SYSTEM_CHECKS += ['django_ratelimit.W001']   # Redis nativo do Django: compartilhado e atômico
-if DEBUG and CACHES['default']['BACKEND'].endswith('LocMemCache'):
-    SILENCED_SYSTEM_CHECKS += ['django_ratelimit.E003', 'django_ratelimit.W001']   # só no ambiente local
+if (DEBUG or IS_TESTING) and CACHES['default']['BACKEND'].endswith('LocMemCache'):
+    SILENCED_SYSTEM_CHECKS += ['django_ratelimit.E003', 'django_ratelimit.W001']   # só em testes e no local sem Redis
 ```
 
 Volume por view:
@@ -3583,7 +3609,7 @@ O grupo da chave leva o escopo do tenant, e o identificador (e-mail, IP) entra s
 
 ### 19.3. Requisitos técnicos
 
-- Em produção, **cache compartilhado** com incremento atômico (ex.: Redis ou Memcached). `LocMemCache` é por processo: aceitável só em desenvolvimento e testes. Com `DEBUG=False`, o `check` do `django-ratelimit` acusa `E003` para `LocMemCache`, e **esse erro não é silenciado**.
+- **Cache compartilhado** com incremento atômico (ex.: Redis ou Memcached): **obrigatório** em produção e o padrão também no ambiente local, para que os dois se comportem igual. `LocMemCache` é por processo: aceitável só em testes e, sem Redis, no local com `DEBUG=True`. Com `DEBUG=False`, o `check` do `django-ratelimit` acusa `E003` para `LocMemCache`, e **esse erro não é silenciado**.
 - **Falhar fechado:** `RATELIMIT_FAIL_OPEN = False`. Com o cache fora do ar, conta, senha, 2FA e dinheiro **recusam**, com espera curta. Rota de trabalho limitada pelo helper **libera** e registra no log. O helper trata a exceção do Redis, que a biblioteca não captura e viraria erro 500.
 - Ferramentas de limpeza de cache **não** podem zerar os contadores de rate limit (isso liberaria quem está bloqueado): limpar por prefixo ou usar um alias de cache dedicado.
 - **IP real: uma só função**, `apps.core.rede.ip_cliente`, usada pelo rate limit, pela auditoria, pelo captcha e pelos pagamentos. O primeiro endereço de `X-Forwarded-For` pode ser inventado por quem faz a requisição.
@@ -3834,7 +3860,9 @@ def buscar_pedido(request):
 
 ### 20.1. `DEBUG`
 
-`DEBUG=False` em qualquer ambiente exposto. Com `DEBUG=True`, o Django mostra a página técnica de 404 **listando todas as rotas** e tracebacks com configurações: isso é **proibido fora do ambiente local**.
+`DEBUG=False` em qualquer ambiente exposto. Com `DEBUG=True`, o Django mostra a página técnica de 404 **listando todas as rotas** e tracebacks com configurações: isso é **proibido fora do ambiente local**, e a trava da Seção 4.5 impede a inicialização.
+
+Com `DEBUG=False`, os arquivos estáticos precisam ter sido gerados (`python manage.py collectstatic --noinput`). Com armazenamento por manifesto, sem isso toda página responde `500`.
 
 ---
 
@@ -4059,7 +4087,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | 1 | **Segregação IDOR/BOLA (bateria da Seção 17.7):** teste sentinela (toda rota com UUID está no catálogo) e `404` indistinguível com objeto alheio inalterado, entre usuários e, em multi-tenant, entre tenants; linhas 1 a 20 da cobertura (19 e 20, se houver LNLN). |
 | 2 | **Autenticação ≠ autorização:** sem autenticação → `401` (web: destino configurado), com resposta igual para UUID próprio, alheio e inexistente; sem a funcionalidade → `403`, também igual para os três (ordem da Seção 17.2). |
 | 3 | **RBAC:** cada perfil × funcionalidades críticas; negar por padrão; **escalada vertical (BFLA)** gerada a partir da matriz; **sentinela de autorização** (toda view tem funcionalidade declarada ou é marcada como pública). |
-| 4 | **Matriz:** elevação acima do próprio nível e autoedição de permissões são barradas. |
+| 4 | **Matriz:** elevação acima do próprio nível e autoedição de permissões são barradas; desligar bloqueia e religar libera; a alteração respeita o **nível da matriz** (de sistema, só o Desenvolvedor; de tenant, sem efeito nos outros) (Seções 17.6 e 17.7). |
 | 5 | **Páginas e destinos de erro** com `DEBUG=False`: 400, 401, 403, 404, 429 e 500 com o status certo e o destino de `ERROS_DESTINO`; API em JSON; 404 sem listar rotas; `no-store`; *system check* recusa destino inválido. |
 | 6 | **Cabeçalhos (Anexo ①-A §7):** obrigatórios presentes (incluindo `Permissions-Policy` e `Cross-Origin-Resource-Policy`), obsoletos ausentes, CSP sem `'unsafe-*'` e com **nonce novo a cada resposta** igual ao do HTML, `frame-ancestors 'none'`, HSTS com configuração de produção, sem CORS por padrão. |
 | 7 | **Cookies:** em login, 2FA, troca/recuperação de senha, logout e toda rota que grava cookie, cada `Set-Cookie` tem `HttpOnly`, `SameSite` e, em produção, `Secure`; nenhum token fora de cookie `HttpOnly` (Seção 13.1). |
@@ -4097,6 +4125,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | 39 | **LNLN, autorização:** código verdadeiro de outra pessoa e código inexistente dão a mesma resposta (`404`) em toda entrada; erro de digitação recebe `400` com o aviso, igual para código existente ou não; o dono encontra o registro; nenhuma rota aceita LNLN; toda entrada está em `LNLN_ENTRADAS` e no catálogo (Seção 17.7). |
 | 40 | **LNLN, limites:** acima do limite, `429` com `Retry-After`, igual para inexistente e sem permissão; em `observar`, só registro; um alerta por período; colega na mesma rede não é bloqueado; código inválido não consulta a tabela; o código não aparece em contador nem em log (Seção 19.4). |
 | 41 | **LNLN, banco:** o `CHECK` recusa minúscula, hífen, tamanho errado e verificador errado em gravação direta (`update()`); código repetido é sorteado de novo sem desfazer a transação de fora; `registro.py conferir tipos.json` sem erros (Seções 10.4 e 10.5). |
+| 42 | **Trava do `DEBUG`:** `DEBUG=True` com domínio, túnel ou `*` em `ALLOWED_HOSTS` não inicia; com endereços locais, inicia; `DEBUG=False` com domínio, inicia (Seção 4.5). |
 
 ---
 
@@ -4111,7 +4140,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | `cryptography` | **Sempre** | Fernet: segredo da 2FA (Seção 16.5), senha temporária na sessão do operador, dados sensíveis e tokens. |
 | `django-ratelimit` | **Sempre** | Rate limit e lockout (Seção 19.2). `django-axes` ou implementação própria só por plano. |
 | `django-anymail` | **Sempre** | E-mails de conta e recuperação de senha do Modo A (Seção 16.9). Sem provedor configurado, o Modo A fica desabilitado. |
-| `redis` (cliente Python) | Produção | Cache compartilhado do rate limit (`django.core.cache.backends.redis.RedisCache`, Seção 19.3). |
+| `redis` (cliente Python) | **Sempre** | Cache compartilhado do rate limit (`django.core.cache.backends.redis.RedisCache`, Seção 19.3). É só o cliente; o servidor é à parte (abaixo). |
 | `segno` | QR code da 2FA (PODE) | Python puro; SVG como `data:` (Seção 16.5). |
 | `django-two-factor-auth` + `django-otp` | 2FA | **Não aceito como vem** (Seção 16.5, item 9): segredo e códigos legíveis no banco, templates com CDN, sem suporte declarado ao Django 6. Só por ADR, com o teste 24 passando. |
 | `django-cors-headers` | API consumida por outra origem | Allowlist exata, só em `/api/` (Anexo ①-A §5). |
@@ -4122,6 +4151,15 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | `nh3` | HTML rico | Seção 15.3. |
 | `defusedxml` | XML recebido de fora | Bloqueia bomba de XML e entidade externa (Seção 15.5). |
 | `django-tenants` (ou equivalente) | Tenancy `schema` | Somente por ADR (Seção 10.6); exige PostgreSQL. |
+
+**Redis: cliente e servidor são coisas diferentes, e os dois são necessários.**
+
+| Parte | O que é | Como se instala | Onde |
+| :--- | :--- | :--- | :--- |
+| **Cliente** (`redis`) | Biblioteca Python que permite ao Django conversar com o Redis. Não guarda dados | `pip`, pelo `requirements.txt` | Todo ambiente: o `requirements.dev.txt` já o inclui por `-r requirements.txt` |
+| **Servidor** | Programa que guarda os contadores | Fora do `pip`: `sudo apt install redis-server` no Ubuntu/WSL; serviço instalado ou contratado em produção | Máquina de desenvolvimento e produção, cada uma com o seu |
+
+O endereço do servidor fica em `REDIS_URL`. Cliente sem servidor no ar: o sistema abre, mas o login é recusado (falha fechada, Seção 19.3). O servidor não fica aberto à rede pública. Os testes automatizados dispensam o servidor (Seção 19.2).
 
 **Arquivo de destino:** as dependências **Sempre** ficam no `requirements.txt`. As demais desta tabela, quando adotadas, são de uso da aplicação: a sugestão é o `requirements.txt`, e o usuário confirma. Ferramentas de teste, linter, depuração e auditoria (inclusive o `pip-audit`) têm como sugestão o `requirements.dev.txt`.
 
@@ -4154,7 +4192,7 @@ Antes do primeiro commit:
 - [ ] `.env.example` criado.
 - [ ] `.env.example` não contém valores reais.
 - [ ] Git configurado com identidade `noreply`.
-- [ ] Dependências **Sempre** da Seção 22.2 instaladas (`django-environ`, `argon2-cffi`, `cryptography`, `django-ratelimit`, `django-anymail`).
+- [ ] Dependências **Sempre** da Seção 22.2 instaladas (`django-environ`, `argon2-cffi`, `cryptography`, `django-ratelimit`, `django-anymail`, `redis`) e servidor Redis no ar (Seção 22.2).
 - [ ] Pasta IDD copiada de `~/projetos/django/` para a raiz do projeto, `AGENTS.md` criado a partir do `padrao/modelo-agents.md` e `IDD_DIR` no `settings.py` (Seção 0.4).
 - [ ] Em `projeto/`: `project_spec.md` (Doc ②) e `makesystemagent.md` (Doc ④) com os `<placeholders>` trocados, entrada #001 registrada e `regras_de_negocio.md` criado.
 - [ ] Caderno `projeto/design/` com `readme.md` (índice) e `modelo-adr.md` (Seção 7.9).
@@ -4231,7 +4269,8 @@ Antes de merge:
 - [ ] LNLN (Seção 10.4): `lnln.py` e `registro.py` em `libs/lnln/`, `LNLN_CHAVE` própria no `.env`, `tipos.json` criado e versionado, sentinelas da Seção 17.7 ativas.
 - [ ] `ADMIN_URL` não padrão e Admin coberto por rate limit/lockout, 2FA e expiração do login.
 - [ ] **Kit de erros pronto antes da primeira funcionalidade de domínio:** templates 400, 401, 403, 403 (CSRF), 404, 429 e 500; handlers; `ERROS_DESTINO` declarado e validado pelo *system check*; `LoginObrigatorioMiddleware` (nega por padrão); `DEBUG=False` validado (Seção 20).
-- [ ] `django-ratelimit` com `RATELIMIT_FAIL_OPEN = False`, helper `core/ratelimit.py`, camadas do login, `core/rede.py` com `PROXIES_CONFIAVEIS` ou `CONEXAO_DIRETA`, e Redis previsto para produção (Seção 19).
+- [ ] `django-ratelimit` com `RATELIMIT_FAIL_OPEN = False`, helper `core/ratelimit.py`, camadas do login, `core/rede.py` com `PROXIES_CONFIAVEIS` ou `CONEXAO_DIRETA`, e Redis instalado no ambiente local e previsto para produção (Seção 19).
+- [ ] Trava do `DEBUG` no `settings.py`, com teste; `.env.example` com `DEBUG=False` (Seção 4.5).
 - [ ] Provedor do KMS e do cofre de segredos definido antes da primeira publicação (Seção 18.4).
 - [ ] Fluxo de conta completo: login → 2FA (obrigatória para todos; `MFA_OBRIGATORIA` só desliga com `DEBUG=True`) → troca obrigatória → home; recuperação nos Modos A (`django-anymail`) e B (senha temporária); política de acesso 480/60 (Seção 16).
 - [ ] Fixture de segregação (A1, A2, A3, B1, S), teste sentinela de rotas com UUID e sentinela de autorização ativos (Seção 17.7).
@@ -4239,6 +4278,7 @@ Antes de merge:
 - [ ] Tema padrão aplicado, `/tema.css` servido e `base.html` como casca fina (Seção 11.5).
 - [ ] Funcionalidades `site.tema_editar` e `site.visibilidade_publica` registradas na matriz (Seção 17.5).
 - [ ] `TENANCY_MODE` declarado (padrão `single`) e resolvedor de tenant no `core` (Seção 10.6); se não for `single`, ADR citado em `TENANCY_ADR`.
+- [ ] **Nível da matriz RBAC declarado** no Doc ② §8.8 antes da primeira funcionalidade: de sistema, só o Desenvolvedor altera; de tenant, só com as condições da Seção 17.6 prontas. Testes 5 e 6 da autorização declarada (Seção 17.7) passando.
 - [ ] Limites de entrada do baseline (teto padrão de até 5 MiB, `apps/core/limites.py`, *system check* `core.E002`), `static/js/validacao.js` e limite de corpo no proxy (Seção 15.4).
 - [ ] Rate limit nos escopos de envio de arquivo e de processamento pesado (Seção 19.4).
 - [ ] `python manage.py check --deploy` executado com variáveis de produção simuladas, em ambiente instalado só com o `requirements.txt` (Seção 3.2).
@@ -4253,7 +4293,7 @@ Antes de merge:
 - [ ] Ordem das verificações: autenticação (`401`) → funcionalidade (`403`) → objeto escopado (`404`) (Seção 17.2).
 - [ ] Objeto buscado por queryset escopado (IDOR/BOLA); rota nova com UUID incluída no **catálogo de segregação** e coberta pela bateria da Seção 17.7 (entre usuários e, em multi-tenant, entre tenants).
 - [ ] View com autorização declarada (funcionalidade ou "só autenticação") ou marcada como pública; sentinela de autorização passando.
-- [ ] Funcionalidade registrada na matriz RBAC e no menu da NAVBAR, quando aplicável.
+- [ ] Funcionalidade registrada na matriz RBAC, **conferida no servidor a cada requisição** (desligar bloqueia, religar libera), e no menu da NAVBAR, quando aplicável.
 - [ ] Entrada validada **no Front e no Back** a partir do mesmo form/serializer, sanitizada no Back e confirmada antes de gravar (Seções 15.2, 15.3 e 15.7); limites de tamanho definidos.
 - [ ] Campos do formulário na **matriz de validação** (Doc ② §8.9) e teste de **paridade Front × Back** passando (Seção 15.8).
 - [ ] **Todo campo limitado** (texto com `max_length`, `texto_longo()`, arquivo com `ArquivoLimitado`/`ImagemLimitada`, JSON com `TamanhoMaximoJSON`); nada acima do teto padrão de 5 MiB; arquivo no armazenamento, nunca no banco (Seção 15.4).
@@ -4330,6 +4370,7 @@ PROJETO / PRODUTO (~/projetos/django/<nome_do_projeto>/) — Doc ②
 ├── O que o sistema faz e para quem?          PRD
 ├── Como o usuário navega? Como é a landing?  AppFlow, landing, design
 ├── Quais perfis e matriz?                    RBAC concreto
+├── Matriz de sistema ou de tenant?           Doc ② §8.8 (de sistema, só o Desenvolvedor altera)
 ├── Qual tema, layouts e visibilidade pública?  Doc ② §3 e §4
 ├── Qual modelo de tenancy?                   Doc ② §8.8
 ├── Quais dados, integrações e valores?       TRD do projeto
@@ -4411,7 +4452,10 @@ Revisão de 27/12/2026, com base na decisão do responsável.
 - **Nomes em minúsculas dentro da pasta IDD** (0.4); fora dela, `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md` e `LICENSE` mantêm o nome convencional: documentos do padrão renomeados, com as referências e o teste do caderno (7.9) atualizados. O código da decisão continua `ADR-001`; o arquivo passa a `adr-001-….md`.
 - **LNLN só em Python** (10.4): a pasta `lnln/` fica reduzida ao uso com Django, com link para o repositório oficial. Sai o motor em JavaScript: a tela confere só a forma, e o servidor confere o verificador. A versão do LNLN continua 1.0.2.
 - **Aviso de erro de digitação pelo servidor** (17.7, 19.4 e teste 39): código inválido passa a ter resposta própria (`400`, "Confira o código digitado."). Inexistente e sem permissão continuam com a mesma resposta (`404`). A seção 10.5 da cópia local da especificação foi ajustada no mesmo sentido.
-- Ajustes decorrentes: 0.4, 0.5, 3.3, 7.6, 22.2, 23.1 a 23.4 e 26. As demais regras da v3.3 não mudaram.
+- **Nível da matriz RBAC** (17.4 a 17.7, 22.1, 23.4 e 23.5): definição obrigatória do projeto. Matriz de sistema é alterada só pelo Desenvolvedor; o Administrador só altera matriz de tenant, no próprio tenant. Substitui a regra que permitia aos grupos 3 e 4 editar uma matriz global. A conferência no servidor a cada requisição fica explícita, com teste de efeito.
+- **Trava do `DEBUG`** (4.5, 12.3, 20.1, 22.1 e 23.4): o sistema não inicia com `DEBUG=True` e endereço externo.
+- **Redis também no ambiente local** (19.2, 19.3 e 22.2): o cliente `redis` passa a dependência **Sempre**, com a diferença entre cliente e servidor explicada; cache próprio para os testes; `collectstatic` obrigatório com `DEBUG=False` (20.1).
+- Ajustes decorrentes: 0.4, 0.5, 3.3, 7.6, 22.2, 23.1 a 23.5 e 26. As demais regras da v3.3 não mudaram.
 
 ### v3.3
 

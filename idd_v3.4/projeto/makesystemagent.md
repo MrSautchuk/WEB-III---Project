@@ -58,14 +58,14 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #005 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #006 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `chore/padrao-django-v3-4-e-lnln` / nenhum |
-| Ambiente | WSL 2, Django 6.1.2, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 203 testes, 200 passaram e 3 falharam (`ProxyReverseAndNgrokHttpsUrlTestCase`), porque o `ALLOWED_HOSTS` do `.env` local não inclui o host do ngrok; com ele, passam. `check` sem erros. `makemigrations --check` acusa mudanças anteriores em `catalogo` e `marketplaces` |
+| Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
+| Testes (linha de base) | `pytest`: 259 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Não medida |
-| Decisões pendentes do responsável | Aprovar as propostas DT-01 e DT-04 a DT-06; destino de cada dependência; remoção da pasta duplicada na raiz; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
+| Decisões pendentes do responsável | Aprovar as propostas DT-04 e DT-06; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
 | Próximo passo recomendado | Revisar esta entrega; depois, aplicar o padrão no código |
 
 ### 2.1. Marcos (`project_spec.md` §1.8)
@@ -181,12 +181,12 @@ Decisões menores, sem gatilho de ADR.
 | DP-01 | Toda a documentação, inclusive `docs/` e os ADRs, fica em `idd_v3.4/projeto/` | 2026-12-27 | Doc ② §0.4 |
 | DP-02 | Nomes de documentos em minúsculas **só dentro da pasta IDD**. `AGENTS.md`, `README.md` (raiz e apps), `CONTRIBUTING.md`, `SECURITY.md` e `LICENSE` não fazem parte dela e mantêm o nome convencional (revisa a primeira versão desta decisão) | 2026-12-27 | Doc ① §0.4 |
 | DP-03 | LNLN só com o motor em Python; aviso de erro de digitação pelo servidor | 2026-12-27 | Doc ① §10.4 e §19.4 |
-| DP-04 | O destino de cada dependência (produção ou desenvolvimento) é decisão do usuário | 2026-12-27 | Doc ① §7.7 |
+| DP-04 | O destino de cada dependência (produção ou desenvolvimento) é decisão do usuário. **Aplicada:** `requirements.txt` só com produção; `requirements.dev.txt` com tudo o que o desenvolvimento precisa (o de produção mais `django-extensions`, `Werkzeug`, `ruff`, `pytest`, `pytest-django`, `pytest-cov` e `pip-audit`) | 2026-12-27 | Doc ① §7.7 |
 | DP-05 | Preço vazio significa "a definir" | 2026-12-27 | RN-06 |
 | DP-06 | Preço abaixo do custo de aquisição exige confirmação deliberada, não só registro na auditoria | 2026-12-27 | RN-10 |
 | DP-07 | A matriz RBAC vale de fato em todos os módulos | 2026-12-27 | Doc ② §6.3 |
 | DP-08 | O `USUARIO` não vê a auditoria; os logs de sincronização, sim | 2026-12-27 | `regras_de_negocio.md` §3.3 |
-| DP-09 | **Só o `DEV` altera a matriz RBAC; o `ADMIN` consulta.** Motivo: ela é única para todas as lojas. Para dar o controle ao `ADMIN`, é necessário antes desenvolver o RBAC por tenant. **Alternativa preferida:** criar um novo nível de usuário, configurado pelo `DEV` | 2026-12-27 | Doc ② §6.3 (exceção ao Doc ① §17.4) |
+| DP-09 | **Só o `DEV` altera a matriz RBAC; o `ADMIN` consulta.** Motivo: ela é única para todas as lojas. Para dar o controle ao `ADMIN`, é necessário antes desenvolver o RBAC por tenant. **Alternativa preferida:** criar um novo nível de usuário, configurado pelo `DEV` | 2026-12-27 | Doc ② §6.3 e §8.8; Doc ① §17.6 |
 
 ### 3.4. Decisões técnicas propostas pelo agente
 
@@ -201,7 +201,7 @@ Propostas em 27/12/2026. **A DT-02 e a DT-03 estão no código; a DT-01 e a DT-0
 | DT-05 | **Aplicada (entrada #005).** Numeração única de RF, RN e RNF no `regras_de_negocio.md`, que incorporou o `requisitos.md` | É a numeração citada no código | Atualizar os cartões do Taiga, se a equipe quiser |
 | DT-06 | **Divergências dos ADRs (§3.2):** corrigir só os fatos (hash, nome de variável, caminho), sem mudar a decisão | O ADR precisa apontar para o commit certo; a decisão é da equipe | Aplicar as correções da tabela |
 
-**Continua pendente, só o responsável decide:** o destino de cada dependência (DP-04) e os itens **[PREENCHER]** do `project_spec.md`.
+**Continua pendente, só o responsável decide:** os itens **[PREENCHER]** do `project_spec.md`.
 
 ---
 
@@ -216,14 +216,14 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | 3 | Cabeçalhos de segurança, CSP com nonce (Report-Only), ordem do `MIDDLEWARE`, CORS fechado | Anexo ①-A | ☐ | |
 | 4 | Kit de erros (400, 401, 403, 403 CSRF, 404, 429, 500) e `ERROS_DESTINO` | Doc ① §20.2, §20.5 | ☐ | |
 | 5 | `LoginObrigatorioMiddleware`; autorização declarada; ordem 401 → 403 → 404 | Doc ① §17.2, §17.7 | ☐ | |
-| 6 | `django-ratelimit` (falha fechada, helper de lockout, camadas do login e escopos da §19.4) e `core/rede.py` | Doc ① §19 | ☐ | |
+| 6 | `django-ratelimit` (falha fechada, helper de lockout, camadas do login e escopos da §19.4) e `core/rede.py` | Doc ① §19 | Parcial: login e IP feitos; faltam os demais escopos | #006 |
 | 7 | Login → 2FA (todos os usuários) → troca obrigatória → home; expiração do login (`SessaoSeguraMiddleware`); helper `entrar()` para os testes | Doc ① §16.2, §16.5, §16.6, §16.8 | ☐ | |
 | 8 | Recuperação Modo A (`django-anymail`) e Modo B (senha temporária gerada na troca) | Doc ① §16.3, §16.7, §16.9 | ☐ | |
 | 9 | Validação Front × Back, `static/js/validacao.js` e helper de paridade | Doc ① §15.2, §15.8 | ☐ | |
 | 10 | Limites de entrada (`apps/core/limites.py`, *system check* `core.E002`) e `ler_zip_seguro` | Doc ① §15.4, §15.5 | ☐ | |
 | 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | ☐ | |
 | 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | ☐ | |
-| 13 | `TENANCY_MODE` declarado; ADR se não for `single` | Doc ① §10.6, §7.9 | ☐ | |
+| 13 | `TENANCY_MODE` declarado; ADR se não for `single`; **nível da matriz RBAC** declarado (de sistema, só o Desenvolvedor altera) | Doc ① §10.6, §17.6, §7.9 | ☐ | |
 | 14 | `projeto/design/` criado; teste do caderno passando | Doc ① §7.9 | ☐ | |
 | 15 | Antes do primeiro deploy público: CSP imposta, e-mail real (ou Modo A desabilitado), **A+** registrado no §2 | Anexo ①-A §8 | ☐ | |
 | 16 | LNLN: motor em `libs/lnln/`, `LNLN_CHAVE` própria, `tipos.json` versionado, `core/codigos.py` e `core/busca_codigo.py` | Doc ① §10.4, §19.4, §21.1 | ☐ | |
@@ -256,6 +256,24 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #006 — Primeiras correções de segurança e nível da matriz RBAC
+
+- **Pedido:** levar a segurança do padrão v3.4 ao código e registrar no padrão a regra de quem altera a matriz RBAC.
+- **Feito no código:**
+  - webhooks: conteúdo sem assinatura válida não cria pedido nem baixa estoque. No Mercado Livre, o pedido é confirmado na API com a credencial da conta; Shopee e Magalu exigem assinatura e vendedor conhecido;
+  - retorno do OAuth: exige login, o `state` da própria sessão, de uso único, e conta da loja da pessoa;
+  - dados do servidor em scripts passam por `json_script`;
+  - login com limite de tentativas por conta e rede, inclusive no Admin (`core/ratelimit.py`), e página 429;
+  - IP do cliente por uma só função (`core/rede.py`) em toda a auditoria.
+  - `DEBUG=True` só inicia com endereços locais em `ALLOWED_HOSTS`; o `.env.example` passa a trazer `DEBUG=False`.
+- **Feito no padrão, a pedido do responsável:** Doc ① §17.4 a §17.7, §22.1, §23.4 e §23.5, e Doc ③. Matriz de sistema só o Desenvolvedor altera; o Administrador só altera matriz de tenant. A DP-09 deixa de ser exceção. Também a trava do `DEBUG` (§4.5) e o Redis no ambiente local (§19.3).
+- **Dependências:** `django-ratelimit` e `redis` no `requirements.txt` (obrigatórias pelo Doc ① §19). Criado o `requirements.dev.txt` (DP-04), usado também pela CI; `django_extensions` só entra em `INSTALLED_APPS` com `DEBUG=True`.
+- **Configuração:** Redis também no ambiente local, igual à produção, com `REDIS_URL` no `.env` (instalação no `README.md`). Sem ela, `DEBUG=False` não inicia (`django_ratelimit.E003`). Novas variáveis no `.env.example`.
+- **Atualização de segurança:** Django 6.1.2 → 6.1.4, sqlparse 0.6.0 → 0.6.1, certifi 2026.7.22 → 2026.10.18 e Werkzeug 3.1.8 → 3.1.9, por vulnerabilidades conhecidas apontadas pelo `pip-audit`.
+- **Migrações:** nenhuma.
+- **Testes:** `apps/core/test_seguranca.py` e suíte completa, 259 aprovados. Não testado com o Mercado Livre real nem no navegador.
+- **Commit:** `a001618` (código) e o commit de documentação seguinte.
 
 ### [2026-12-27] #005 — Requisitos e ADRs unificados; AGENTS.md e backlog
 

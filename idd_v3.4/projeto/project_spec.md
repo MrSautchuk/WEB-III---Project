@@ -508,9 +508,9 @@ A matriz também não altera a separação entre lojas nem permite ao `USUARIO` 
 - `site.visibilidade_publica` ainda não tem tela; só o Django Admin altera.
 - A lista de usuários segue o papel (SUPERVISOR, ADMIN e DEV), sem chave na matriz.
 
-**Exceção ao padrão — só o DEV altera a matriz (DP-09):**
+**Nível da matriz: sistema — só o DEV altera (DP-09):**
 
-- **Padrão:** o Doc ① (§17.4 e §17.5) prevê ver e editar para os grupos 3 e 4. Neste projeto, o ADMIN só consulta.
+- **Regra:** a matriz deste projeto é de sistema. Pelo Doc ① §17.6, só o DEV altera, e o ADMIN consulta. Era uma exceção deste projeto e passou a ser a regra do padrão v3.4.
 - **Motivo:** a matriz é única para todas as lojas, então a mudança do ADMIN de uma afetaria as demais. Além disso, o ADMIN poderia religar para si uma permissão retirada.
 - **Condição para mudar:** para dar esse controle ao ADMIN, é necessário **antes desenvolver o RBAC por tenant**: regras gravadas por loja sobre um padrão do DEV, com migração, tela e testes de isolamento, e uma trava para o ADMIN não ampliar as próprias permissões. Até lá, não liberar a edição.
 
@@ -524,7 +524,7 @@ O RBAC por tenant só se justifica se as lojas precisarem de permissões diferen
 
 ### 6.4. Elevação e segregação de funções
 
-Regras de elevação e de edição da matriz: **[PADRÃO]** (Doc ① §17.4), salvo a edição, exclusiva do DEV (exceção da §6.3).
+Regras de elevação e de edição da matriz: **[PADRÃO]** (Doc ① §17.4), e a edição é exclusiva do DEV (§6.3).
 
 Segregação específica do produto (o que cada perfil operacional **não** pode acessar): **[PREENCHER]**.
 
@@ -715,7 +715,7 @@ Mecanismo e contrato: Doc ① §10.6. **Sem declaração, o projeto é `single`.
 | Dados globais compartilhados (sem escopo) | Matriz RBAC; tema e visibilidade quando não houver configuração da loja |
 | Configurações por tenant | Tema · visibilidade pública · credenciais OAuth (cifradas no banco) · módulos ativos · taxas e parâmetros por canal |
 | Superadministrador entre tenants | Grupo 4 com escopo global **[PADRÃO]** |
-| Matriz RBAC | Global **[PADRÃO]** |
+| **Nível da matriz RBAC** | **Sistema:** só o DEV altera (§6.3; Doc ① §17.6) |
 | Migração `single` → `row` prevista? | Não se aplica |
 
 | Entidade | Escopo (global / tenant) | Unicidade por escopo? |
@@ -820,7 +820,7 @@ Preencha apenas o que **diferir** do baseline; o restante é **[PADRÃO]**.
 | `frame-ancestors` / `X_FRAME_OPTIONS` | `'none'` / `DENY` | **[PADRÃO]** |
 | HSTS (`SECURE_HSTS_SECONDS`) | 3600, elevando até 31536000 | **[PREENCHER]** |
 | Proxies confiáveis (`PROXIES_CONFIAVEIS`) ou conexão direta (`CONEXAO_DIRETA`) | Nenhum declarado: cabeçalhos ignorados e aviso `core.W010` | **[PREENCHER]** |
-| Cache do rate limit | Redis/Memcached em produção | **[PREENCHER]** |
+| Cache do rate limit | Redis no ambiente local e em produção | **[PREENCHER]** |
 | Rate limit: login (só falhas) | Conta + rede: 5 em 5 min e 10 em 15 min. Rede: 100 em 15 min. Conta: 20/hora, só alerta | **[PADRÃO]** |
 | Rate limit: recuperação de senha (Modo A) | 20/hora por IP (`429`) e 3/hora por e-mail (resposta neutra) | **[PADRÃO]** |
 | Rate limit: verificação e troca de dispositivo da 2FA | 5 erros → 15 min | **[PADRÃO]** |
@@ -1372,7 +1372,7 @@ PEPPER_VERSAO=v1
 PEPPER_PROVEDOR=apps.accounts.pepper.local
 
 # Cache compartilhado (rate limit em produção)
-REDIS_URL=
+REDIS_URL=redis://127.0.0.1:6379/1
 
 # Origem das requisições (Doc ① §19.3): endereços exatos dos proxies, ou conexão direta
 PROXIES_CONFIAVEIS=

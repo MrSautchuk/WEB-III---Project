@@ -157,6 +157,10 @@ Passo 2.1: Instalação das ferramentas nativas no Linux
 sudo apt update && sudo apt upgrade -y
 sudo apt install python3 python3-pip python3-venv python3-dev build-essential git -y
 
+# Redis: cache do limite de tentativas, igual ao da produção (Doc ① §19.3). Instala uma vez e inicia com o sistema.
+sudo apt install redis-server -y
+redis-cli ping        # esperado: PONG
+
 # 2. Configurar a identidade do seu Git no Linux (Obrigatório para fazer Commits)
 # ATENÇÃO: use o alias mascarado no-reply do GitHub, nunca um e-mail pessoal — obtenha o seu em
 # GitHub > Settings > Emails > Keep my email address private.
@@ -196,14 +200,15 @@ Passo 2.3: Instalação do Django e Criação do Projeto
 
 # 7. Atualizar o gerenciador de pacotes interno e instalar o conjunto-base de dependências
 pip install --upgrade pip
-pip install django django-environ argon2-cffi cryptography django-ratelimit django-anymail
+pip install django django-environ argon2-cffi cryptography django-ratelimit django-anymail redis
 
 # django-environ   → leitura tipada do .env (Doc ① §4.4)
 # argon2-cffi      → hasher de senhas Argon2id (Doc ① §16.1)
 # cryptography     → Fernet: segredo da 2FA e dados sensíveis (Doc ① §16.5 e §18.1)
 # django-ratelimit → rate limit e lockout (Doc ① §19.2)
 # django-anymail   → e-mails de conta e recuperação de senha por e-mail, Modo A (Doc ① §16.9)
-# As seis são dependências "Sempre" do ecossistema (§22.2). As demais (redis, segno, django-allauth,
+# redis            → cliente do servidor Redis instalado no Ubuntu; o pip NÃO instala o servidor (Doc ① §22.2)
+# As sete são dependências "Sempre" do ecossistema (§22.2). As demais (segno, django-allauth,
 # django-cors-headers, defusedxml etc.) só entram quando o projeto precisar, com justificativa (§7.7).
 
 ---
@@ -266,7 +271,7 @@ PEPPER_VERSAO=v1
 PEPPER_PROVEDOR=apps.accounts.pepper.local
 PROXIES_CONFIAVEIS=
 CONEXAO_DIRETA=False
-REDIS_URL=
+REDIS_URL=redis://127.0.0.1:6379/1
 EMAIL_PROVEDOR=
 DEFAULT_FROM_EMAIL=
 ACCOUNTS_RECUPERACAO_EMAIL=True
@@ -282,7 +287,9 @@ EOF
 # python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 cat << 'EOF' > .env
 SECRET_KEY=SUBSTITUA_POR_UMA_CHAVE_UNICA_GERADA_LOCALMENTE
+# DEBUG=True só neste arquivo local. Com domínio, ngrok ou * em ALLOWED_HOSTS, o sistema não inicia (Doc ① §4.5)
 DEBUG=True
+REDIS_URL=redis://127.0.0.1:6379/1
 FIELD_ENCRYPTION_KEY=SUBSTITUA_PELA_CHAVE_FERNET_GERADA_LOCALMENTE
 HMAC_KEY=SUBSTITUA_POR_32_OU_MAIS_BYTES_ALEATORIOS
 LNLN_CHAVE=SUBSTITUA_PELA_CHAVE_DO_REGISTRO_LNLN
@@ -364,11 +371,17 @@ no arquivo, elas SOBRESCREVEM os valores lidos do .env.
 Passo 3.1: Baseline de segurança do settings (Doc ① §12.3)
 
 Desde a versão 3.1, o padrão exige o baseline de segurança desde o início do projeto, não só no deploy.
-Acrescente abaixo do bloco anterior (os valores já são seguros por padrão; DEBUG=True só vale no local):
+Acrescente abaixo do bloco anterior (os valores já são seguros por padrão; DEBUG=True só vale no local).
+No topo do arquivo, inclua: from django.core.exceptions import ImproperlyConfigured
 
 ---
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])           # nunca ['*'] fora do local
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])  # com esquema: https://dominio
+
+# Trava (Doc ① §4.5): DEBUG=True só inicia com endereços desta máquina
+_externos = sorted(set(ALLOWED_HOSTS) - {'localhost', '127.0.0.1', '::1', '[::1]', 'testserver'})
+if DEBUG and _externos:
+    raise ImproperlyConfigured(f'DEBUG=True com endereço externo em ALLOWED_HOSTS: {_externos}. Use DEBUG=False.')
 
 # Transporte (HTTPS)
 SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=not DEBUG)
@@ -709,7 +722,7 @@ cp .env.example .env
 python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 
 # Abra o .env (ex.: code .env), cole a chave gerada em SECRET_KEY e ajuste, para uso LOCAL:
-#   DEBUG=True
+#   DEBUG=True   (só com endereços locais em ALLOWED_HOSTS; para usar ngrok, DEBUG=False e collectstatic)
 # As demais variáveis (ADMIN_URL, DB_PASSWORD, chaves de API etc.) devem ser obtidas da documentação do
 # projeto ou do próprio .env.example. FIELD_ENCRYPTION_KEY e JWT_SIGNING_KEY, quando exigidas, são
 # geradas localmente e distintas entre si e da SECRET_KEY (Doc ① §18.4). O tipos.json já vem no clone: não crie outro.
@@ -1034,7 +1047,7 @@ do absoluto zero em uma pasta limpa.
 4. pip install --upgrade pip                                             [ORIGINAL]
    -> Atualiza a versão do pip dentro da venv recém-criada.
 
-5. pip install django django-environ argon2-cffi cryptography django-ratelimit django-anymail   [AJUSTE v3.2]
+5. pip install django django-environ argon2-cffi cryptography django-ratelimit django-anymail redis   [AJUSTE v3.2]
    -> Baixa e instala o framework Django (PyPI) junto com o conjunto-base do ecossistema:
       django-environ (leitura tipada do .env), argon2-cffi (hasher Argon2id), cryptography (Fernet),
       django-ratelimit (rate limit) e django-anymail (e-mails de conta) — Doc ① §22.2.
@@ -1156,7 +1169,7 @@ Proteção do .gitignore:
 
 Configuração de Variáveis de Ambiente:
 - [ ] settings.py preparado para variáveis de ambiente, com conversão tipada de booleanos: DEBUG = env.bool('DEBUG', default=False).
-- [ ] .env criado localmente, com SECRET_KEY gerada exclusivamente para este projeto e DEBUG=True.
+- [ ] .env criado localmente, com SECRET_KEY gerada exclusivamente para este projeto e DEBUG=True só com endereços locais (Doc ① §4.5).
 - [ ] .env.example criado, versionado e sem valores reais.
 - [ ] FIELD_ENCRYPTION_KEY e HMAC_KEY geradas localmente, distintas entre si e da SECRET_KEY, só no .env.
 - [ ] PASSWORD_PEPPERS com pepper próprio, só no .env local; em produção, o pepper fica em KMS, nunca no .env (§16.1).
@@ -1238,7 +1251,8 @@ Antes de merge:
 - [ ] LNLN: motor em libs/lnln/, LNLN_CHAVE própria, tipos.json versionado e testes sentinela ativos (§10.4 e §17.7).
 - [ ] ADMIN_URL não padrão e Admin coberto por rate limit/lockout, 2FA e expiração do login.
 - [ ] Kit de erros 400/401/403/404/429/500 e templates próprios; DEBUG=False validado (§20).
-- [ ] Rate limit com falha fechada, camadas do login por conta + rede e Redis previsto para produção (§19).
+- [ ] Rate limit com falha fechada, camadas do login por conta + rede e Redis no ambiente local e em produção (§19).
+- [ ] Trava do DEBUG no settings.py, com teste (§4.5).
 - [ ] IP do cliente por uma só função (core/rede.py), com PROXIES_CONFIAVEIS ou CONEXAO_DIRETA declarado (§19.3).
 - [ ] Fluxo de conta completo: 2FA, troca obrigatória, recuperação A/B e expiração 480/60 (§16).
 - [ ] Fixture de segregação e testes sentinela de rotas e de autorização ativos (§17.7).
@@ -1247,6 +1261,7 @@ Antes de merge:
 - [ ] Tema padrão aplicado, /tema.css servido e base.html como casca fina (§11.5).
 - [ ] Funcionalidades site.tema_editar e site.visibilidade_publica registradas na matriz (§17.5).
 - [ ] TENANCY_MODE declarado (padrão single) e resolvedor de tenant no core (§10.6).
+- [ ] Nível da matriz RBAC declarado: de sistema, só o Desenvolvedor altera; de tenant, o Administrador altera só a do próprio (§17.6).
 - [ ] python manage.py check --deploy executado com variáveis de produção simuladas.
 
 Observação: no roteiro narrativo deste documento, os itens de CSP, páginas de erro, tema, páginas públicas,
@@ -1258,7 +1273,7 @@ no Doc ① (Partes B e C) e especificada no project_spec.md. O checklist acima �
 - [ ] Identificadores expostos são UUIDv4 e rotas usam <uuid:id>.
 - [ ] Código que pessoas leem ou digitam é LNLN, fora da rota, com limite de tentativas e testes (§10.4, §17.7 e §19.4).
 - [ ] Objeto buscado por queryset escopado (IDOR/BOLA); resposta 401/403/404 conforme o §17.2.
-- [ ] Funcionalidade registrada na matriz RBAC e no menu da NAVBAR, quando aplicável.
+- [ ] Funcionalidade registrada na matriz RBAC, conferida no servidor a cada requisição, e no menu da NAVBAR, quando aplicável.
 - [ ] Entrada validada em formulário/serializer, DTO e banco; limites de tamanho definidos.
 - [ ] Ação que altera estado usa POST + CSRF.
 - [ ] Dados sensíveis cifrados e fora de logs; acessos relevantes auditados; endpoints sensíveis com rate limit.
