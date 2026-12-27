@@ -9,6 +9,7 @@
         padding: 20px 20px;
         height: 100%;
         position: relative;
+        container-type: inline-size;        /* o tamanho do texto acompanha a largura do cartão */
         display: flex;
         align-items: flex-start;
         gap: 15px;
@@ -75,12 +76,13 @@
 
     .fokus-kpi-value.val-green {
         color: var(--tema-sucesso);
-        font-size: 1.55rem;
+        font-size: clamp(1.05rem, 10.5cqi, 1.55rem);
     }
 
 
     .fokus-kpi-value.val-text {
-        font-size: 1.45rem;
+        font-size: clamp(1.05rem, 10.5cqi, 1.45rem);
+        overflow-wrap: anywhere;
     }
 
     .fokus-kpi-sub {
@@ -96,8 +98,8 @@
         align-items: center;
         justify-content: center;
         position: absolute;
-        top: 16px;
-        right: 16px;
+        top: 8px;
+        right: 8px;
     }
 
     .fokus-kpi-badge-dot::after {

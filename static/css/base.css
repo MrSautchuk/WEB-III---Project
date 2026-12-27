@@ -523,6 +523,18 @@ footer {
   --bs-table-hover-bg: var(--tema-superficie-alt);
 }
 
+/* Listas com botões: em tela estreita a tabela rola, e a última coluna (Ações) continua visível */
+.tabela-acoes > thead > tr > th:last-child,
+.tabela-acoes > tbody > tr > td:last-child:not([colspan]) {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  white-space: nowrap;
+  background-color: var(--tema-superficie);
+}
+
+.tabela-acoes > thead > tr > th:last-child { background-color: var(--tema-superficie-alt); }
+
 .nav-pills {
   --bs-nav-pills-link-active-color: var(--tema-sobre-botao);
   --bs-nav-pills-link-active-bg: var(--tema-botao);

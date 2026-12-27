@@ -1,15 +1,15 @@
 <!-- Os códigos foram gerados com auxilio de I.A. -->
 <!-- Fragmento de Tabela para HTMX (troca parcial sem recarregar a página) -->
 <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
+    <table class="table table-hover align-middle mb-0 tabela-acoes">
         <thead class="table-light">
             <tr>
                 <th>SKU / Produto</th>
                 <th>Categoria</th>
                 {% if is_dev %}<th>Loja</th>{% endif %}
-                <th class="text-end">Preço de Venda</th>
+                <th class="text-end">Preço</th>
                 <th class="text-center">Estoque</th>
-                <th>Anúncios Multicanal</th>
+                <th>Anúncios</th>
                 <th class="text-center">Status</th>
                 <th class="text-end">Ações</th>
             </tr>
@@ -24,9 +24,9 @@
                     </div>
                     <code class="small text-primary font-monospace">{{ prod.sku }}</code>
                 </td>
-                <td><span class="badge bg-light text-dark border">{{ prod.categoria.nome }}</span></td>
+                <td><span class="badge bg-light text-dark border text-wrap text-start">{{ prod.categoria.nome }}</span></td>
                 {% if is_dev %}<td><small class="text-muted">{{ prod.loja.nome }}</small></td>{% endif %}
-                <td class="text-end fw-bold font-monospace">{% if prod.preco is not None %}R$ {{ prod.preco|floatformat:2 }}{% else %}A definir{% endif %}{% if prod.preco_abaixo_do_custo %} <i class="bi bi-exclamation-triangle text-warning" title="Preço abaixo do custo de aquisição" aria-label="Preço abaixo do custo de aquisição"></i>{% endif %}</td>
+                <td class="text-end fw-bold font-monospace text-nowrap">{% if prod.preco is not None %}R$ {{ prod.preco|floatformat:2 }}{% else %}A definir{% endif %}{% if prod.preco_abaixo_do_custo %} <i class="bi bi-exclamation-triangle text-warning" title="Preço abaixo do custo de aquisição" aria-label="Preço abaixo do custo de aquisição"></i>{% endif %}</td>
                 <td class="text-center">
                     {% if prod.estoque > 5 %}
                     <span class="badge bg-success font-monospace">{{ prod.estoque }} un.</span>
