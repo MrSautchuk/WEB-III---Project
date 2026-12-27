@@ -542,13 +542,28 @@ Bateria obrigatória do Doc ① §17.7: fixture A1/A2/A3/B1/S, **catálogo de se
 
 | Recurso / rota (`name`) | Escopo permitido | Queryset escopado? | No catálogo de segregação? | Teste entre tenants? |
 | :--- | :--- | :-: | :-: | :-: |
-| **[PREENCHER]** | | ☐ | ☐ | ☐ / N/A (`single`) |
+| Todas as rotas com UUID (`SeparacaoEntreLojasTests.CATALOGO`, em `apps/core/test_rotas.py`) | Própria loja; `DEV`, todas | ☑ | ☑ | ☑ |
+| `loja_detail_uuid`, `loja_update_uuid`, `loja_modulos_uuid` | Só `DEV` | N/A | ☑ (`SO_DEV`) | ☑ |
+
+Registro de outra loja responde `404`, igual a inexistente. `403` fica para quem enxerga o registro, mas não pode fazer a ação.
+
+**Login por padrão:** toda rota exige login (`LoginRequiredMiddleware`). A rota pública declara `@login_not_required` e entra em `PUBLICAS`, em `apps/core/test_rotas.py`:
+
+| Rota pública | Motivo |
+| :--- | :--- |
+| `/` e `/apresentacao/` | Página de apresentação; visitante só a vê com a visibilidade pública ligada |
+| `tema.css` e arquivos estáticos | Visual da apresentação e do login |
+| Entrar, sair e recuperar a senha | A pessoa ainda não entrou, ou a sessão já expirou |
+| Webhooks dos marketplaces | Quem chama é o marketplace; vale a assinatura ou a confirmação na API dele |
+| `/seguranca/relatorios/csp/` | O navegador envia sem login; só grava no log, com limite de envios |
+
+Rota sem permissão na matriz, por valer para qualquer perfil (conta própria, painel, documentação da API), entra em `SO_LOGIN`, no mesmo arquivo.
 
 **Exceções do catálogo** (`EXCECOES`: rota com UUID pública por desenho, ex.: link de convite assinado):
 
 | Rota | Por que é pública | Proteção que substitui o escopo |
 | :--- | :--- | :--- |
-| **[PREENCHER ou "nenhuma"]** | | |
+| `webhook_individual` | O marketplace envia o aviso para o endereço da conta | Assinatura ou confirmação do pedido na API do canal |
 
 **Entradas que recebem LNLN** (`LNLN_ENTRADAS`, Doc ① §17.7). O código vai no corpo da requisição, nunca na rota:
 

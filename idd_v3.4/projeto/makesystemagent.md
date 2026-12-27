@@ -58,15 +58,15 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #009 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #010 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `chore/padrao-django-v3-4-e-lnln` / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 298 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 313 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Não medida |
 | Decisões pendentes do responsável | Aprovar a proposta DT-06; incluir ou não o `segno` (QR code da 2FA); provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
-| Próximo passo recomendado | Revisar esta entrega; depois, login obrigatório por padrão em toda rota e testes de separação entre lojas |
+| Próximo passo recomendado | Revisar esta entrega; depois, limites de entrada, demais escopos de limite de tentativas e páginas de erro |
 
 ### 2.1. Marcos (`project_spec.md` §1.8)
 
@@ -215,13 +215,13 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | 2 | Baseline de settings; cookies `HttpOnly` (inclusive CSRF) e `__Host-` | Doc ① §12.3, §13.1 | ☑ | #009 |
 | 3 | Cabeçalhos de segurança, CSP com nonce (imposta), ordem do `MIDDLEWARE`, CORS fechado | Anexo ①-A | ☑ Falta medir a nota em servidor real | #009 |
 | 4 | Kit de erros (400, 401, 403, 403 CSRF, 404, 429, 500) e `ERROS_DESTINO` | Doc ① §20.2, §20.5 | ☐ | |
-| 5 | `LoginObrigatorioMiddleware`; autorização declarada; ordem 401 → 403 → 404 | Doc ① §17.2, §17.7 | ☐ | |
+| 5 | `LoginObrigatorioMiddleware`; autorização declarada; ordem 401 → 403 → 404 | Doc ① §17.2, §17.7 | ☑ Com o `LoginRequiredMiddleware` do Django | #010 |
 | 6 | `django-ratelimit` (falha fechada, helper de lockout, camadas do login e escopos da §19.4) e `core/rede.py` | Doc ① §19 | Parcial: login e IP feitos; faltam os demais escopos | #006 |
 | 7 | Login → 2FA (todos os usuários) → troca obrigatória → home; expiração do login (`SessaoSeguraMiddleware`); helper `entrar()` para os testes | Doc ① §16.2, §16.5, §16.6, §16.8 | ☑ | #008 |
 | 8 | Recuperação Modo A (`django-anymail`) e Modo B (senha temporária gerada na troca) | Doc ① §16.3, §16.7, §16.9 | ☑ Falta escolher o provedor de e-mail | #008 |
 | 9 | Validação Front × Back, `static/js/validacao.js` e helper de paridade | Doc ① §15.2, §15.8 | ☐ | |
 | 10 | Limites de entrada (`apps/core/limites.py`, *system check* `core.E002`) e `ler_zip_seguro` | Doc ① §15.4, §15.5 | ☐ | |
-| 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | ☐ | |
+| 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | Parcial: falta a do LNLN | #010 |
 | 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | ☐ | |
 | 13 | `TENANCY_MODE` declarado; ADR se não for `single`; **nível da matriz RBAC** declarado (de sistema, só o Desenvolvedor altera) | Doc ① §10.6, §17.6, §7.9 | ☐ | |
 | 14 | `projeto/design/` criado; teste do caderno passando | Doc ① §7.9 | ☐ | |
@@ -256,6 +256,16 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #010 — Login por padrão e separação entre lojas
+
+- **Pedido:** exigir login em toda rota, mantendo a página de apresentação pública, e testar a separação entre lojas.
+- **Login:** `LoginRequiredMiddleware`; as rotas públicas declaram `@login_not_required` (lista e motivos no Doc ② §6.6).
+- **Separação entre lojas:** registro de outra loja responde `404`, igual a inexistente. A permissão é conferida antes de buscar o registro.
+- **Correções:** o tema do sistema só muda pelo `DEV`, e o ADMIN altera o da própria loja; o retorno da simulação só aceita endereço do próprio sistema; a aba de webhooks e a rota de sincronização em lote não dão mais erro 500.
+- **Testes:** 313 aprovados, 15 deles novos (`apps/core/test_rotas.py`), que percorrem todas as rotas. Quatro defeitos provocados em cópias do projeto foram acusados. Testes antigos que esperavam `403` para outra loja passaram a esperar `404`.
+- **Fora da varredura:** as telas internas do Django Admin.
+- **Commit:** `948ef4b` (código).
 
 ### [2026-12-27] #009 — Segurança do navegador e da API
 

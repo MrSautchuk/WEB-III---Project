@@ -206,7 +206,7 @@ A coluna **Situação no código** foi conferida em 27/12/2026, por leitura do c
 
 | ID | Regra | Situação no código |
 |---|---|---|
-| RN-01 | Isolamento multi-tenant rigoroso: toda entidade de domínio (Categoria, Produto, Variação, HistoricoPreco, LogSincronizacao, LogAuditoria) possui FK obrigatória para Loja; consultas filtram por `loja=request.user.perfil.loja`, salvo papel `DEV`. | Implementada por perfil e loja nas telas; conferência completa pendente |
+| RN-01 | Isolamento multi-tenant rigoroso: toda entidade de domínio (Categoria, Produto, Variação, HistoricoPreco, LogSincronizacao, LogAuditoria) possui FK obrigatória para Loja; consultas filtram por `loja=request.user.perfil.loja`, salvo papel `DEV`. | Implementada. `apps/core/test_rotas.py` testa todas as rotas com UUID, as telas, os filtros e os códigos enviados em formulários. O Django Admin, restrito à equipe do sistema, fica fora da varredura |
 | RN-02 | Unicidade de SKU por loja: `unique_together = ['loja', 'sku']`. | Implementada (`unique_together`) |
 | RN-03 | Unicidade de perfil por usuário: um `auth.User` possui no máximo um `PerfilUsuario` ativo, com papel exclusivo entre `DEV`, `ADMIN`, `SUPERVISOR`, `USUARIO`. | Implementada (`OneToOneField`) |
 | RN-04 | Fonte única da verdade (sem ERP): nenhuma alteração de estoque/preço é aceita de fontes externas não autenticadas; toda alteração manual gera `LogAuditoria`. | A conferir: não verificado se **toda** alteração manual gera auditoria |
