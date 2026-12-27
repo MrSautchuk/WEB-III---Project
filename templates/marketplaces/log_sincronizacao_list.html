@@ -121,7 +121,7 @@
                         </td>
                         <td class="text-center text-nowrap">
                             {% if rbac.marketplaces_conector_configurar %}
-                            <form method="post" action="{% url 'webhook_event_replay' log.id %}" class="d-inline" data-confirmar="Deseja reexecutar o processamento deste webhook?">
+                            <form method="post" action="{% url 'webhook_event_replay' log.public_id %}" class="d-inline" data-confirmar="Deseja reexecutar o processamento deste webhook?">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-sm btn-outline-primary" title="Reexecutar / Replay">
                                     <i class="bi bi-arrow-repeat"></i> Replay

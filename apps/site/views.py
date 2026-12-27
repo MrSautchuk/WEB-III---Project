@@ -11,6 +11,8 @@ POR QUE FAZ:
 from django.http import HttpResponse, Http404, JsonResponse, HttpResponseRedirect
 from django.shortcuts import render, redirect
 from django.views import View
+from django.contrib.auth.decorators import login_not_required
+from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_GET
 from django.contrib import messages
 from django.conf import settings
@@ -18,9 +20,11 @@ from django.conf import settings
 from .models import ConfigTema, ConfigSite
 from .utils_tema import gerar_css_tema, PRESETS_MODELOS, validar_cor_hex
 from apps.core.tenancy import get_tenant
+from apps.tenancy.permissions import usuario_is_dev
 from apps.accounts.rbac import tem_funcionalidade, FUNC_SITE_TEMA_EDITAR
 
 
+@login_not_required
 @require_GET
 def tema_css_view(request):
     """
@@ -41,6 +45,7 @@ def tema_css_view(request):
     return response
 
 
+@method_decorator(login_not_required, name='dispatch')
 class RaizView(View):
     """
     Controla o fluxo de entrada na raiz '/':
@@ -63,6 +68,7 @@ class RaizView(View):
         return EntrarView.as_view()(request, *args, **kwargs)
 
 
+@method_decorator(login_not_required, name='dispatch')
 class LandingPageView(View):
     """
     Página institucional e informativa dos recursos do Hub Central de Marketplaces.
@@ -107,8 +113,10 @@ class AlternarTemaView(View):
         config = None
         if tenant:
             config = ConfigTema.objects.filter(loja=tenant).first()
-        if not config:
-            config = ConfigTema.objects.filter(loja__isnull=True).first()
+        elif usuario_is_dev(request.user):
+            config = ConfigTema.objects.filter(loja__isnull=True).first()      # o tema global é só do DEV
+        else:
+            return JsonResponse({'success': False, 'error': 'Seu usuário não está ligado a uma loja.'}, status=403)
         if not config:
             config = ConfigTema(loja=tenant)
 

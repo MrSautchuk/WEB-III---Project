@@ -9,7 +9,7 @@ import time
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout, update_session_auth_hash, views as auth_views
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_not_required, login_required
 from django.http import HttpRequest
 from django.shortcuts import redirect, render, resolve_url
 from django.utils.decorators import method_decorator
@@ -63,6 +63,7 @@ class EntrarView(auth_views.LoginView):
         return resposta
 
 
+@method_decorator(login_not_required, name='dispatch')        # sair com a sessão já expirada não pede login
 class SairView(auth_views.LogoutView):
     def post(self, request, *args, **kwargs):
         resposta = super().post(request, *args, **kwargs)
@@ -264,7 +265,7 @@ def retomar(request):
 
 # ---------- Recuperação por e-mail (Modo A) ----------
 
-@method_decorator(never_cache, name='dispatch')
+@method_decorator([login_not_required, never_cache], name='dispatch')
 class RecuperarSenhaView(auth_views.PasswordResetView):
     form_class = RecuperarSenhaForm
     template_name = 'accounts/recuperar_senha.html'
@@ -294,7 +295,7 @@ class RecuperarSenhaView(auth_views.PasswordResetView):
         return redirect('password_reset_done')
 
 
-@method_decorator(never_cache, name='dispatch')
+@method_decorator([login_not_required, never_cache], name='dispatch')
 class RedefinirPeloLinkView(auth_views.PasswordResetConfirmView):
     template_name = 'accounts/redefinir_pelo_link.html'
     post_reset_login = False

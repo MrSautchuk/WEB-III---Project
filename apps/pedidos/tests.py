@@ -498,7 +498,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
         self.assertContains(res, "PED-DETAIL-001")
         self.assertContains(res, "Cliente Teste Detail")
 
-        # 2. Usuário de outra loja tenta acessar e recebe 403 Forbidden
+        # 2. Usuário de outra loja tenta acessar e recebe 404
         loja_outra = Loja.objects.create(nome="Outra Loja", slug="outra-loja", cnpj="88.888.888/0001-88")
         loja_outra.garantir_modulos_padrao()
         user_outro = User.objects.create_user(username='outro_admin', password='password123')
@@ -506,7 +506,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
 
         entrar(self.client, username='outro_admin', password='password123')
         res_cross = self.client.get(reverse('pedido_detail', kwargs={'public_id': pedido.public_id}))
-        self.assertEqual(res_cross.status_code, 403)
+        self.assertEqual(res_cross.status_code, 404)
 
     def test_webhook_mercadolivre_view_with_valid_and_invalid_slug(self):
         """Valida WebhookMercadoLivreView com slug de loja (Task #64 / US #17 & US #14)."""

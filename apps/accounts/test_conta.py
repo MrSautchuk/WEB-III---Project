@@ -273,11 +273,13 @@ class SenhaTemporariaTests(ContaBase):
 
     def test_quem_nao_pode(self):
         antes = User.objects.in_bulk()
-        for operador, alvo in ((self.admin, self.alheio), (self.admin, self.dev), (self.admin, self.admin),
-                               (self.pessoa, self.admin), (self.dev, self.dev)):
+        # 404 fora da loja, igual a usuário inexistente; 403 quando a pessoa é visível, mas a ação é proibida
+        for operador, alvo, status in ((self.admin, self.alheio, 404), (self.admin, self.dev, 404),
+                                       (self.admin, self.admin, 403), (self.pessoa, self.admin, 403),
+                                       (self.dev, self.dev, 403)):
             entrar(self.client, operador)
             for acao in ('senha', '2fa'):
-                self.assertEqual(self.client.post(self._alvo(alvo), {'acao': acao}).status_code, 403)
+                self.assertEqual(self.client.post(self._alvo(alvo), {'acao': acao}).status_code, status)
         for pk, u in User.objects.in_bulk().items():
             self.assertEqual(u.password, antes[pk].password)
 

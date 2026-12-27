@@ -4,6 +4,7 @@
 from functools import wraps
 
 # Importa a classe base AccessMixin do framework de autenticação do Django para controle de permissões em CBVs
+from django.http import Http404
 from django.contrib.auth.mixins import AccessMixin
 
 # Importa a exceção PermissionDenied para disparar respostas HTTP 403 Forbidden em caso de recusa de acesso
@@ -258,6 +259,15 @@ def pode_criar_usuario(autor, papel_alvo, loja_alvo):
 
 
 # Valida se determinado autor pode editar os dados de um usuário alvo (Ownership e Hierarquia)
+def exigir_mesma_loja(autor, usuario_alvo):
+    """Usuário de outra loja responde 404, igual a inexistente: a resposta não confirma que ele existe."""
+    if usuario_is_dev(autor):
+        return
+    loja_autor = getattr(getattr(autor, 'perfil', None), 'loja_id', None)
+    if not loja_autor or loja_autor != getattr(getattr(usuario_alvo, 'perfil', None), 'loja_id', None):
+        raise Http404
+
+
 def pode_editar_usuario(autor, usuario_alvo):
     # Início do bloco de docstring
     """
@@ -574,6 +584,7 @@ class UserOwnershipCheckMixin:
         # Extrai a instância de User independentemente de o modelo ser User ou PerfilUsuario
         target_user = obj if hasattr(obj, 'perfil') else getattr(obj, 'usuario', obj)
         # Valida as regras de autorização de edição sobre o usuário alvo
+        exigir_mesma_loja(self.request.user, target_user)
         if not pode_editar_usuario(self.request.user, target_user):
             raise PermissionDenied("Acesso negado: você não possui permissão para gerenciar este usuário.")
         return obj
@@ -594,7 +605,7 @@ class CatalogOwnershipCheckMixin:
         obj = super().get_object(queryset=queryset)
         # Rejeita requisição com HTTP 403 caso o registro pertença a outro tenant
         if not pode_acessar_objeto_loja(self.request.user, obj):
-            raise PermissionDenied("Acesso negado: este registro pertence a outra loja.")
+            raise Http404
         return obj
 
 

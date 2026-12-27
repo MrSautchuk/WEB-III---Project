@@ -4,6 +4,8 @@
 from decimal import Decimal
 
 # Importa funções utilitárias do Django para renderizar templates, redirecionar e buscar instâncias com 404
+from django.utils.functional import cached_property
+from django.http import Http404
 from django.shortcuts import render, redirect, get_object_or_404
 
 # Importa resolvedores de rota reversa dinâmica e preguiçosa (lazy)
@@ -693,13 +695,13 @@ class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunc
     form_class = ProdutoBaixaAvariaForm
 
     # Recupera a instância do produto informado na rota garantindo isolamento multi-tenant (elimina IDOR)
-    def dispatch(self, request, *args, **kwargs):
-        loja = getattr(request.user.perfil, 'loja', None) if not usuario_is_dev(request.user) else None
-        if loja:
-            self.produto = get_object_or_404(Produto, public_id=self.kwargs['public_id'], loja=loja)
-        else:
-            self.produto = get_object_or_404(Produto, public_id=self.kwargs['public_id'])
-        return super().dispatch(request, *args, **kwargs)
+    @cached_property
+    def produto(self):
+        """Buscado só depois das conferências de permissão; fora da própria loja, 404."""
+        produtos = Produto.objects.all()
+        if not usuario_is_dev(self.request.user):
+            produtos = produtos.filter(loja=self.request.user.perfil.loja_id)
+        return get_object_or_404(produtos, public_id=self.kwargs['public_id'])
 
     # Retorna o produto para validações internas de mixin
     def get_object(self, queryset=None):
@@ -767,12 +769,15 @@ class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFun
     def dispatch(self, request, *args, **kwargs):
         if not pode_ajustar_estoque_geral(request.user):
             raise PermissionDenied("Acesso negado: seu perfil não pode realizar ajuste geral de estoque (RN-09).")
-        loja = getattr(request.user.perfil, 'loja', None) if not usuario_is_dev(request.user) else None
-        if loja:
-            self.produto = get_object_or_404(Produto, public_id=self.kwargs['public_id'], loja=loja)
-        else:
-            self.produto = get_object_or_404(Produto, public_id=self.kwargs['public_id'])
         return super().dispatch(request, *args, **kwargs)
+
+    @cached_property
+    def produto(self):
+        """Buscado só depois das conferências de permissão; fora da própria loja, 404."""
+        produtos = Produto.objects.all()
+        if not usuario_is_dev(self.request.user):
+            produtos = produtos.filter(loja=self.request.user.perfil.loja_id)
+        return get_object_or_404(produtos, public_id=self.kwargs['public_id'])
 
     # Retorna o produto para os mixins
     def get_object(self, queryset=None):
@@ -835,7 +840,7 @@ class AnuncioMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBA
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         form = AnuncioMarketplaceForm(request.POST, produto=produto)
         if form.is_valid():
@@ -868,7 +873,7 @@ class AnuncioMarketplaceDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBA
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         item_id = anuncio.item_id_externo
         anuncio.delete()
@@ -895,7 +900,7 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         # Obtém a lista de IDs de anúncios marcados pelo operador
         selecionados_raw = request.POST.getlist('anuncios_selecionados')
@@ -1108,6 +1113,7 @@ class ProdutoSincronizarPrecoLoteView(LoginRequiredMixin, ModuloRequeridoMixin, 
 
     modulo_requerido = 'catalogo'
     form_class = ProdutoSincronizacaoLoteForm
+    http_method_names = ['post', 'options']          # não tem tela própria
 
     # Percorre cada produto e seus anúncios atualizando o preço no marketplace
     def form_valid(self, form):
@@ -1213,7 +1219,7 @@ class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
         # Validação multi-tenant rigorosa (produto e conta devem ser da mesma loja, a menos que DEV)
         # Validação rigorosa: impede publicação em contas de outras lojas
         if not usuario_is_dev(request.user) and produto.loja_id != conta.loja_id:
-            raise PermissionDenied("A conta de marketplace selecionada pertence a outra loja.")
+            raise Http404
 
         dados_extras = {
             'preco': preco,

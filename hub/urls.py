@@ -22,6 +22,7 @@ Including another URLconf
 # Importa o módulo do painel administrativo integrado do Django
 from django.conf import settings
 from django.contrib import admin
+from django.contrib.auth.decorators import login_not_required
 
 # Importa as funções 'path' (mapeamento de rota) e 'include' (delegação para URLs de outros módulos)
 from django.contrib.auth import views as auth_views
@@ -127,7 +128,7 @@ if not settings.DEBUG:
     from django.contrib.staticfiles.views import serve as static_serve
     from django.urls import re_path
     urlpatterns += [
-        re_path(r'^static/(?P<path>.*)$', static_serve, {'insecure': True}),
+        re_path(r'^static/(?P<path>.*)$', login_not_required(static_serve), {'insecure': True}),
     ]
 
 

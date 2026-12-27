@@ -4,6 +4,7 @@ import json
 import logging
 from urllib.parse import urlsplit
 
+from django.contrib.auth.decorators import login_not_required
 from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -25,6 +26,7 @@ def _limpar(valor) -> str:
 
 
 # Exceção ao CSRF (Doc ① §13.3): o navegador envia o relatório sem token, e a rota não altera estado
+@login_not_required
 @csrf_exempt
 @require_POST
 def relatorio_csp(request):

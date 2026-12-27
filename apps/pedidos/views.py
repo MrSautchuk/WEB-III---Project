@@ -7,6 +7,7 @@ import json
 from decimal import Decimal
 
 # Importa atalhos fundamentais do Django para renderização de páginas, redirecionamento e busca de instâncias
+from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render, redirect, get_object_or_404
 
 # Importa utilitários para resolução dinâmica e lazy de URLs nomeadas
@@ -22,7 +23,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 
 # Importa classes de resposta HTTP padrão e formatada em JSON
-from django.http import JsonResponse, HttpResponse
+from django.http import Http404, JsonResponse, HttpResponse
 
 # Importa o mixin de autenticação para restringir telas administrativas apenas a operadores com sessão ativa
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -97,7 +98,7 @@ def _receber_pedido_assinado(request, canal, canal_enum, campos_pedido, campos_v
 
 
 # Aplica isenção de verificação de token CSRF ao despachador da view para recepção de requisições máquina-a-máquina
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator([csrf_exempt, login_not_required], name='dispatch')
 class WebhookMercadoLivreView(View):
     # Início do bloco de docstring estrutural documentando o endpoint de notificações, RBAC e multi-tenancy
     """
@@ -208,7 +209,7 @@ class WebhookMercadoLivreView(View):
 
 
 # Desabilita proteção CSRF para recepção dos webhooks da plataforma Shopee
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator([csrf_exempt, login_not_required], name='dispatch')
 class WebhookShopeeView(View):
     # Início do bloco de docstring
     """
@@ -222,7 +223,7 @@ class WebhookShopeeView(View):
 
 
 # Desabilita proteção CSRF para recepção dos webhooks do Magazine Luiza
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator([csrf_exempt, login_not_required], name='dispatch')
 class WebhookMagaluView(View):
     # Início do bloco de docstring
     """
@@ -377,8 +378,7 @@ class PedidoVendaDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncio
             perfil = getattr(user, 'perfil', None)
             # Levanta exceção de permissão caso o pedido pertença a outro tenant
             if not perfil or not perfil.loja or obj.loja_id != perfil.loja_id:
-                from django.core.exceptions import PermissionDenied
-                raise PermissionDenied("Acesso negado: este pedido pertence a outra loja.")
+                raise Http404
         # Retorna o pedido autorizado
         return obj
 

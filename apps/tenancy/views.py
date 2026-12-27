@@ -3,6 +3,7 @@
 # Importa atalhos do Django para renderização de páginas HTML, redirecionamento HTTP e busca de objetos com tratamento 404
 import json
 
+from django.utils.functional import cached_property
 from django.conf import settings
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -47,6 +48,7 @@ from .forms import (
 
 # Importa os mixins e funções puras de controle de acesso, validação hierárquica e checagem de ownership multi-tenant
 from .permissions import (
+    exigir_mesma_loja,
     DevRequiredMixin, UserListAccessMixin, UserWriteAccessMixin, UserOwnershipCheckMixin,
     usuario_is_dev, usuario_is_admin, pode_visualizar_usuarios, pode_gerenciar_usuarios,
     pode_editar_usuario
@@ -351,13 +353,11 @@ class LojaModulosView(DevRequiredMixin, FormView):
     form_class = LojaModulosForm
 
     # Intercepta o despacho para carregar previamente a instância de Loja a partir do slug ou public_id
-    def dispatch(self, request, *args, **kwargs):
-        public_id = self.kwargs.get('public_id')
-        if public_id:
-            self.loja = get_object_or_404(Loja, public_id=public_id)
-        else:
-            self.loja = get_object_or_404(Loja, slug=self.kwargs['slug'])
-        return super().dispatch(request, *args, **kwargs)
+    @cached_property
+    def loja(self):
+        """Buscada só depois de conferir que quem pede é o DEV."""
+        campo = 'public_id' if 'public_id' in self.kwargs else 'slug'
+        return get_object_or_404(Loja, **{campo: self.kwargs[campo]})
 
     # Injeta a instância da loja nos argumentos de inicialização do LojaModulosForm
     def get_form_kwargs(self):
@@ -561,6 +561,7 @@ class UsuarioUpdateView(UserWriteAccessMixin, UserOwnershipCheckMixin, UpdateVie
         else:
             obj = super().get_object(queryset=queryset)
         target_user = obj if hasattr(obj, 'perfil') else getattr(obj, 'usuario', obj)
+        exigir_mesma_loja(self.request.user, target_user)
         if not pode_editar_usuario(self.request.user, target_user):
             raise PermissionDenied("Acesso negado: você não possui permissão para gerenciar este usuário.")
         return obj
@@ -599,6 +600,7 @@ class UsuarioToggleStatusView(UserWriteAccessMixin, View):
         usuario_alvo = get_object_or_404(User.objects.select_related('perfil', 'perfil__loja'), perfil__public_id=public_id)
 
         # Valida se o operador atual possui autorização hierárquica e de tenant sobre a conta alvo
+        exigir_mesma_loja(request.user, usuario_alvo)
         if not pode_editar_usuario(request.user, usuario_alvo):
             raise PermissionDenied("Acesso negado: você não possui permissão para alterar o status deste usuário.")
 
@@ -636,6 +638,7 @@ class UsuarioPasswordResetAdminView(LoginRequiredMixin, RBACFuncionalidadeRequir
     def _alvo(self):
         alvo = get_object_or_404(
             User.objects.select_related('perfil', 'perfil__loja'), perfil__public_id=self.kwargs['public_id'])
+        exigir_mesma_loja(self.request.user, alvo)
         if alvo == self.request.user or not pode_editar_usuario(self.request.user, alvo):
             raise PermissionDenied("Acesso negado: você não pode redefinir o acesso deste usuário.")
         return alvo

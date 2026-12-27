@@ -5,6 +5,7 @@ import json
 import secrets
 
 # Importa funções atalhos do Django para renderização de templates, redirecionamento e recuperação com 404
+from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render, redirect, get_object_or_404
 
 # Importa utilitários para resolução reversa de URLs de maneira síncrona ou tardia (lazy)
@@ -20,7 +21,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 
 # Importa classes de resposta HTTP especializadas para retorno em formato JSON e métodos não permitidos (405)
-from django.http import JsonResponse, HttpResponseNotAllowed
+from django.http import Http404, JsonResponse, HttpResponseNotAllowed
 
 # Importa mixin nativo que restringe o acesso de views a usuários previamente autenticados na sessão
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -276,7 +277,7 @@ class ContaMarketplaceUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
         if not usuario_is_dev(user):
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja or obj.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: esta conta de marketplace pertence a outra loja.")
+                raise Http404
         return obj
 
     # Encaminha o usuário logado para o formulário
@@ -351,7 +352,7 @@ class ContaMarketplaceDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
         if not usuario_is_dev(user):
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja or obj.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
         return obj
 
     # Processa a deleção transacional e registra log de auditoria correspondente
@@ -391,7 +392,7 @@ class ContaMarketplaceTestarView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         # Obtém o conector concreto e aciona o teste de conexão
         connector = conta.get_connector()
@@ -565,7 +566,7 @@ class WebhookEventReplayView(LoginRequiredMixin, ModuloRequeridoMixin, Integraca
                 ContaMarketplace.objects.filter(loja=perfil.loja).values_list('seller_id_externo', flat=True)
             )
             if event_log.user_id not in [s for s in seller_ids if s]:
-                raise PermissionDenied("Acesso negado: este evento pertence a outra loja.")
+                raise Http404
 
         # Reúso estrito da mesma função de processamento do serviço (Ajuste 3)
         # Dispara novamente a lógica oficial de processamento utilizando o payload bruto original
@@ -607,7 +608,7 @@ class MercadoLivreAutorizarView(LoginRequiredMixin, ModuloRequeridoMixin, Integr
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: esta conta pertence a outra loja.")
+                raise Http404
 
         # Se for conta mockada, respeita a feature flag de simulação
         # Trata lojas de demonstração ou testes locais que operam em ambiente mockado
@@ -693,7 +694,7 @@ class MercadoLivreCallbackView(LoginRequiredMixin, View):
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: esta conta pertence a outra loja.")
+                raise Http404
 
 
         # Executa a troca síncrona do 'code' temporário por 'access_token' e 'refresh_token' via conector
@@ -751,7 +752,7 @@ class ContaMarketplaceDesconectarView(LoginRequiredMixin, ModuloRequeridoMixin, 
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: esta conta pertence a outra loja.")
+                raise Http404
 
         # Executa limpeza dos campos de credenciais de forma transacional
         with transaction.atomic():
@@ -781,7 +782,7 @@ class ContaMarketplaceDesconectarView(LoginRequiredMixin, ModuloRequeridoMixin, 
 # ==============================================================================
 
 # View pública e isenta de CSRF para recebimento direto de webhooks legados do Mercado Livre
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator([csrf_exempt, login_not_required], name='dispatch')
 class MercadoLivreWebhookView(View):
     # Início do bloco de docstring
     """
@@ -831,7 +832,7 @@ class MercadoLivreWebhookView(View):
 # ==============================================================================
 
 # View unificada para ingestão de webhooks multi-tenant suportando rotas globais ou individualizadas por UUID
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator([csrf_exempt, login_not_required], name='dispatch')
 class WebhookIngestionView(View):
     # Início do bloco de docstring descrevendo o fail-fast criptográfico e roteamento híbrido
     """

@@ -1,6 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa atalhos do Django para renderização de páginas, redirecionamento e recuperação de instâncias com 404 automático
+from django.http import Http404
 from django.shortcuts import render, redirect, get_object_or_404
 
 # Importa utilitários de resolução reversa de URLs (síncrona e preguiçosa/lazy)
@@ -194,7 +195,7 @@ class AnuncioDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
             # Se o usuário não tiver perfil ou se a loja da conta do anúncio for diferente da loja do lojista
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
                 # Dispara HTTP 403 Forbidden impedindo a inspeção de ofertas de terceiros
-                raise PermissionDenied("Acesso negado: este anúncio pertence a outra loja.")
+                raise Http404
 
         # Retorna o anúncio autorizado
         return anuncio
@@ -425,7 +426,7 @@ class AnuncioUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
         if not usuario_is_dev(user):
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: este anúncio pertence a outra loja.")
+                raise Http404
         return anuncio
 
     # Repassa a referência do usuário autenticado para o formulário
@@ -537,7 +538,7 @@ class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: esta conta pertence a outra loja.")
+                raise Http404
 
         # Dispara a rotina de importação via camada de serviço
         resultado = AnuncioImportacaoService.importar_anuncios_da_conta(
@@ -573,7 +574,7 @@ class AnuncioComposicaoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBAC
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         # Instancia e valida o formulário pontual de composição
         form = AnuncioComposicaoForm(request.POST, anuncio=anuncio)
@@ -623,7 +624,7 @@ class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBAC
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         # Inicia transação atômica para registro dos snapshots de auditoria antes e depois da exclusão
         with transaction.atomic():
@@ -698,7 +699,7 @@ class AnuncioSincronizarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunci
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: este anúncio pertence a outra loja.")
+                raise Http404
 
         # Importa e executa os métodos do serviço de sincronização com forcar=True para ignorar regras de idempotência
         from apps.anuncios.services import AnuncioSincronizacaoService
@@ -765,7 +766,7 @@ class AnuncioToggleIgnorarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFun
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: este anúncio pertence a outra loja.")
+                raise Http404
 
         # Guarda valores correntes para auditoria
         from apps.anuncios.models import HistoricoSincronizacaoAnuncio

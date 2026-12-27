@@ -707,10 +707,10 @@ class ProdutoCrossTenantSecurityTest(TestCase):
 
         url = reverse('anuncio_marketplace_delete', kwargs={'public_id': anuncio.public_id})
 
-        # 1. Usuário B tenta excluir anúncio da Loja A e recebe 403
+        # 1. Usuário B tenta excluir anúncio da Loja A e recebe 404
         entrar(self.client, username="user_b", password="password123")
         res_cross = self.client.post(url)
-        self.assertEqual(res_cross.status_code, 403)
+        self.assertEqual(res_cross.status_code, 404)
         self.assertTrue(AnuncioMarketplace.objects.filter(pk=anuncio.pk).exists())
 
         # 2. Usuário da Loja A exclui com sucesso

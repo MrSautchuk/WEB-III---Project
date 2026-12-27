@@ -322,7 +322,7 @@ class SimuladorPromocionalTestCase(TestCase):
             reverse('calcular_margem'),
             data={'produto_id': prod_b.pk, 'canal': 'mercadolivre_classico'}
         )
-        self.assertEqual(res_cross.status_code, 403)
+        self.assertEqual(res_cross.status_code, 404)
 
 
 class TaxasEParametrosViewsTestCase(TestCase):
@@ -420,10 +420,10 @@ class TaxasEParametrosViewsTestCase(TestCase):
         url_loja1 = reverse('taxas_loja_update', kwargs={'public_id': self.config_loja1.public_id})
         url_loja2 = reverse('taxas_loja_update', kwargs={'public_id': self.config_loja2.public_id})
 
-        # ADMIN da Loja 1 tenta acessar taxas da Loja 2 -> 403 Forbidden
+        # ADMIN da Loja 1 tenta acessar taxas da Loja 2 -> 404
         entrar(self.client, username='admin_alpha', password='password123')
         res = self.client.get(url_loja2)
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.status_code, 404)
 
         # ADMIN da Loja 1 edita taxas da sua própria loja com sucesso
         res = self.client.post(url_loja1, {
@@ -467,10 +467,10 @@ class TaxasEParametrosViewsTestCase(TestCase):
         self.assertContains(res, "Loja Alpha")
         self.assertNotContains(res, "Loja Beta")
 
-        # ADMIN da Loja 1 tenta editar parâmetro da Loja 2 -> 403 Forbidden
+        # ADMIN da Loja 1 tenta editar parâmetro da Loja 2 -> 404
         url_edit_loja2 = reverse('parametro_canal_update', kwargs={'public_id': self.param_loja2.public_id})
         res = self.client.get(url_edit_loja2)
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.status_code, 404)
 
         # ADMIN da Loja 1 edita parâmetro de sua loja com sucesso
         url_edit_loja1 = reverse('parametro_canal_update', kwargs={'public_id': self.param_loja1.public_id})

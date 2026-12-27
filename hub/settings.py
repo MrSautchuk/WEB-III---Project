@@ -230,6 +230,8 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     # Camada que associa a instância de usuário logado ao objeto da requisição (request.user)
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Toda rota exige login; a pública declara @login_not_required e entra em apps/core/test_rotas.py
+    'django.contrib.auth.middleware.LoginRequiredMiddleware',
     # Camada que carrega mensagens de notificação salvas na sessão para a requisição atual
     'django.contrib.messages.middleware.MessageMiddleware',
     # Expiração do login, 2FA e troca obrigatória de senha; depois de sessão, usuário e mensagens

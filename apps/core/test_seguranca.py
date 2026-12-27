@@ -133,7 +133,7 @@ class RetornoOAuthTestCase(BaseSeguranca):
         sessao = self.client.session
         sessao.update({'oauth_state': 'abc', 'oauth_conta_id': conta.pk})
         sessao.save()
-        self.assertEqual(self.retorno('abc').status_code, 403)
+        self.assertEqual(self.retorno('abc').status_code, 404)
 
 
 class DadosEmScriptTestCase(BaseSeguranca):

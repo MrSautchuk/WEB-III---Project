@@ -18,7 +18,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 # Importa utilitários de mensagens, redirecionamento e permissões do Django
 from django.contrib import messages
 from django.urls import reverse_lazy
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.core.exceptions import PermissionDenied
 
 # Importa a entidade Loja representativa do tenant no particionamento de dados
@@ -154,7 +154,7 @@ class SimuladorPromocionalView(LoginRequiredMixin, ModuloRequeridoMixin, Financi
             # Se o usuário não tiver loja ou se o ID da loja do produto diferir da loja do perfil
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
                 # Bloqueia a execução disparando HTTP 403 Forbidden para impedir espionagem de custos entre concorrentes
-                raise PermissionDenied("Acesso negado: o produto selecionado pertence a outra loja.")
+                raise Http404
 
         # Sem preço definido não há margem a simular (RN-06)
         if produto.preco is None:
@@ -249,7 +249,7 @@ class TaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
         if not usuario_is_dev(user):
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja or obj.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: você não tem permissão para editar taxas de outra loja.")
+                raise Http404
         return obj
 
     def form_valid(self, form):
@@ -421,7 +421,7 @@ class ParametroCanalUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateV
         if not usuario_is_dev(user):
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja or obj.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: você não tem permissão para editar parâmetros de outra loja.")
+                raise Http404
         return obj
 
     def form_valid(self, form):
@@ -584,7 +584,7 @@ class CalcularMargemView(LoginRequiredMixin, ModuloRequeridoMixin, FinancialAcce
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: produto pertence a outra loja.")
+                raise Http404
 
         # Sem preço definido não há margem a simular (RN-06)
         if produto.preco is None:
