@@ -367,7 +367,7 @@ class ConcorrenciaLaboratorioTestesCase(TransactionTestCase):
         entrar(self.client, username="dev_concorrencia", password="testpassword123")
         # Monta o payload JSON com os parâmetros do teste
         payload = {
-            'produto_id': self.produto.id,
+            'produto_id': str(self.produto.public_id),
             'qtd1': 1,
             'qtd2': 2,
             'qtd3': 3,
@@ -400,7 +400,7 @@ class ConcorrenciaLaboratorioTestesCase(TransactionTestCase):
         entrar(self.client, username="dev_concorrencia", password="testpassword123")
         # Monta o payload JSON informando a conta alvo
         payload = {
-            'conta_id': self.conta.id,
+            'conta_id': str(self.conta.public_id),
             'tempo_trava_ms': 0
         }
         # Submete requisição POST enviando JSON

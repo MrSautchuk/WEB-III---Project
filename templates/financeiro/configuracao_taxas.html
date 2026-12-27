@@ -20,7 +20,7 @@
                     <label class="small text-muted fw-bold">Alternar Loja:</label>
                     <select name="loja" class="form-select form-select-sm" data-enviar-ao-mudar>
                         {% for l in todas_lojas %}
-                            <option value="{{ l.id }}" {% if l.id == loja.id %}selected{% endif %}>{{ l.nome }}</option>
+                            <option value="{{ l.public_id }}" {% if l.public_id == loja.public_id %}selected{% endif %}>{{ l.nome }}</option>
                         {% endfor %}
                     </select>
                 </form>

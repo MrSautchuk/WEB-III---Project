@@ -60,7 +60,7 @@
                             <select class="form-select" id="selectProduto" name="produto_id" required>
                                 <option value="" disabled selected>Selecione um produto ativo...</option>
                                 {% for p in produtos %}
-                                    <option value="{{ p.id }}" data-estoque="{{ p.estoque }}" data-sku="{{ p.sku }}" {% if forloop.first %}selected{% endif %}>
+                                    <option value="{{ p.public_id }}" data-estoque="{{ p.estoque }}" data-sku="{{ p.sku }}" {% if forloop.first %}selected{% endif %}>
                                         {{ p.nome }} (SKU: {{ p.sku }}) — Saldo: {{ p.estoque }} un.
                                     </option>
                                 {% empty %}

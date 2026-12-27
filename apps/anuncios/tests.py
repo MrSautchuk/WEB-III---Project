@@ -433,7 +433,7 @@ class AnunciosMarketplaceTestCase(TestCase):
         anuncio = Anuncio.objects.get(item_id_externo="MLB7771")
         # Submete requisição para vincular 2 unidades do mouse físico a este anúncio
         res_comp = self.client.post(reverse('anuncio_composicao_add', kwargs={'public_id': anuncio.public_id}), {
-            'produto': self.produto_mouse.pk,
+            'produto': self.produto_mouse.public_id,
             'quantidade': 2
         })
         # Valida redirecionamento pós-inclusão (HTTP 302 Found)
@@ -1192,7 +1192,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
 
         # Monta os dados do payload de submissão do formulário e do formset inline de composição
         post_data = {
-            'conta': self.conta.pk,
+            'conta': self.conta.public_id,
             'item_id_externo': 'MLB-COMBO-99',
             'titulo': 'Combo Teclado + Mouse Gamer',
             'sku_vendedor': 'COMBO-GAMER',
@@ -1204,10 +1204,10 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
             'itens_composicao-MIN_NUM_FORMS': '0',
             'itens_composicao-MAX_NUM_FORMS': '1000',
             # Item 0: Produto A x 2 (10 // 2 = 5)
-            'itens_composicao-0-produto': self.produto_a.pk,
+            'itens_composicao-0-produto': self.produto_a.public_id,
             'itens_composicao-0-quantidade': '2',
             # Item 1: Produto B x 3 (12 // 3 = 4 -> gargalo!)
-            'itens_composicao-1-produto': self.produto_b.pk,
+            'itens_composicao-1-produto': self.produto_b.public_id,
             'itens_composicao-1-quantidade': '3',
         }
 
@@ -1241,7 +1241,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
 
         # Monta o payload repetindo intencionalmente o produto_a nas linhas 0 e 1 do formset
         post_data = {
-            'conta': self.conta.pk,
+            'conta': self.conta.public_id,
             'item_id_externo': 'MLB-DUP-01',
             'titulo': 'Anúncio com Duplicidade',
             'preco_venda': '100.00',
@@ -1251,9 +1251,9 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
             'itens_composicao-MIN_NUM_FORMS': '0',
             'itens_composicao-MAX_NUM_FORMS': '1000',
             # Linha 0 e 1 usam o mesmo produto_a
-            'itens_composicao-0-produto': self.produto_a.pk,
+            'itens_composicao-0-produto': self.produto_a.public_id,
             'itens_composicao-0-quantidade': '1',
-            'itens_composicao-1-produto': self.produto_a.pk,
+            'itens_composicao-1-produto': self.produto_a.public_id,
             'itens_composicao-1-quantidade': '2',
         }
 
@@ -1278,7 +1278,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
 
         # Tenta vincular um produto pertencente à Loja B em um anúncio da Loja A
         post_data = {
-            'conta': self.conta.pk,
+            'conta': self.conta.public_id,
             'item_id_externo': 'MLB-CROSS-TENANT',
             'titulo': 'Anúncio Cross Tenant Tentativa',
             'preco_venda': '100.00',
@@ -1287,7 +1287,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
             'itens_composicao-INITIAL_FORMS': '0',
             'itens_composicao-MIN_NUM_FORMS': '0',
             'itens_composicao-MAX_NUM_FORMS': '1000',
-            'itens_composicao-0-produto': self.produto_loja_b.pk,
+            'itens_composicao-0-produto': self.produto_loja_b.public_id,
             'itens_composicao-0-quantidade': '1',
         }
 
@@ -1321,7 +1321,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
         # Altera multiplicador do produto A de 1 para 5 (10 // 5 = 2)
         # Submete alteração aumentando a quantidade exigida por pacote de 1 para 5
         post_data = {
-            'conta': self.conta.pk,
+            'conta': self.conta.public_id,
             'item_id_externo': 'MLB-EDIT-01',
             'titulo': 'Anúncio Editado com Sucesso',
             'preco_venda': '120.00',
@@ -1330,8 +1330,8 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
             'itens_composicao-INITIAL_FORMS': '1',
             'itens_composicao-MIN_NUM_FORMS': '0',
             'itens_composicao-MAX_NUM_FORMS': '1000',
-            'itens_composicao-0-id': comp_a.pk,
-            'itens_composicao-0-produto': self.produto_a.pk,
+            'itens_composicao-0-id': comp_a.public_id,
+            'itens_composicao-0-produto': self.produto_a.public_id,
             'itens_composicao-0-quantidade': '5',
         }
 
@@ -1423,7 +1423,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
         # 2. POST com produto da Loja B pelo DEV deve ser rejeitado
         # Tenta injetar manualmente o produto da Loja B na composição
         post_data = {
-            'conta': self.conta.pk,
+            'conta': self.conta.public_id,
             'item_id_externo': 'MLB-DEV-RESTRICT',
             'titulo': 'Tentativa DEV Cross-Tenant',
             'preco_venda': '150.00',
@@ -1432,7 +1432,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
             'itens_composicao-INITIAL_FORMS': '1',
             'itens_composicao-MIN_NUM_FORMS': '0',
             'itens_composicao-MAX_NUM_FORMS': '1000',
-            'itens_composicao-0-produto': self.produto_loja_b.pk,
+            'itens_composicao-0-produto': self.produto_loja_b.public_id,
             'itens_composicao-0-quantidade': '1',
         }
         # Submete a requisição POST

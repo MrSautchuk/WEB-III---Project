@@ -204,7 +204,7 @@ class MercadoLivreConnector(BaseMarketplaceConnector):
                         conta_marketplace=conta,
                         canal=CanalMarketplaceEnum.MERCADOLIVRE,
                         evento=EventoAuditoriaEnum.CRIACAO_CONTA,
-                        payload_enviado={"grant_type": "authorization_code", "conta_id": conta.pk},
+                        payload_enviado={"grant_type": "authorization_code", "conta_id": str(conta.public_id)},
                         resposta_recebida={"error": "unauthorized", "message": "Não autorizado: credenciais ausentes ou inválidas no marketplace"},
                         status_http=401,
                         sucesso=False,

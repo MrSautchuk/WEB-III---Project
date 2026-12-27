@@ -7,6 +7,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 # Importa o modelo Loja para manipulação de vínculos e isolamento multi-tenant
+from apps.core.escolhas import EscolhaPorUUID
 from apps.tenancy.models import Loja
 
 # Importa a função utilitária de RBAC que verifica se o usuário autenticado possui o papel global DEV
@@ -31,7 +32,7 @@ class ContaMarketplaceForm(forms.ModelForm):
     # Fim da docstring explicativa
 
     # Campo de seleção de Loja inicializado vazio, com queryset dinamizado no método __init__
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,

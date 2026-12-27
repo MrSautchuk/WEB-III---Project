@@ -13,6 +13,7 @@ from django.utils.text import slugify
 from django.core.exceptions import ValidationError
 
 # Importa os modelos de domínio de governança: Loja (tenant), PerfilUsuario (vínculo RBAC) e ModuloLoja (feature flags)
+from apps.core.escolhas import EscolhaPorUUID
 from .models import Loja, PerfilUsuario, ModuloLoja
 
 # Importa as enumerações de papéis de usuários (RBAC) e módulos contratáveis do sistema
@@ -247,7 +248,7 @@ class UsuarioCreateForm(forms.Form):
         widget=forms.Select(attrs={'class': 'form-select'})
     )
     # Campo de seleção da loja tenant associada (populado dinamicamente no __init__)
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,
@@ -360,7 +361,7 @@ class UsuarioUpdateForm(forms.ModelForm):
         widget=forms.Select(attrs={'class': 'form-select'})
     )
     # Campo de seleção da loja tenant
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,

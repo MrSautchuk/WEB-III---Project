@@ -10,6 +10,7 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 
+from apps.core.escolhas import EscolhaPorUUID
 from apps.tenancy.models import Loja
 from apps.tenancy.permissions import usuario_is_dev
 from .models import ConfiguracaoTaxasLoja, ParametroCanalMarketplace, MARKETPLACE_CHOICES
@@ -86,7 +87,7 @@ class ParametroCanalMarketplaceForm(forms.ModelForm):
     """
     Formulário para definição e edição de tarifas e comissões por canal de marketplace.
     """
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,

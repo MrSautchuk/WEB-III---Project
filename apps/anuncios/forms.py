@@ -14,6 +14,7 @@ from decimal import Decimal
 from django import forms
 
 # Importa o validador nativo que rejeita entradas numéricas inferiores ao patamar mínimo estipulado
+from apps.core.escolhas import EscolhaPorUUID, ler_uuid
 from apps.core.limites import QUANTIDADE_MAXIMA
 from django.core.validators import MaxValueValidator, MinValueValidator
 
@@ -62,6 +63,7 @@ class AnuncioForm(forms.ModelForm):
             # Estado atual do anúncio (Ativo, Pausado, etc.)
             'status'
         ]
+        field_classes = {'conta': EscolhaPorUUID}
         # Dicionário customizado de renderização visual e comportamental dos inputs HTML
         widgets = {
             # Renderiza o campo conta como menu suspenso (<select>) estilizado com Bootstrap e obrigatório
@@ -183,6 +185,7 @@ class AnuncioComposicaoItemForm(forms.ModelForm):
         model = AnuncioComposicao
         # Expõe os campos de seleção do produto do catálogo e sua respectiva quantidade física
         fields = ['produto', 'quantidade']
+        field_classes = {'produto': EscolhaPorUUID}
         # Customização do widget para seleção de produto com classes de estilização
         widgets = {
             'produto': forms.Select(attrs={
@@ -262,6 +265,22 @@ class BaseAnuncioComposicaoFormSet(forms.BaseInlineFormSet):
             self.loja = self.instance.conta.loja
         # Invoca o construtor base de BaseInlineFormSet
         super().__init__(*args, **kwargs)
+
+    # Localiza a linha gravada pelo UUID: o número interno da composição não sai para a tela (Doc ① §10.4)
+    def _construct_form(self, i, **kwargs):
+        if self.is_bound and i < self.initial_form_count():
+            codigo = ler_uuid(self.data.get(f'{self.add_prefix(i)}-id', ''))
+            kwargs['instance'] = next((o for o in self.get_queryset() if o.public_id == codigo), None)
+        return super()._construct_form(i, **kwargs)
+
+    # Troca os campos ocultos que o Django cria com o número interno da linha e do anúncio
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        original = form.fields['id']
+        form.fields['id'] = EscolhaPorUUID(
+            original.queryset, initial=original.initial, required=False, widget=forms.HiddenInput
+        )
+        form.fields[self.fk.name].prepare_value = lambda valor: ''
 
     # Método interceptor responsável por repassar argumentos customizados para cada linha (sub-formulário) gerada
     def get_form_kwargs(self, index):
@@ -366,6 +385,7 @@ class AnuncioComposicaoForm(forms.ModelForm):
         model = AnuncioComposicao
         # Campos exibidos na janela modal
         fields = ['produto', 'quantidade']
+        field_classes = {'produto': EscolhaPorUUID}
         # Widgets com suporte a plugin select2 e campo de quantidade configurado
         widgets = {
             'produto': forms.Select(attrs={'class': 'form-select select2'}),

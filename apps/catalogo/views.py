@@ -4,6 +4,7 @@
 from decimal import Decimal
 
 # Importa funções utilitárias do Django para renderizar templates, redirecionar e buscar instâncias com 404
+from apps.core.escolhas import filtrar_por_uuid, ler_uuid
 from apps.core.codigos import so_o_registro
 from apps.core.limites import ITENS_POR_LOTE
 from django.utils.functional import cached_property
@@ -144,7 +145,7 @@ class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'loja')
         # Para operadores comuns, restringe exclusivamente às categorias da própria loja
         else:
             perfil = getattr(user, 'perfil', None)
@@ -358,7 +359,7 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalida
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'loja')
         else:
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja:
@@ -368,7 +369,7 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalida
         # Filtro por categoria
         categoria_id = self.request.GET.get('categoria', '').strip()
         if categoria_id:
-            queryset = queryset.filter(categoria_id=categoria_id)
+            queryset = filtrar_por_uuid(queryset, categoria_id, 'categoria')
 
         # Filtro por status de comercialização (ATIVO, INATIVO, RASCUNHO)
         status_filtro = self.request.GET.get('status', '').strip()
@@ -912,7 +913,7 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
             return redirect('produto_detail', public_id=produto.public_id)
 
         # Converte em lista de inteiros seguros
-        selecionados_ids = [int(x) for x in selecionados_raw[:ITENS_POR_LOTE] if x.isdecimal() and len(x) < 19]
+        selecionados_ids = [u for x in selecionados_raw[:ITENS_POR_LOTE] if (u := ler_uuid(x))]
         if not selecionados_ids:
             messages.info(request, "Nenhum anúncio foi selecionado para envio.")
             return redirect('produto_detail', public_id=produto.public_id)
@@ -923,11 +924,11 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
         # Consulta anúncios vinculados via composição presentes na seleção
         anuncios_alvo = Anuncio.objects.filter(
             composicoes__produto=produto,
-            pk__in=selecionados_ids
+            public_id__in=selecionados_ids
         ).select_related('conta').distinct()
 
         # Consulta eventuais anúncios vinculados pelo modelo legado AnuncioMarketplace
-        anuncios_legado = produto.anuncios.filter(pk__in=selecionados_ids).select_related('conta_marketplace').all()
+        anuncios_legado = produto.anuncios.filter(public_id__in=selecionados_ids).select_related('conta_marketplace').all()
 
         total_alvo = anuncios_alvo.count() + anuncios_legado.count()
         if total_alvo == 0:
@@ -1122,7 +1123,7 @@ class ProdutoSincronizarPrecoLoteView(LoginRequiredMixin, ModuloRequeridoMixin, 
     def form_valid(self, form):
         produtos_ids = form.cleaned_data['produtos_ids']
         user = self.request.user
-        qs = Produto.objects.filter(id__in=produtos_ids)
+        qs = Produto.objects.filter(public_id__in=produtos_ids)
         # Aplica isolamento de loja para operadores regulares
         if not usuario_is_dev(user):
             qs = qs.filter(loja=user.perfil.loja)

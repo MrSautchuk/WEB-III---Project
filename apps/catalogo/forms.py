@@ -8,6 +8,7 @@ from django import forms
 
 # Importa a função utilitária slugify para converter títulos e nomes em slugs normalizados para URLs
 from django.core.validators import MaxValueValidator
+from apps.core.escolhas import EscolhaPorUUID, ler_uuid
 from apps.core.limites import ITENS_POR_LOTE, QUANTIDADE_MAXIMA
 from django.utils.text import slugify
 
@@ -44,7 +45,7 @@ class CategoriaForm(forms.ModelForm):
     """
 
     # Campo de seleção da Loja dona da categoria, inicializado com queryset vazio por proteção defensiva
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,
@@ -154,7 +155,7 @@ class ProdutoForm(forms.ModelForm):
     """
 
     # Campo de seleção da Loja inquilina inicializado com queryset vazio
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,
@@ -178,6 +179,7 @@ class ProdutoForm(forms.ModelForm):
             'preco', 'estoque', 'status',
             'custo_aquisicao', 'custo_embalagem', 'modalidade_full'
         ]
+        field_classes = {'categoria': EscolhaPorUUID}
         # Customização detalhada dos inputs e selects do produto
         widgets = {
             # Código SKU em maiúsculas com fonte monoespaçada
@@ -377,6 +379,7 @@ class AnuncioMarketplaceForm(forms.ModelForm):
     class Meta:
         model = AnuncioMarketplace
         fields = ['conta_marketplace', 'item_id_externo', 'status_anuncio', 'preco_sincronizado', 'link_anuncio']
+        field_classes = {'conta_marketplace': EscolhaPorUUID}
         widgets = {
             'conta_marketplace': forms.Select(attrs={'class': 'form-select'}),
             'item_id_externo': forms.TextInput(attrs={
@@ -533,17 +536,16 @@ class ProdutoSincronizacaoLoteForm(forms.Form):
     """
 
     # Campo oculto contendo a lista de IDs separados por vírgula
-    produtos_ids = forms.CharField(max_length=2000, widget=forms.HiddenInput())
+    produtos_ids = forms.CharField(max_length=4000, widget=forms.HiddenInput())
 
     # Converte e valida a string de IDs em uma lista segura de inteiros
     def clean_produtos_ids(self):
         raw_ids = self.cleaned_data.get('produtos_ids', '').strip()
         if not raw_ids:
             raise ValidationError("Nenhum produto foi selecionado para sincronização.")
-        try:
-            ids = [int(x.strip()) for x in raw_ids.split(',') if x.strip()]
-        except ValueError:
-            raise ValidationError("Lista de IDs inválida.")
+        ids = [ler_uuid(x) for x in raw_ids.split(',') if x.strip()]
+        if None in ids:
+            raise ValidationError("Lista de códigos inválida.")
         if not ids:
             raise ValidationError("Nenhum produto válido selecionado.")
         if len(ids) > ITENS_POR_LOTE:
@@ -568,7 +570,7 @@ class PublicarAnuncioForm(forms.Form):
     ]
 
     # Campo para selecionar a conta de destino onde a oferta será publicada
-    conta_marketplace = forms.ModelChoiceField(
+    conta_marketplace = EscolhaPorUUID(
         label="Conta de Marketplace de Destino *",
         queryset=ContaMarketplace.objects.none(),
         widget=forms.Select(attrs={'class': 'form-select'}),

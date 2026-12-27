@@ -88,7 +88,7 @@
                                     <select class="form-select" id="selectProduto" name="produto_id" required>
                                         <option value="" disabled selected>Selecione um produto ativo...</option>
                                         {% for p in produtos %}
-                                            <option value="{{ p.id }}" data-estoque="{{ p.estoque }}" data-sku="{{ p.sku }}" {% if forloop.first %}selected{% endif %}>
+                                            <option value="{{ p.public_id }}" data-estoque="{{ p.estoque }}" data-sku="{{ p.sku }}" {% if forloop.first %}selected{% endif %}>
                                                 {{ p.nome }} (SKU: {{ p.sku }}) — Saldo Atual: {{ p.estoque }} un.
                                             </option>
                                         {% empty %}
@@ -376,7 +376,7 @@
                                     <select class="form-select" id="selectConta" name="conta_id" required>
                                         <option value="" disabled selected>Selecione uma conta configurada...</option>
                                         {% for c in contas %}
-                                            <option value="{{ c.id }}" {% if forloop.first %}selected{% endif %}>
+                                            <option value="{{ c.public_id }}" {% if forloop.first %}selected{% endif %}>
                                                 {{ c.get_canal_display|default:c.canal }} — {{ c.apelido_conta }} (Seller: {{ c.seller_id_externo|default:"N/A" }})
                                             </option>
                                         {% empty %}

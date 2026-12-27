@@ -55,6 +55,7 @@ from .permissions import (
 )
 
 # Importa a verificação da matriz RBAC
+from apps.core.escolhas import filtrar_por_uuid
 from apps.accounts.mfa import cifrar, decifrar
 from apps.accounts.rbac import RBACFuncionalidadeRequiredMixin, FUNC_ACCOUNTS_ALTERAR_SENHA
 from apps.accounts.servicos import conta_de, definir_senha_temporaria, revogar_2fa
@@ -418,7 +419,7 @@ class UsuarioListView(UserListAccessMixin, ListView):
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(perfil__loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'perfil__loja')
         # Para usuários de loja (ADMIN, SUPERVISOR), restringe estritamente aos membros da mesma loja
         else:
             perfil = getattr(user, 'perfil', None)

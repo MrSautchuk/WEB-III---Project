@@ -573,7 +573,7 @@ class MarketplacesHubTestCase(TestCase):
 
         # Simula tentativa de envio POST com canal e loja modificados
         post_data = {
-            'loja': outra_loja.id,
+            'loja': outra_loja.public_id,
             'canal': CanalMarketplaceEnum.MAGALU,
             'apelido_conta': 'Novo Apelido Permitido',
             'ativo': True

@@ -61,8 +61,8 @@ class BasePrecoTestCase(TestCase):
 
     def dados(self, **kw):
         base = {
-            "loja": self.loja.pk,
-            "categoria": self.categoria.pk,
+            "loja": self.loja.public_id,
+            "categoria": self.categoria.public_id,
             "sku": "NOVO-1",
             "nome": "Novo",
             "descricao": "",
@@ -147,7 +147,7 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
         produto = self.criar()
         entrar(self.client, self.admin)
         url = reverse("anuncio_marketplace_publicar", args=[produto.public_id])
-        dados = {"conta_marketplace": self.conta.pk, "listing_type_id": "gold_special", "preco": "99.90"}
+        dados = {"conta_marketplace": self.conta.public_id, "listing_type_id": "gold_special", "preco": "99.90"}
         for resposta in (self.client.get(url), self.client.post(url, dados)):
             self.assertRedirects(
                 resposta, reverse("produto_detail", args=[produto.public_id]), fetch_redirect_response=False
@@ -160,7 +160,7 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
         entrar(self.client, self.admin)
         url = reverse("produto_sincronizar_preco", args=[produto.public_id])
         with patch("apps.catalogo.views.get_connector_for_conta") as conector:
-            resposta = self.client.post(url, {"anuncios_selecionados": [anuncio.pk], "acao": "enviar"})
+            resposta = self.client.post(url, {"anuncios_selecionados": [anuncio.public_id], "acao": "enviar"})
         conector.assert_not_called()
         self.assertIn("Defina o preço", self.textos(resposta))
 
@@ -172,7 +172,7 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
         entrar(self.client, self.admin)
         with patch("apps.catalogo.views.get_connector_for_conta") as conector:
             conector.return_value.atualizar_preco.return_value = (True, "ok", None)
-            resposta = self.client.post(reverse("produto_sincronizar_lote"), {"produtos_ids": f"{sem.pk},{com.pk}"})
+            resposta = self.client.post(reverse("produto_sincronizar_lote"), {"produtos_ids": f"{sem.public_id},{com.public_id}"})
         self.assertEqual([c.args[0] for c in conector.return_value.atualizar_preco.call_args_list], ["S1"])
         self.assertIn("SEM-PRECO", self.textos(resposta))
 
@@ -215,7 +215,7 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
         for rota in ("simulador_promocional", "calcular_margem"):
             with self.subTest(rota=rota):
                 resposta = self.client.post(
-                    reverse(rota), json.dumps({"produto_id": produto.pk}), content_type="application/json"
+                    reverse(rota), json.dumps({"produto_id": str(produto.public_id)}), content_type="application/json"
                 )
                 self.assertEqual(resposta.status_code, 400)
                 self.assertIn("preço", resposta.json()["erro"])

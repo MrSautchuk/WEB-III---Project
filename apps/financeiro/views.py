@@ -6,6 +6,7 @@
 from decimal import Decimal
 
 # Importa atalhos do Django para renderização de páginas HTML e recuperação de instâncias com disparo de 404
+from apps.core.escolhas import filtrar_por_uuid, ler_uuid
 from apps.core.limites import QUANTIDADE_MAXIMA, ler_json, numero
 from django.shortcuts import render, get_object_or_404
 
@@ -86,7 +87,7 @@ class SimuladorPromocionalView(LoginRequiredMixin, ModuloRequeridoMixin, Financi
             loja_selecionada_id = request.GET.get('loja', '')
             # Se uma loja específica foi selecionada pelo desenvolvedor, filtra os produtos ativos dela
             if loja_selecionada_id:
-                produtos = Produto.objects.filter(loja_id=loja_selecionada_id, status='ATIVO').order_by('nome')
+                produtos = filtrar_por_uuid(Produto.objects.filter(status='ATIVO'), loja_selecionada_id, 'loja').order_by('nome')
             # Caso contrário, exibe os produtos ativos de todas as lojas
             else:
                 produtos = Produto.objects.filter(status='ATIVO').order_by('nome')
@@ -129,14 +130,15 @@ class SimuladorPromocionalView(LoginRequiredMixin, ModuloRequeridoMixin, Financi
             return JsonResponse({'erro': 'Selecione um produto para simular.'}, status=400)
 
         try:
-            produto_id = int(numero(produto_id, 1, 2**63 - 1))
+            if (produto_id := ler_uuid(produto_id)) is None:
+                raise ValueError
             desconto_pct = numero(data.get('desconto_pct', '10.0'), 0, 100)
             volume_mensal = int(numero(data.get('volume_mensal', 100), 0, QUANTIDADE_MAXIMA))
         except ValueError:
             return JsonResponse({'erro': 'Produto, desconto ou volume inválido.'}, status=400)
 
         # Recupera o produto no catálogo pela chave primária ou interrompe com HTTP 404
-        produto = get_object_or_404(Produto, pk=produto_id)
+        produto = get_object_or_404(Produto, public_id=produto_id)
 
         # Ownership Check multi-tenant
         # Se não for usuário DEV global, valida se o produto selecionado pertence estritamente à mesma loja do usuário
@@ -197,7 +199,7 @@ class TaxasLojaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
             qs = ConfiguracaoTaxasLoja.objects.select_related('loja').all()
             loja_uuid = self.request.GET.get('loja')
             if loja_uuid:
-                qs = qs.filter(loja__public_id=loja_uuid)
+                qs = filtrar_por_uuid(qs, loja_uuid, 'loja')
             return qs.order_by('loja__nome')
         else:
             perfil = getattr(user, 'perfil', None)
@@ -299,7 +301,7 @@ class ParametroCanalListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView)
             qs = ParametroCanalMarketplace.objects.select_related('loja').all()
             loja_uuid = self.request.GET.get('loja')
             if loja_uuid:
-                qs = qs.filter(loja__public_id=loja_uuid)
+                qs = filtrar_por_uuid(qs, loja_uuid, 'loja')
         else:
             perfil = getattr(user, 'perfil', None)
             if perfil and perfil.loja:
@@ -453,7 +455,7 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
         if usuario_is_dev(request.user):
             loja_id = request.GET.get('loja')
             if loja_id:
-                return get_object_or_404(Loja, pk=loja_id, ativo=True)
+                return get_object_or_404(filtrar_por_uuid(Loja.objects.filter(ativo=True), loja_id))
             perfil = getattr(request.user, 'perfil', None)
             if perfil and perfil.loja:
                 return perfil.loja
@@ -566,13 +568,14 @@ class CalcularMargemView(LoginRequiredMixin, ModuloRequeridoMixin, FinancialAcce
             return JsonResponse({'erro': 'Informe o produto_id'}, status=400)
 
         try:
-            produto_id = int(numero(produto_id, 1, 2**63 - 1))
+            if (produto_id := ler_uuid(produto_id)) is None:
+                raise ValueError
             desconto_pct = numero(data.get('desconto_pct', '0.0'), 0, 100)
             volume_mensal = int(numero(data.get('volume_mensal', 100), 0, QUANTIDADE_MAXIMA))
         except ValueError:
             return JsonResponse({'erro': 'Produto, desconto ou volume inválido.'}, status=400)
 
-        produto = get_object_or_404(Produto, pk=produto_id)
+        produto = get_object_or_404(Produto, public_id=produto_id)
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:

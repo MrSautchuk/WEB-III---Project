@@ -311,7 +311,7 @@
                                     {% for a in anuncios_pendentes_sync %}
                                         <tr>
                                             <td class="text-center">
-                                                <input type="checkbox" name="anuncios_selecionados" value="{{ a.pk }}" class="form-check-input check-anuncio" checked>
+                                                <input type="checkbox" name="anuncios_selecionados" value="{{ a.public_id }}" class="form-check-input check-anuncio" checked>
                                             </td>
                                             <td>{{ a.conta.get_canal_display }} ({{ a.conta.apelido_conta }})</td>
                                             <td><code>{{ a.item_id_externo }}</code></td>

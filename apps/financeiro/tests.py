@@ -206,7 +206,7 @@ class SimuladorPromocionalTestCase(TestCase):
         response = self.client.post(
             reverse('simulador_promocional'),
             data=json.dumps({
-                'produto_id': self.produto.pk,
+                'produto_id': str(self.produto.public_id),
                 'canal': 'mercadolivre_classico',
                 'desconto_pct': '15.0',
                 'volume_mensal': 120
@@ -308,7 +308,7 @@ class SimuladorPromocionalTestCase(TestCase):
         )
         res = self.client.post(
             reverse('calcular_margem'),
-            data={'produto_id': prod_viavel.pk, 'canal': 'mercadolivre_classico', 'desconto_pct': '5.0'}
+            data={'produto_id': prod_viavel.public_id, 'canal': 'mercadolivre_classico', 'desconto_pct': '5.0'}
         )
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status_viabilidade'), 'VIAVEL')
@@ -320,7 +320,7 @@ class SimuladorPromocionalTestCase(TestCase):
 
         res_cross = self.client.post(
             reverse('calcular_margem'),
-            data={'produto_id': prod_b.pk, 'canal': 'mercadolivre_classico'}
+            data={'produto_id': prod_b.public_id, 'canal': 'mercadolivre_classico'}
         )
         self.assertEqual(res_cross.status_code, 404)
 

@@ -13,6 +13,7 @@ Acesso estritamente restrito a usuários com papel DEV via RBAC (DevRequiredMixi
 # Importa o módulo nativo json para decodificar corpos de requisições enviadas no formato application/json
 
 # Importa atalhos do Django para renderização de templates HTML e redirecionamento de rotas
+from apps.core.escolhas import ler_uuid
 from apps.core.limites import ler_json
 from django.shortcuts import render, redirect
 
@@ -110,7 +111,7 @@ class ConcorrenciaEstoqueView(DevRequiredMixin, View):
         # Bloco protegido para extração de parâmetros, execução do serviço e tratamento de exceções
         try:
             # Extrai e sanitiza o ID do produto alvo
-            produto_id = int(dados.get('produto_id', 0))
+            produto_id = Produto.objects.get(public_id=ler_uuid(dados.get('produto_id'))).pk
 
             # Extrai a quantidade a ser deduzida na requisição concorrente 1
             qtd1 = int(dados.get('qtd1', 0))
@@ -190,7 +191,7 @@ class ConcorrenciaOAuthView(DevRequiredMixin, View):
         # Inicia bloco de execução do teste
         try:
             # Extrai e converte a PK da conta de integração
-            conta_id = int(dados.get('conta_id', 0))
+            conta_id = ContaMarketplace.objects.get(public_id=ler_uuid(dados.get('conta_id'))).pk
 
             # Extrai o tempo de trava em milissegundos
             tempo_trava_ms = int(dados.get('tempo_trava_ms', 0))

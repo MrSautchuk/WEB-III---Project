@@ -39,7 +39,7 @@
                     <select name="loja" class="form-select">
                         <option value="">Todas as Lojas</option>
                         {% for l in lojas_disponiveis %}
-                            <option value="{{ l.id }}" {% if loja_filtro == l.id|stringformat:"s" %}selected{% endif %}>{{ l.nome }}</option>
+                            <option value="{{ l.public_id }}" {% if loja_filtro == l.public_id|stringformat:"s" %}selected{% endif %}>{{ l.nome }}</option>
                         {% endfor %}
                     </select>
                 </div>

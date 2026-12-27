@@ -23,7 +23,7 @@
                         <select name="produto_id" id="produto_id" class="form-select" required>
                             <option value="">— Selecione um Produto —</option>
                             {% for p in produtos %}
-                                <option value="{{ p.id }}" data-preco="{{ p.preco }}" data-sku="{{ p.sku }}">
+                                <option value="{{ p.public_id }}" data-preco="{{ p.preco }}" data-sku="{{ p.sku }}">
                                     [{{ p.sku }}] {{ p.nome }} (R$ {{ p.preco|floatformat:2 }})
                                 </option>
                             {% endfor %}

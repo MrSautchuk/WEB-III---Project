@@ -155,7 +155,7 @@
                                                     class="btn btn-sm btn-outline-danger btn-excluir-item-composicao" 
                                                     data-bs-toggle="modal" 
                                                     data-bs-target="#modalConfirmarExclusaoComposicao"
-                                                    data-id="{{ item.pk }}"
+                                                    data-id="{{ item.public_id }}"
                                                     data-nome="{{ item.produto.nome|escape }}"
                                                     data-sku="{{ item.produto.sku|escape }}"
                                                     data-quantidade="{{ item.quantidade }}"
@@ -355,7 +355,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const itensComposicao = [
         {% for it in anuncio.itens_composicao.all %}
         {
-            id: {{ it.pk }},
+            id: "{{ it.public_id }}",
             nome: "{{ it.produto.nome|escapejs }}",
             sku: "{{ it.produto.sku|escapejs }}",
             estoque: {{ it.produto.estoque|default:0 }},
@@ -370,7 +370,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const button = event.relatedTarget;
             if (!button) return;
 
-            const itemId = parseInt(button.getAttribute('data-id'), 10);
+            const itemId = button.getAttribute('data-id');
             const itemNome = button.getAttribute('data-nome');
             const itemSku = button.getAttribute('data-sku');
             const itemQtd = button.getAttribute('data-quantidade');

@@ -137,7 +137,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         response = self.client.post(reverse('produto_update', kwargs={'public_id': self.produto.public_id}), {
             'sku': self.produto.sku,
             'nome': self.produto.nome,
-            'categoria': self.categoria.pk,
+            'categoria': self.categoria.public_id,
             'preco': '5200.00',
             'estoque': '10',
             'status': 'ATIVO'
@@ -167,7 +167,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         self.client.post(reverse('produto_update', kwargs={'public_id': self.produto.public_id}), {
             'sku': self.produto.sku,
             'nome': 'Notebook Dell G15 Editado',
-            'categoria': self.categoria.pk,
+            'categoria': self.categoria.public_id,
             'preco': '1000.00',  # Tentativa de alteração não autorizada
             'estoque': '50',      # Tentativa de ajuste geral não autorizada
             'status': 'ATIVO'
@@ -227,7 +227,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         entrar(self.client, username='admin_cat', password='password123')
         # Envia requisição para criação do vínculo do anúncio
         res = self.client.post(reverse('anuncio_marketplace_create', kwargs={'public_id': self.produto.public_id}), {
-            'conta_marketplace': self.conta_ml.pk,
+            'conta_marketplace': self.conta_ml.public_id,
             'item_id_externo': 'MLB_NOVO_123',
             'status_anuncio': 'ativo',
             'preco_sincronizado': '5000.00'
@@ -249,7 +249,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
 
         # Tenta disparar o POST de publicação de anúncio
         res_post = self.client.post(reverse('anuncio_marketplace_publicar', kwargs={'public_id': self.produto.public_id}), {
-            'conta_marketplace': self.conta_ml.pk,
+            'conta_marketplace': self.conta_ml.public_id,
             'listing_type_id': 'gold_special',
             'preco': '5000.00',
             'category_id': 'MLB3530'
@@ -271,7 +271,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
 
         # Submete os parâmetros de publicação via POST
         res_post = self.client.post(reverse('anuncio_marketplace_publicar', kwargs={'public_id': self.produto.public_id}), {
-            'conta_marketplace': self.conta_ml.pk,
+            'conta_marketplace': self.conta_ml.public_id,
             'listing_type_id': 'gold_special',
             'preco': '4950.00',
             'category_id': 'MLB3530'
@@ -310,7 +310,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         entrar(self.client, username='admin_cat', password='password123')
         # Tenta publicar o produto da loja original na conta da loja alheia
         res_cross = self.client.post(reverse('anuncio_marketplace_publicar', kwargs={'public_id': self.produto.public_id}), {
-            'conta_marketplace': conta_alheia.pk,
+            'conta_marketplace': conta_alheia.public_id,
             'listing_type_id': 'gold_special',
             'preco': '5000.00'
         })
@@ -418,7 +418,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         with patch.object(MercadoLivreConnector, 'atualizar_estoque', return_value=(True, "OK", None)), \
              patch.object(MercadoLivreConnector, 'atualizar_preco', return_value=(True, "OK", None)):
             # Envia a instrução de sincronizar apenas o anúncio 1
-            res_sel = self.client.post(url_sync, {'anuncios_selecionados': [anuncio1.pk], 'acao': 'enviar'})
+            res_sel = self.client.post(url_sync, {'anuncios_selecionados': [anuncio1.public_id], 'acao': 'enviar'})
             self.assertEqual(res_sel.status_code, 302)
 
             anuncio1.refresh_from_db()
@@ -472,7 +472,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         # Dispara cancelamento/descarte no modal
         # Envia a ação 'cancelar' para o anúncio selecionado
         res_cancel = self.client.post(url_sync, {
-            'anuncios_selecionados': [anuncio.pk],
+            'anuncios_selecionados': [anuncio.public_id],
             'acao': 'cancelar'
         })
         self.assertEqual(res_cancel.status_code, 302)

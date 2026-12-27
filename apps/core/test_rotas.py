@@ -202,8 +202,8 @@ class SeparacaoEntreLojasTests(BaseDuasLojas):
 
     def test_telas_e_filtros_nao_mostram_dados_de_outra_loja(self):
         b = self.b
-        filtros = {'loja': b['loja'].pk, 'conta': b['conta'].pk, 'categoria': b['categoria'].pk, 'produto': b['produto'].pk}
-        tentativas = [{}, *({k: v} for k, v in filtros.items()), {'loja': b['loja'].public_id}, {'q': 'ALHEI'}, {'aba': 'webhooks'}]
+        filtros = {'loja': b['loja'].public_id, 'conta': b['conta'].public_id, 'categoria': b['categoria'].public_id, 'produto': b['produto'].public_id}
+        tentativas = [{}, *({k: v} for k, v in filtros.items()), {'q': 'ALHEI'}, {'aba': 'webhooks'}]
         for papel in ('ADMIN', 'SUPERVISOR', 'USUARIO'):
             entrar(self.client, self.a[papel].usuario)
             for nome, caminho, _ in rotas():
@@ -228,22 +228,22 @@ class SeparacaoEntreLojasTests(BaseDuasLojas):
         entrar(self.client, a['ADMIN'].usuario)
         antes = self.retrato(b)
         for rota in ('calcular_margem', 'simulador_promocional'):
-            for codigo in (b['produto'].pk, 999999):
+            for codigo in (b['produto'].public_id, uuid.uuid4()):
                 self.assertEqual(self.client.post(reverse(rota), {'produto_id': codigo}).status_code, 404, rota)
-        self.client.post(reverse('produto_sincronizar_lote'), {'produtos_ids': b['produto'].pk})
+        self.client.post(reverse('produto_sincronizar_lote'), {'produtos_ids': b['produto'].public_id})
         self.client.post(reverse('produto_update', kwargs={'public_id': a['produto'].public_id}), {
-            'loja': b['loja'].pk, 'categoria': b['categoria'].pk, 'sku': 'NOVO', 'nome': 'Novo', 'preco': '50', 'estoque': 5,
+            'loja': b['loja'].public_id, 'categoria': b['categoria'].public_id, 'sku': 'NOVO', 'nome': 'Novo', 'preco': '50', 'estoque': 5,
             'status': 'ATIVO'})
         for rota in ('anuncio_marketplace_publicar', 'anuncio_marketplace_create'):
             self.client.post(reverse(rota, kwargs={'public_id': a['produto'].public_id}), {
-                'conta': b['conta'].pk, 'conta_marketplace': b['conta'].pk, 'item_id_externo': 'MLBX', 'titulo': 'x',
+                'conta': b['conta'].public_id, 'conta_marketplace': b['conta'].public_id, 'item_id_externo': 'MLBX', 'titulo': 'x',
                 'preco_venda': '50', 'preco': '50', 'status_anuncio': 'ATIVO', 'quantidade': 1})
         self.client.post(reverse('anuncio_update', kwargs={'public_id': a['anuncio'].public_id}), {
-            'conta': b['conta'].pk, 'item_id_externo': 'MLB11', 'titulo': 'x', 'preco_venda': '60', 'status': 'active',
+            'conta': b['conta'].public_id, 'item_id_externo': 'MLB11', 'titulo': 'x', 'preco_venda': '60', 'status': 'active',
             'itens_composicao-TOTAL_FORMS': 1, 'itens_composicao-INITIAL_FORMS': 0,
-            'itens_composicao-0-produto': b['produto'].pk, 'itens_composicao-0-quantidade': 1})
+            'itens_composicao-0-produto': b['produto'].public_id, 'itens_composicao-0-quantidade': 1})
         self.client.post(reverse('anuncio_composicao_add', kwargs={'public_id': a['anuncio'].public_id}), {
-            'produto': b['produto'].pk, 'quantidade': 1})
+            'produto': b['produto'].public_id, 'quantidade': 1})
         self.assertEqual(self.retrato(b), antes)
         self.assertEqual(Produto.objects.get(pk=a['produto'].pk).categoria, a['categoria'])
         self.assertEqual(Anuncio.objects.get(pk=a['anuncio'].pk).conta, a['conta'])
@@ -254,7 +254,7 @@ class SeparacaoEntreLojasTests(BaseDuasLojas):
         b = self.b
         entrar(self.client, self.a['ADMIN'].usuario)
         antes = {m: m.objects.filter(**{campo: b['loja']}).count() for m, campo in self.POR_LOJA.items()}
-        comum = {'loja': b['loja'].pk, 'nome': 'Novo', 'slug': 'novo', 'ativo': 'on'}
+        comum = {'loja': b['loja'].public_id, 'nome': 'Novo', 'slug': 'novo', 'ativo': 'on'}
         self.client.post(reverse('categoria_create'), comum)
         self.client.post(reverse('produto_create'), {**comum, 'sku': 'N1', 'estoque': 1, 'status': 'RASCUNHO'})
         self.client.post(reverse('usuario_create'), {**comum, 'username': 'novo', 'papel': 'USUARIO', 'email': 'n@x.com',

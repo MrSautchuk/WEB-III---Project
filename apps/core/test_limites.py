@@ -136,7 +136,7 @@ class EntradaTests(BaseEntrada):
 
     def test_simulador_recusa_numeros_invalidos(self):
         entrar(self.client, self.admin)
-        certo = {'produto_id': self.produto.pk, 'desconto_pct': '10', 'volume_mensal': 100}
+        certo = {'produto_id': self.produto.public_id, 'desconto_pct': '10', 'volume_mensal': 100}
         for rota in ('calcular_margem', 'simulador_promocional'):
             for tipo in ({}, {'content_type': 'application/json'}):
                 self.assertEqual(self.client.post(reverse(rota), certo, **tipo).status_code, 200)

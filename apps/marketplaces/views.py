@@ -4,6 +4,7 @@
 import secrets
 
 # Importa funções atalhos do Django para renderização de templates, redirecionamento e recuperação com 404
+from apps.core.escolhas import filtrar_por_uuid
 from apps.core.codigos import so_o_registro
 from apps.core.limites import JSON_PEDIDO, ler_json
 from django.contrib.auth.decorators import login_not_required
@@ -147,7 +148,7 @@ class CanalListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidade
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'loja')
         # Para usuários operacionais e administrativos comuns, restringe estritamente à loja vinculada no perfil
         else:
             perfil = getattr(user, 'perfil', None)
@@ -456,7 +457,7 @@ class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFun
                 loja_id = self.request.GET.get('loja', '').strip()
                 if loja_id:
                     seller_ids = list(
-                        ContaMarketplace.objects.filter(loja_id=loja_id).values_list('seller_id_externo', flat=True)
+                        filtrar_por_uuid(ContaMarketplace.objects, loja_id, 'loja').values_list('seller_id_externo', flat=True)
                     )
                     queryset = queryset.filter(user_id__in=[s for s in seller_ids if s])
 
@@ -486,7 +487,7 @@ class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFun
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'loja')
         else:
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja:
@@ -632,7 +633,7 @@ class MercadoLivreAutorizarView(LoginRequiredMixin, ModuloRequeridoMixin, Integr
                     conta_marketplace=conta,
                     canal=CanalMarketplaceEnum.MERCADOLIVRE,
                     evento=EventoAuditoriaEnum.TESTE_CONEXAO,
-                    payload_enviado={"conta_id": conta.pk},
+                    payload_enviado={"conta_id": str(conta.public_id)},
                     resposta_recebida={"error": "unauthorized", "message": "Não autorizado: credenciais ausentes ou inválidas no marketplace"},
                     status_http=401,
                     sucesso=False,
@@ -904,8 +905,8 @@ class WebhookIngestionView(View):
                 return JsonResponse({
                     'status': 'received',
                     'canal': canal_key,
-                    'conta_id': conta.id,
-                    'loja_id': conta.loja_id
+                    'conta_id': str(conta.public_id),
+                    'loja_id': str(conta.loja.public_id)
                 }, status=200)
 
         # ----------------------------------------------------------------------
@@ -981,7 +982,7 @@ class LogAuditoriaListView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, 
         if usuario_is_dev(user):
             loja_uuid = self.request.GET.get('loja', '').strip()
             if loja_uuid:
-                qs = qs.filter(loja__public_id=loja_uuid)
+                qs = filtrar_por_uuid(qs, loja_uuid, 'loja')
         else:
             perfil = getattr(user, 'perfil', None)
             if perfil and perfil.loja:

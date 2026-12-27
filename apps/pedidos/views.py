@@ -6,6 +6,7 @@
 from decimal import Decimal
 
 # Importa atalhos fundamentais do Django para renderização de páginas, redirecionamento e busca de instâncias
+from apps.core.escolhas import filtrar_por_uuid
 from apps.core.limites import JSON_PEDIDO, ler_json
 from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render, redirect, get_object_or_404
@@ -266,7 +267,7 @@ class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'loja')
         # Se for usuário padrão do tenant, isola rigorosamente os pedidos pertencentes à sua própria loja
         else:
             perfil = getattr(user, 'perfil', None)

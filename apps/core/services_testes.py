@@ -390,7 +390,7 @@ class ConcorrenciaEstoqueTestService:
         return {
             'sucesso': True,
             'produto': {
-                'id': produto.id,
+                'id': str(produto.public_id),
                 'nome': produto.nome,
                 'sku': produto.sku,
             },
@@ -667,7 +667,7 @@ class ConcorrenciaOAuthTestService:
         return {
             'sucesso': True,
             'conta': {
-                'id': conta.id,
+                'id': str(conta.public_id),
                 'apelido': conta.apelido_conta,
                 'canal': conta.get_canal_display() if hasattr(conta, 'get_canal_display') else conta.canal,
                 'seller_id': conta.seller_id_externo,

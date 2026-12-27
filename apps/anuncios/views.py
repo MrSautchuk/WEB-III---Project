@@ -26,6 +26,7 @@ from django.db.models import Q
 from django.core.exceptions import PermissionDenied
 
 # Importa a entidade Loja representativa da organização/tenant do lojista
+from apps.core.escolhas import filtrar_por_uuid
 from apps.core.codigos import so_o_registro
 from apps.tenancy.models import Loja
 
@@ -103,7 +104,7 @@ class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalida
             loja_id = self.request.GET.get('loja', '').strip()
             # Se o ID da loja foi fornecido na query string, aplica o filtro da loja
             if loja_id:
-                queryset = queryset.filter(conta__loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'conta__loja')
         # Regra para usuários comuns e operadores regulares da plataforma
         else:
             # Recupera o perfil vinculado ao usuário
@@ -117,7 +118,7 @@ class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalida
         # Filtro opcional por conta de marketplace específica
         conta_id = self.request.GET.get('conta', '').strip()
         if conta_id:
-            queryset = queryset.filter(conta_id=conta_id)
+            queryset = filtrar_por_uuid(queryset, conta_id, 'conta')
 
         # Filtro opcional pelo status da publicação externa (active, paused, closed)
         status_filtro = self.request.GET.get('status', '').strip()
@@ -240,16 +241,16 @@ def _adicionar_mapa_lojas_e_produtos(context, loja_fixa=None):
 
     # Dicionário relacionando o ID da conta ao ID da respectiva loja
     contas_map = {
-        str(c.pk): str(c.loja_id)
-        for c in contas_qs
+        str(c.public_id): str(c.loja.public_id)
+        for c in contas_qs.select_related('loja')
     }
 
     # Dicionário agrupando produtos ativos por loja com rótulos formatados para preenchimento via JS
     produtos_map = {}
     for l in lojas_qs.prefetch_related('produtos'):
-        produtos_map[str(l.pk)] = [
+        produtos_map[str(l.public_id)] = [
             {
-                'id': p.pk,
+                'id': str(p.public_id),
                 'label': f"[{p.sku}] {p.nome} — {p.preco_formatado} (Estoque: {p.estoque})"
             }
             for p in l.produtos.filter(status=StatusProdutoEnum.ATIVO).order_by('nome')
@@ -288,7 +289,7 @@ class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
         # Para DEV, busca a conta enviada no formulário (POST ou GET) para inferir a loja correspondente
         conta_id = self.request.POST.get('conta') or self.request.GET.get('conta')
         if conta_id:
-            conta = ContaMarketplace.objects.filter(pk=conta_id).select_related('loja').first()
+            conta = filtrar_por_uuid(ContaMarketplace.objects.select_related('loja'), conta_id).first()
             if conta:
                 return conta.loja
 
@@ -306,7 +307,7 @@ class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
         elif usuario_is_dev(self.request.user):
             primeira_conta = ContaMarketplace.objects.filter(ativo=True).first()
             if primeira_conta:
-                initial['conta'] = primeira_conta.pk
+                initial['conta'] = primeira_conta
         return initial
 
     # Injeta a referência do usuário autenticado no construtor do formulário principal
@@ -556,7 +557,7 @@ class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
             messages.error(request, f"[{conta.get_canal_display()}] Falha na importação: {resultado.get('mensagem')}")
 
         # Redireciona para a listagem de anúncios mantendo o filtro ativo na conta importada
-        return redirect(f"{reverse('anuncio_list')}?conta={conta.pk}")
+        return redirect(f"{reverse('anuncio_list')}?conta={conta.public_id}")
 
 
 # Visualização para adição pontual de produto na composição (usada geralmente em janelas modais)
@@ -634,7 +635,7 @@ class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBAC
             snapshot_antes = [
                 {
                     'composicao_id': str(comp.public_id),
-                    'produto_id': comp.produto_id,
+                    'produto_id': str(comp.produto.public_id),
                     'sku': comp.produto.sku,
                     'nome': comp.produto.nome,
                     'quantidade': comp.quantidade,
@@ -653,7 +654,7 @@ class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBAC
             snapshot_depois = [
                 {
                     'composicao_id': str(comp.public_id),
-                    'produto_id': comp.produto_id,
+                    'produto_id': str(comp.produto.public_id),
                     'sku': comp.produto.sku,
                     'nome': comp.produto.nome,
                     'quantidade': comp.quantidade,

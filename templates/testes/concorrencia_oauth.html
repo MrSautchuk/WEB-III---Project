@@ -60,7 +60,7 @@
                             <select class="form-select" id="selectConta" name="conta_id" required>
                                 <option value="" disabled selected>Selecione uma conta configurada...</option>
                                 {% for c in contas %}
-                                    <option value="{{ c.id }}" {% if forloop.first %}selected{% endif %}>
+                                    <option value="{{ c.public_id }}" {% if forloop.first %}selected{% endif %}>
                                         {{ c.get_canal_display|default:c.canal }} — {{ c.apelido_conta }} (Seller: {{ c.seller_id_externo|default:"N/A" }})
                                     </option>
                                 {% empty %}

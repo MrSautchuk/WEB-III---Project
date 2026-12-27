@@ -181,7 +181,7 @@ class LimitesFixosTests(BaseMatrizTestCase):
         self.gravar('catalogo.produto_editar', 'USUARIO', True)
         self.entrar('USUARIO')
         self.client.post(reverse('produto_update', kwargs={'public_id': self.produto.public_id}), {
-            'nome': 'Novo nome', 'sku': 'M-1', 'categoria': self.categoria.pk, 'preco': '1.00', 'estoque': '999',
+            'nome': 'Novo nome', 'sku': 'M-1', 'categoria': self.categoria.public_id, 'preco': '1.00', 'estoque': '999',
             'status': self.produto.status,
         })
         self.produto.refresh_from_db()
