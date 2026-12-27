@@ -22,6 +22,7 @@ from django.http import JsonResponse
 from django.core.exceptions import PermissionDenied
 
 # Importa a entidade Loja representativa do tenant no particionamento de dados
+from apps.core.rede import ip_cliente as obter_ip_cliente
 from apps.tenancy.models import Loja
 
 # Importa os mixins e funções de controle de acesso (RBAC) e verificação contratual do módulo financeiro
@@ -254,7 +255,7 @@ class TaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
     def form_valid(self, form):
         response = super().form_valid(form)
         # Registra auditoria da alteração
-        ip_cliente = self.request.META.get('HTTP_X_FORWARDED_FOR', self.request.META.get('REMOTE_ADDR'))
+        ip_cliente = obter_ip_cliente(self.request)
         if ip_cliente and ',' in ip_cliente:
             ip_cliente = ip_cliente.split(',')[0].strip()
 
@@ -365,7 +366,7 @@ class ParametroCanalCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateV
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        ip_cliente = self.request.META.get('HTTP_X_FORWARDED_FOR', self.request.META.get('REMOTE_ADDR'))
+        ip_cliente = obter_ip_cliente(self.request)
         if ip_cliente and ',' in ip_cliente:
             ip_cliente = ip_cliente.split(',')[0].strip()
 
@@ -425,7 +426,7 @@ class ParametroCanalUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateV
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        ip_cliente = self.request.META.get('HTTP_X_FORWARDED_FOR', self.request.META.get('REMOTE_ADDR'))
+        ip_cliente = obter_ip_cliente(self.request)
         if ip_cliente and ',' in ip_cliente:
             ip_cliente = ip_cliente.split(',')[0].strip()
 

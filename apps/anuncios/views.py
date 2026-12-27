@@ -221,7 +221,6 @@ def _adicionar_mapa_lojas_e_produtos(context, loja_fixa=None):
                  os dados à loja em questão, impedindo que dados de outros tenants apareçam no HTML ou no DOM.
     """
     # Importações pontuais de dependências necessárias para geração do mapa JSON
-    import json
     from apps.catalogo.enums import StatusProdutoEnum
     from apps.catalogo.models import Produto
     from apps.marketplaces.models import ContaMarketplace
@@ -253,9 +252,9 @@ def _adicionar_mapa_lojas_e_produtos(context, loja_fixa=None):
             for p in l.produtos.filter(status=StatusProdutoEnum.ATIVO).order_by('nome')
         ]
 
-    # Serializa os dicionários em formato string JSON para consumo seguro no template
-    context['contas_lojas_json'] = json.dumps(contas_map)
-    context['produtos_por_loja_json'] = json.dumps(produtos_map)
+    # O filtro json_script do template faz a serialização e o escape
+    context['contas_lojas'] = contas_map
+    context['produtos_por_loja'] = produtos_map
 
 
 # Visualização para criação manual de anúncios com submissão de formset inline para kits

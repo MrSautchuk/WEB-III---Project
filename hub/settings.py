@@ -25,6 +25,7 @@ import environ
 
 # Importa a classe orientada a objetos 'Path' do módulo 'pathlib' para manipulação segura de caminhos de arquivos e pastas
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 from django.contrib.messages import constants as messages
 
 # Define a raiz do projeto (onde está o arquivo .env)
@@ -79,6 +80,15 @@ LOGIN_DEBUG_EMAIL = env.str('LOGIN_DEBUG_EMAIL', default='devmaster@hub.local')
 # Lê ALLOWED_HOSTS como lista separada por vírgulas do .env (ex: 127.0.0.1,localhost)
 # Define quais domínios e IPs têm autorização para se comunicar com esta instância Django, incluindo túneis ngrok
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['127.0.0.1', 'localhost', 'testserver', 'material-playing-outshoot.ngrok-free.dev', '.ngrok-free.dev'])
+
+# Trava: DEBUG=True mostra código e configurações a quem acessa, então só vale para endereços desta máquina
+_HOSTS_LOCAIS = {'localhost', '127.0.0.1', '[::1]', '::1', 'testserver'}
+_hosts_externos = sorted(set(ALLOWED_HOSTS) - _HOSTS_LOCAIS)
+if DEBUG and _hosts_externos:
+    raise ImproperlyConfigured(
+        f"DEBUG=True não é permitido com endereço externo em ALLOWED_HOSTS ({', '.join(_hosts_externos)}). "
+        "Use DEBUG=False ou deixe só localhost e 127.0.0.1."
+    )
 
 # Lista de URLs de origens seguras confiáveis para validação dos cabeçalhos CSRF em requisições POST externas
 CSRF_TRUSTED_ORIGINS = ['https://material-playing-outshoot.ngrok-free.dev']
@@ -136,13 +146,17 @@ INSTALLED_APPS = [
     'apps.mockar_dados.apps.MockarDadosConfig',
     
     # bibliotecas de terceiros
-    # Registra conjunto de ferramentas extras para desenvolvimento (shell estendido, comandos adicionais)
-    'django_extensions',
     'rest_framework',
     'corsheaders',
     'django_filters',
     'drf_spectacular',
+    # Limite de tentativas (Doc ① §19)
+    'django_ratelimit',
 ]
+
+# Ferramentas do requirements.dev.txt: não existem em produção
+if DEBUG:
+    INSTALLED_APPS += ['django_extensions']
 
 # Lista sequencial de middlewares que interceptam e processam cada requisição e resposta HTTP
 MIDDLEWARE = [
@@ -164,6 +178,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     # Camada que insere cabeçalhos X-Frame-Options para impedir exibição indevida da página em iframes
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Responde 429 quando o login é barrado por excesso de tentativas
+    'apps.core.ratelimit.LimiteLoginMiddleware',
 ]
 
 # Especifica o módulo Python que contém a definição das rotas raiz de URLs da aplicação
@@ -233,6 +249,12 @@ else:
 # Comentário de seção referenciando as validações de integridade de senha de usuários
 
 # Validadores executados ao cadastrar ou alterar senhas de acesso
+AUTHENTICATION_BACKENDS = [
+    # Precisa ser o primeiro: barra a tentativa antes de conferir a senha
+    'apps.core.ratelimit.LimiteLoginBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         # Valida e bloqueia senhas muito parecidas com atributos do perfil (como username ou e-mail)
@@ -360,6 +382,35 @@ MERCADOLIVRE_REDIRECT_URI = os.getenv(
 
 # Chave criptográfica usada para cifrar tokens de acesso e dados sensíveis antes de salvar no banco de dados
 FIELD_ENCRYPTION_KEY = os.getenv("FIELD_ENCRYPTION_KEY", "")
+
+
+def _segredo_webhook(nome):
+    """Segredo global do canal. O valor de exemplo do .env.example é público e vale como ausente."""
+    valor = os.getenv(nome, '').strip()
+    return '' if valor.startswith('seu_webhook_secret') else valor
+
+
+MELI_GLOBAL_WEBHOOK_SECRET = _segredo_webhook('MERCADOLIVRE_GLOBAL_WEBHOOK_SECRET')
+SHOPEE_GLOBAL_WEBHOOK_SECRET = _segredo_webhook('SHOPEE_GLOBAL_WEBHOOK_SECRET')
+MAGALU_GLOBAL_WEBHOOK_SECRET = _segredo_webhook('MAGALU_GLOBAL_WEBHOOK_SECRET')
+
+# Limite de tentativas e IP do cliente (Doc ① §19). Em produção, REDIS_URL é obrigatória.
+CACHES = {'default': env.cache('REDIS_URL', default='locmemcache://')}
+if IS_TESTING:
+    # Os testes não dependem do Redis nem apagam os contadores reais
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+RATELIMIT_ENABLE = env.bool('RATELIMIT_ENABLE', default=True)
+RATELIMIT_USE_CACHE = 'default'
+RATELIMIT_FAIL_OPEN = False
+RATELIMIT_IP_META_KEY = 'apps.core.rede.ip_cliente'
+PROXIES_CONFIAVEIS = env.list('PROXIES_CONFIAVEIS', default=[])
+CONEXAO_DIRETA = env.bool('CONEXAO_DIRETA', default=False)
+SILENCED_SYSTEM_CHECKS = []
+if CACHES['default']['BACKEND'] == 'django.core.cache.backends.redis.RedisCache':
+    SILENCED_SYSTEM_CHECKS += ['django_ratelimit.W001']
+elif DEBUG or IS_TESTING:
+    # Cache por processo: aceito só no ambiente local e nos testes
+    SILENCED_SYSTEM_CHECKS += ['django_ratelimit.E003', 'django_ratelimit.W001']
 
 # ==============================================================================
 # FEATURE FLAG: SIMULAÇÃO DE ROTAS MOCK (OAUTH & APIS DE MARKETPLACES)

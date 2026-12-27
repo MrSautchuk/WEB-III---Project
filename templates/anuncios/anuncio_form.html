@@ -278,8 +278,8 @@
 </table>
 
 <!-- DADOS JSON PARA ISOLAMENTO REATIVO MULTI-TENANT (MESMO PARA DEV) -->
-<script id="dados-contas-lojas" type="application/json">{{ contas_lojas_json|default:"{}"|safe }}</script>
-<script id="dados-produtos-lojas" type="application/json">{{ produtos_por_loja_json|default:"{}"|safe }}</script>
+{{ contas_lojas|json_script:"dados-contas-lojas" }}
+{{ produtos_por_loja|json_script:"dados-produtos-lojas" }}
 
 <!-- JAVASCRIPT DINÂMICO DE COMPOSIÇÃO E FORMSET -->
 <script>

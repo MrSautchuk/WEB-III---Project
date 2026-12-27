@@ -1,6 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo padrão de logging para registro de eventos operacionais, avisos e erros
+import re
 import logging
 
 # Importa traceback para formatação completa de rastros de pilha de exceções
@@ -61,7 +62,8 @@ class MercadoLivreWebhookService:
 
     # Método de classe que recebe e processa o payload JSON bruto da notificação remota
     @classmethod
-    def processar_notificacao(cls, payload: Dict[str, Any], conta: Optional[ContaMarketplace] = None) -> Tuple[int, Dict[str, Any]]:
+    def processar_notificacao(cls, payload: Dict[str, Any], conta: Optional[ContaMarketplace] = None,
+                              confiavel: bool = False, replay: bool = False) -> Tuple[int, Dict[str, Any]]:
         # Início da docstring do método de processamento
         """
         O QUE FAZ: Ponto de entrada de processamento da notificação do webhook.
@@ -81,6 +83,12 @@ class MercadoLivreWebhookService:
         # Rejeita requisição se os metadados vitais topic ou resource estiverem ausentes
         if not topic or not resource:
             return 400, {"error": "Campos obrigatórios 'topic' e 'resource' não informados no payload."}
+
+        # Sem assinatura válida, só o aviso é aproveitado: o pedido é sempre buscado na API do canal
+        if not confiavel:
+            payload = {campo: payload[campo] for campo in ('topic', 'resource', 'user_id') if campo in payload}
+            if topic == 'orders_v2' and not re.fullmatch(r'/?orders/[\w-]+', resource):
+                return 400, {"error": "Campo 'resource' inválido."}
 
         # 1. Tópicos não relacionados a pedidos (ex: items, questions, etc.)
         # Filtra e ignora eventos que não pertencem ao tópico de ordens de venda (orders_v2)
@@ -199,6 +207,15 @@ class MercadoLivreWebhookService:
                     "message": msg_erro
                 }
 
+            # Conta simulada não tem API que confirme o pedido: aviso anônimo não pode mexer no estoque dela
+            simulada = conta.is_mock or (conta.access_token or '').startswith(('APP_USR_MOCK_', 'TEST_'))
+            if simulada and not confiavel and not replay:
+                event_log.status = WebhookStatusEnum.ERRO
+                event_log.error_log = "Aviso sem assinatura válida para conta simulada."
+                event_log.processed_at = timezone.now()
+                event_log.save(update_fields=['status', 'error_log', 'processed_at'])
+                return 401, {"status": "error", "message": "Assinatura ausente ou inválida."}
+
             # Se a conta de integração estiver marcada como inativa
             if not conta.ativo:
                 msg_erro = f"ContaMarketplace encontrada para o seller_id {user_id}, mas está inativa"
@@ -215,7 +232,7 @@ class MercadoLivreWebhookService:
             # Obtém os detalhes do pedido garantindo integridade contra injeção arbitrária (US #13 / CWE-20)
             from apps.mockar_dados.services import is_simular_rotas_mock_ativo
             order_data = None
-            if is_simular_rotas_mock_ativo() and (getattr(settings, 'DEBUG', False) or getattr(conta, 'is_mock', False)):
+            if confiavel and is_simular_rotas_mock_ativo() and (getattr(settings, 'DEBUG', False) or getattr(conta, 'is_mock', False)):
                 order_data = payload.get('order_data')
 
             # Caso não esteja em modo mock local ou payload não tenha mock, consome obrigatoriamente da API oficial

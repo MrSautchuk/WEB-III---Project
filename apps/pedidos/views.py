@@ -31,6 +31,8 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q, Sum
 
 # Importa o modelo Loja para contextualização e resolução da organização tenant
+from apps.marketplaces.security_webhook import webhook_assinado
+from apps.marketplaces.services import MercadoLivreWebhookService
 from apps.tenancy.models import Loja
 
 # Importa mixin de validação de módulo habilitado e a função de inspeção do papel de desenvolvimento (DEV)
@@ -61,6 +63,39 @@ from .services import ProcessamentoPedidoService
 # WEBHOOKS DE MARKETPLACES (RECEBIMENTO ASSÍNCRONO DE VENDAS — RF-06)
 # ==============================================================================
 
+def _ler_payload(request):
+    """Corpo da requisição como dicionário, ou None quando não é um objeto JSON."""
+    try:
+        payload = json.loads(request.body.decode('utf-8'))
+    except ValueError:
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _receber_pedido_assinado(request, canal, canal_enum, campos_pedido, campos_vendedor):
+    """
+    O QUE FAZ: Recebe a venda de canais que ainda não têm consulta de pedido na API (Shopee e Magalu).
+    POR QUE FAZ: Sem ter como confirmar o pedido no canal, só aceita aviso com assinatura válida.
+    MULTI-TENANCY: A loja vem da conta do vendedor informado, nunca de uma loja padrão.
+    """
+    payload = _ler_payload(request)
+    if payload is None:
+        return JsonResponse({'status': 'error', 'reason': 'Payload JSON inválido.'}, status=400)
+    vendedor = next((str(payload[c]) for c in campos_vendedor if payload.get(c)), '')
+    conta = ContaMarketplace.objects.filter(
+        canal=canal_enum, seller_id_externo=vendedor, ativo=True, loja__ativo=True
+    ).select_related('loja').first() if vendedor else None
+    if not webhook_assinado(request, canal, conta):
+        return JsonResponse({'status': 'error', 'reason': 'Assinatura ausente ou inválida.'}, status=401)
+    pedido_id = next((str(payload[c]) for c in campos_pedido if payload.get(c)), '')
+    if not conta or not pedido_id:
+        return JsonResponse({'status': 'error', 'reason': 'Vendedor ou pedido não identificado.'}, status=404)
+    ProcessamentoPedidoService.processar_pedido_venda(
+        loja=conta.loja, canal=canal_enum, pedido_id_externo=pedido_id, dados_pedido=payload, conta=conta
+    )
+    return JsonResponse({'status': 'ok', 'canal': canal})
+
+
 # Aplica isenção de verificação de token CSRF ao despachador da view para recepção de requisições máquina-a-máquina
 @method_decorator(csrf_exempt, name='dispatch')
 class WebhookMercadoLivreView(View):
@@ -86,12 +121,9 @@ class WebhookMercadoLivreView(View):
                     'reason': f"Loja com slug '{slug}' não encontrada."
                 }, status=404)
 
-        # Tenta decodificar o corpo da requisição HTTP como objeto JSON
-        try:
-            payload = json.loads(request.body.decode('utf-8'))
-        # Em caso de falha de parser ou conteúdo malformado, assume payload como dicionário vazio
-        except Exception:
-            payload = {}
+        payload = _ler_payload(request)
+        if payload is None:
+            return JsonResponse({'status': 'error', 'reason': 'Payload JSON inválido.'}, status=400)
 
         # Log do recebimento de webhook
         # Extrai o identificador do vendedor (user_id) enviado pelo Mercado Livre
@@ -114,6 +146,17 @@ class WebhookMercadoLivreView(View):
                 'status': 'error',
                 'reason': 'Inquilino não identificado. O slug da loja ou seller_id é estritamente obrigatório.'
             }, status=404)
+
+        # Uma loja só recebe aviso da própria conta
+        if conta and conta.loja_id != loja.pk:
+            conta = None
+
+        # Sem assinatura válida, o conteúdo é descartado e o pedido é confirmado na API do Mercado Livre
+        if not webhook_assinado(request, 'mercadolivre', conta):
+            if not conta:
+                return JsonResponse({'status': 'error', 'reason': 'Assinatura ausente ou inválida.'}, status=401)
+            status_code, resposta = MercadoLivreWebhookService.processar_notificacao(payload, conta=conta)
+            return JsonResponse(resposta, status=status_code)
 
         # Grava registro de telemetria técnica auditando a recepção da notificação bruta
         LogSincronizacao.objects.create(
@@ -174,27 +217,8 @@ class WebhookShopeeView(View):
     # Fim da docstring explicativa
 
     # Trata requisição POST contendo notificações de pedidos originados na Shopee
-    def post(self, request, slug=None, *args, **kwargs):
-        # Resolve a loja via slug ou recorre à primeira loja ativa cadastrada
-        loja = Loja.objects.filter(slug=slug).first() if slug else Loja.objects.filter(ativo=True).first()
-        # Decodifica o payload JSON recebido
-        try:
-            payload = json.loads(request.body.decode('utf-8'))
-        except Exception:
-            payload = {}
-
-        # Se a loja existir, extrai o número de série da ordem (order_sn) e encaminha para processamento
-        if loja:
-            pedido_id = str(payload.get('order_sn', payload.get('order_id', 'SHOPEE_ORDER_1')))
-            ProcessamentoPedidoService.processar_pedido_venda(
-                loja=loja,
-                canal=CanalMarketplaceEnum.SHOPEE,
-                pedido_id_externo=pedido_id,
-                dados_pedido=payload
-            )
-
-        # Retorna confirmação de sucesso à API da Shopee
-        return JsonResponse({'status': 'ok', 'canal': 'shopee'})
+    def post(self, request, *args, **kwargs):
+        return _receber_pedido_assinado(request, 'shopee', CanalMarketplaceEnum.SHOPEE, ('order_sn', 'order_id'), ('shop_id', 'seller_id'))
 
 
 # Desabilita proteção CSRF para recepção dos webhooks do Magazine Luiza
@@ -207,27 +231,8 @@ class WebhookMagaluView(View):
     # Fim da docstring explicativa
 
     # Trata requisição POST contendo notificações de pedidos originados no Magalu
-    def post(self, request, slug=None, *args, **kwargs):
-        # Resolve a loja via slug ou adota a primeira loja ativa
-        loja = Loja.objects.filter(slug=slug).first() if slug else Loja.objects.filter(ativo=True).first()
-        # Decodifica o corpo da requisição JSON
-        try:
-            payload = json.loads(request.body.decode('utf-8'))
-        except Exception:
-            payload = {}
-
-        # Se a loja for localizada, extrai o código do pedido ('code') e encaminha para processamento atômico
-        if loja:
-            pedido_id = str(payload.get('code', payload.get('order_id', 'MAGALU_ORDER_1')))
-            ProcessamentoPedidoService.processar_pedido_venda(
-                loja=loja,
-                canal=CanalMarketplaceEnum.MAGALU,
-                pedido_id_externo=pedido_id,
-                dados_pedido=payload
-            )
-
-        # Retorna resposta JSON confirmando o processamento
-        return JsonResponse({'status': 'ok', 'canal': 'magalu'})
+    def post(self, request, *args, **kwargs):
+        return _receber_pedido_assinado(request, 'magalu', CanalMarketplaceEnum.MAGALU, ('code', 'order_id'), ('seller_id', 'tenant_id'))
 
 
 # ==============================================================================

@@ -311,9 +311,10 @@
     </div>
 </div>
 
+{{ canal_registry|json_script:"dados-canais" }}
 <script>
     // Dicionário de canais e endpoints vindo do backend
-    const canalRegistry = {{ canal_registry_json|safe|default:"{}" }};
+    const canalRegistry = JSON.parse(document.getElementById('dados-canais').textContent);
     const baseUrl = window.location.protocol + '//' + window.location.host;
     const contaUuid = "{% if modo_edicao %}{{ conta.webhook_uuid }}{% else %}{{ form.instance.webhook_uuid|default:'' }}{% endif %}";
 

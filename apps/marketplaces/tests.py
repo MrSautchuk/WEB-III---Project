@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.db import IntegrityError
 
 # Importa os modelos Loja e PerfilUsuario do módulo de tenancy
+from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado
 from apps.tenancy.models import Loja, PerfilUsuario
 
 # Importa o enum de papéis de usuários (RBAC)
@@ -296,9 +297,11 @@ class MarketplacesHubTestCase(TestCase):
     def test_mercadolivre_callback_view_success_and_logging(self):
         """Valida a view de callback do OAuth 2.0 salvando tokens e renderizando template de sucesso."""
         client = Client()
+        client.login(username='admin_loja', password='password123')
+        client.get(reverse('mercadolivre_autorizar', kwargs={'public_id': self.conta_meli.public_id}))
         res = client.get(reverse('mercadolivre_callback'), {
             'code': 'TEST_MOCK_CODE_123',
-            'state': f'conta_{self.conta_meli.pk}'
+            'state': client.session['oauth_state']
         })
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Mercado Livre Conectado com Sucesso!")
@@ -942,6 +945,9 @@ class MercadoLivreWebhookTestCase(TestCase):
 
     # Prepara o cenário de testes para webhooks
     def setUp(self):
+        segredo = override_settings(MELI_GLOBAL_WEBHOOK_SECRET=SEGREDO_TESTE)
+        segredo.enable()
+        self.addCleanup(segredo.disable)
         self.client = Client()
         self.url = reverse('mercadolivre_webhook')
 
@@ -1055,7 +1061,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             'user_id': '777888999',
             'application_id': '12345'
         }
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ignored')
 
@@ -1089,7 +1095,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1141,7 +1147,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1177,7 +1183,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         }
 
         # 1ª Requisição: Processamento legítimo
-        res1 = self.client.post(self.url, data=payload, content_type='application/json')
+        res1 = post_assinado(self.client, self.url, payload)
         self.assertEqual(res1.status_code, 200)
         self.assertEqual(res1.json().get('status'), 'ok')
 
@@ -1189,7 +1195,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         self.assertEqual(logs[0].status, WebhookStatusEnum.PROCESSADO)
 
         # 2ª Requisição: Reenvio da mesma notificação (duplicidade)
-        res2 = self.client.post(self.url, data=payload, content_type='application/json')
+        res2 = post_assinado(self.client, self.url, payload)
         self.assertEqual(res2.status_code, 200)
         self.assertEqual(res2.json().get('status'), 'ignored')
 
@@ -1216,7 +1222,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             'user_id': '777888999'
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'error')
 
@@ -1289,7 +1295,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         }
 
         # Dispara o webhook
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1377,7 +1383,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
 
         # Verifica produto_detail: anúncio NÃO deve constar como pendente no modal
@@ -1504,7 +1510,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1529,7 +1535,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             'user_id': 'seller_inexistente_99999'
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'error')
         self.assertIn("ContaMarketplace não localizada para o seller_id seller_inexistente_99999", res.json().get('message'))
@@ -1568,7 +1574,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             'user_id': 'seller_inativo_123'
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'error')
         msg = res.json().get('message')
@@ -1613,7 +1619,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1647,7 +1653,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         }
 
         # 1ª execução
-        res1 = self.client.post(self.url, data=payload, content_type='application/json')
+        res1 = post_assinado(self.client, self.url, payload)
         self.assertEqual(res1.status_code, 200)
         self.assertEqual(res1.json().get('status'), 'ok')
 
@@ -1655,7 +1661,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         estoque_apos_1 = self.produto_unit.estoque
 
         # 2ª execução (Replay)
-        res2 = self.client.post(self.url, data=payload, content_type='application/json')
+        res2 = post_assinado(self.client, self.url, payload)
         self.assertEqual(res2.status_code, 200)
         self.assertEqual(res2.json().get('status'), 'ignored')
 
@@ -1688,7 +1694,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1735,7 +1741,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         with patch('apps.pedidos.models.PedidoVenda.objects.update_or_create') as mock_create:
             mock_create.side_effect = IntegrityError("UNIQUE constraint failed: pedidos_pedidovenda.canal_origem, pedidos_pedidovenda.pedido_id_externo")
 
-            status_code, resp = MercadoLivreWebhookService.processar_notificacao(payload)
+            status_code, resp = MercadoLivreWebhookService.processar_notificacao(payload, confiavel=True)
             self.assertEqual(status_code, 200)
             self.assertEqual(resp.get('status'), 'ignored')
 
@@ -1882,7 +1888,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1926,7 +1932,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 

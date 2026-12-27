@@ -19,6 +19,8 @@ import time
 # Importa o tipo Tuple para tipagem estática do retorno da função
 from typing import Tuple
 
+from django.conf import settings
+
 
 # Declaração da função responsável por validar assinaturas HMAC de webhooks e extrair timestamps de requisições
 def validar_assinatura_e_anti_replay(request, secret: str, canal: str = 'mercadolivre', max_age_seconds: int = 300) -> Tuple[bool, int, str]:
@@ -123,3 +125,28 @@ def validar_assinatura_e_anti_replay(request, secret: str, canal: str = 'mercado
 
     # Se nenhuma das variações conferir com a assinatura enviada pelo canal externo, rejeita com HTTP 401
     return False, 401, "Assinatura HMAC inválida."
+
+
+# Nome da configuração que guarda o segredo global de cada canal
+SEGREDOS_GLOBAIS = {
+    'mercadolivre': 'MELI_GLOBAL_WEBHOOK_SECRET',
+    'shopee': 'SHOPEE_GLOBAL_WEBHOOK_SECRET',
+    'magalu': 'MAGALU_GLOBAL_WEBHOOK_SECRET',
+}
+
+
+def segredo_global(canal: str) -> str:
+    """Segredo global do canal; no Mercado Livre, na falta dele, o segredo da aplicação."""
+    segredo = getattr(settings, SEGREDOS_GLOBAIS.get(canal, ''), '')
+    if not segredo and canal == 'mercadolivre':
+        segredo = getattr(settings, 'MERCADOLIVRE_CLIENT_SECRET', '')
+    return segredo
+
+
+def webhook_assinado(request, canal: str, conta=None) -> bool:
+    """
+    O QUE FAZ: Diz se a requisição traz assinatura válida, com o segredo da conta ou o global do canal.
+    POR QUE FAZ: Sem assinatura válida, o conteúdo recebido não pode criar pedido nem baixar estoque.
+    """
+    segredo = (conta.webhook_secret if conta else '') or segredo_global(canal)
+    return bool(segredo) and validar_assinatura_e_anti_replay(request, secret=segredo, canal=canal)[0]

@@ -15,6 +15,7 @@ from django.http import JsonResponse, HttpResponseBadRequest, HttpResponseForbid
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 
+from apps.core.rede import ip_cliente as obter_ip_cliente
 from .models import RegraRBAC
 from .rbac import (
     pode_ser_concedida,
@@ -214,7 +215,7 @@ class MatrizRBACToggleView(LoginRequiredMixin, View):
                     f"Matriz RBAC: Permissão '{funcionalidade}' para o papel '{papel}' "
                     f"foi alterada para {status_str}."
                 ),
-                ip_origem=request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(request)
             )
         except Exception:
             # Não interrompe o fluxo de gravação da matriz caso ocorra falha no registro de log

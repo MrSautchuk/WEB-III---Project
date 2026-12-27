@@ -19,7 +19,7 @@ updates:
 
   # ------------------------------------------------------------
   # PYTHON (Django, DRF, pytest, etc)
-  # Monitora o arquivo requirements.txt na raiz do projeto
+  # Monitora o requirements.txt e o requirements.dev.txt na raiz do projeto
   # ------------------------------------------------------------
   - package-ecosystem: "pip"
     directory: "/"

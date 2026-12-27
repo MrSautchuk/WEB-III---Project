@@ -6,7 +6,11 @@ POR QUE FAZ: Garante cobertura de QA para o entrypoint do sistema, verificando r
 PERMISSÕES: DEV, ADMIN, SUPERVISOR, USUARIO e anônimos (conforme a rota raiz).
 """
 
-from django.test import TestCase, override_settings
+import os
+import subprocess
+import sys
+
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse, resolve
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -58,3 +62,25 @@ class HubConfiguracoesERotasTestCase(TestCase):
         from hub.asgi import application as asgi_app
         self.assertIsNotNone(wsgi_app)
         self.assertIsNotNone(asgi_app)
+
+
+class TravaDebugTestCase(SimpleTestCase):
+    """DEBUG=True só pode iniciar com endereços locais."""
+
+    def iniciar(self, debug, hosts):
+        ambiente = {**os.environ, 'DEBUG': debug, 'ALLOWED_HOSTS': hosts, 'DJANGO_SETTINGS_MODULE': 'hub.settings'}
+        return subprocess.run([sys.executable, '-c', 'import django; django.setup()'], cwd=settings.BASE_DIR,
+                              env=ambiente, capture_output=True, text=True, timeout=60)
+
+    def test_debug_com_endereco_externo_nao_inicia(self):
+        for hosts in ('loja.exemplo.com.br', 'localhost,.ngrok-free.dev', '*'):
+            with self.subTest(hosts=hosts):
+                resultado = self.iniciar('True', hosts)
+                self.assertNotEqual(resultado.returncode, 0)
+                self.assertIn('DEBUG=True não é permitido', resultado.stderr)
+
+    def test_combinacoes_corretas_iniciam(self):
+        for debug, hosts in (('True', 'localhost,127.0.0.1'), ('False', 'loja.exemplo.com.br')):
+            with self.subTest(debug=debug, hosts=hosts):
+                resultado = self.iniciar(debug, hosts)
+                self.assertEqual(resultado.returncode, 0, resultado.stderr)

@@ -71,6 +71,14 @@ O **Hub Central de Marketplaces** resolve essa dor ao centralizar a gestão de m
 - **Python 3.12** instalado na máquina.
 - **Git** configurado.
 - Gerenciador de pacotes **pip**.
+- **Redis**, que guarda o limite de tentativas de login. No Ubuntu ou WSL, instale uma vez; ele passa a iniciar junto com o sistema:
+
+  ```bash
+  sudo apt update && sudo apt install -y redis-server
+  ```
+
+  No Windows sem WSL, use o Redis em um contêiner Docker, na porta 6379. O endereço fica em `REDIS_URL`, no `.env`.
+  Com o Redis parado, o sistema abre, mas o login é recusado (falha fechada).
 
 ### Passo a Passo
 
@@ -90,7 +98,7 @@ source .venv/bin/activate
 
 # 3. Instale todas as dependências do projeto
 pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements.dev.txt   # em produção: requirements.txt
 
 # 4. Configure as variáveis de ambiente a partir do exemplo oficial
 cp .env.example .env
@@ -102,7 +110,10 @@ python manage.py migrate
 # 6. Crie um superusuário para acesso ao painel administrativo
 python manage.py createsuperuser
 
-# 7. Inicie o servidor de desenvolvimento
+# 7. Com DEBUG=False, gere os arquivos estáticos (repita quando mudar CSS, JS ou imagens)
+python manage.py collectstatic --noinput
+
+# 8. Inicie o servidor de desenvolvimento
 python manage.py runserver
 ```
 

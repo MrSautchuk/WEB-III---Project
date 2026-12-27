@@ -30,6 +30,7 @@ from django.db.models import Q, Count
 from django.core.exceptions import PermissionDenied
 
 # Importa o modelo Loja que representa a entidade do tenant
+from apps.core.rede import ip_cliente as obter_ip_cliente
 from apps.tenancy.models import Loja
 
 # Importa mixins e funções utilitárias de checagem de permissões RBAC e validação de tenant
@@ -97,7 +98,7 @@ def registrar_preco_abaixo_custo(request, form):
         autor=request.user,
         evento=EventoAuditoriaEnum.ALERTA_PRECO_ABAIXO_CUSTO,
         detalhes=f"SKU '{produto.sku}': {resumo}, com confirmação explícita do operador.",
-        ip_origem=request.META.get('REMOTE_ADDR')
+        ip_origem=obter_ip_cliente(request)
     )
     messages.warning(request, f"SKU {produto.sku} salvo com {resumo}, conforme sua confirmação.")
 
@@ -213,7 +214,7 @@ class CategoriaCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.CRIACAO_CATEGORIA,
                 detalhes=f"Categoria '{self.object.nome}' cadastrada na loja '{self.object.loja.nome}'.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
         messages.success(self.request, f"Categoria '{self.object.nome}' cadastrada com sucesso!")
         return response
@@ -260,7 +261,7 @@ class CategoriaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EDICAO_CATEGORIA,
                 detalhes=f"Categoria '{self.object.nome}' atualizada.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
         messages.success(self.request, f"Categoria '{self.object.nome}' atualizada com sucesso!")
         return response
@@ -310,7 +311,7 @@ class CategoriaDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EXCLUSAO_CATEGORIA,
                 detalhes=f"Categoria '{cat_nome}' excluída da loja '{loja.nome}'.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
             messages.success(self.request, f"Categoria '{cat_nome}' excluída com sucesso.")
             return super().form_valid(form)
@@ -481,7 +482,7 @@ class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
                     f"Produto '{self.object.nome}' (SKU: {self.object.sku}) cadastrado "
                     f"com {self.object.preco_formatado} e estoque {self.object.estoque} na loja '{self.object.loja.nome}'."
                 ),
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
 
         registrar_preco_abaixo_custo(self.request, form)
@@ -607,7 +608,7 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
                     autor=self.request.user,
                     evento=EventoAuditoriaEnum.ALTERACAO_PRECO,
                     detalhes=f"Preço do SKU '{self.object.sku}' alterado de {produto_antigo.preco_formatado} para {self.object.preco_formatado}.",
-                    ip_origem=self.request.META.get('REMOTE_ADDR')
+                    ip_origem=obter_ip_cliente(self.request)
                 )
 
             # Audita especificamente a alteração de saldo de estoque
@@ -617,7 +618,7 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
                     autor=self.request.user,
                     evento=EventoAuditoriaEnum.AJUSTE_ESTOQUE,
                     detalhes=f"Estoque do SKU '{self.object.sku}' alterado de {estoque_anterior} para {self.object.estoque}.",
-                    ip_origem=self.request.META.get('REMOTE_ADDR')
+                    ip_origem=obter_ip_cliente(self.request)
                 )
 
             # Audita a edição cadastral geral do produto
@@ -626,7 +627,7 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EDICAO_PRODUTO,
                 detalhes=f"Dados do produto '{self.object.nome}' (SKU: {self.object.sku}) atualizados.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
 
         registrar_preco_abaixo_custo(self.request, form)
@@ -669,7 +670,7 @@ class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EXCLUSAO_PRODUTO,
                 detalhes=f"Produto '{sku}' excluído da loja '{loja.nome}'.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
             messages.success(self.request, f"Produto SKU '{sku}' excluído com sucesso.")
             return super().form_valid(form)
@@ -723,7 +724,7 @@ class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunc
             tipo_baixa=tipo_baixa,
             justificativa=justificativa,
             usuario=self.request.user,
-            ip_origem=self.request.META.get('REMOTE_ADDR')
+            ip_origem=obter_ip_cliente(self.request)
         )
 
         # Emite alerta de nível WARNING caso o item não possua anúncios vinculados a sincronizar
@@ -790,7 +791,7 @@ class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFun
             tipo_ajuste=tipo_ajuste,
             justificativa=justificativa,
             usuario=self.request.user,
-            ip_origem=self.request.META.get('REMOTE_ADDR')
+            ip_origem=obter_ip_cliente(self.request)
         )
 
         # Emite aviso caso não haja canais dependentes deste estoque

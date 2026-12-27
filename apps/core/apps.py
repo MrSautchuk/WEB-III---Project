@@ -14,3 +14,7 @@ class CoreConfig(AppConfig):
 
     # Define o nome amigável e legível exibido para este módulo nas interfaces administrativas do sistema
     verbose_name = 'Módulo Core e Governança'
+
+    # Registra os sinais do limite de login e o check de proxies
+    def ready(self):
+        from . import ratelimit, rede  # noqa: F401

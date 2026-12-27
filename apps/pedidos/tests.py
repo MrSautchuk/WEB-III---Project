@@ -7,7 +7,7 @@ import json
 from decimal import Decimal
 
 # Importa a classe TestCase para testes atômicos com rollback e Client para simulação de requisições HTTP
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 
 # Importa o modelo User nativo do Django para autenticação e vínculos de perfil
 from django.contrib.auth.models import User
@@ -16,6 +16,7 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 
 # Importa as entidades tenant Loja e PerfilUsuario
+from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado
 from apps.tenancy.models import Loja, PerfilUsuario
 
 # Importa os papéis de controle de acesso RBAC
@@ -41,6 +42,8 @@ from apps.pedidos.services import ProcessamentoPedidoService
 
 
 # Declaração da classe de casos de teste para a rotina de pedidos, concorrência e integridade de estoque
+@override_settings(MELI_GLOBAL_WEBHOOK_SECRET=SEGREDO_TESTE, SHOPEE_GLOBAL_WEBHOOK_SECRET=SEGREDO_TESTE,
+                   MAGALU_GLOBAL_WEBHOOK_SECRET=SEGREDO_TESTE)
 class PedidosAndAtomicStockTestCase(TestCase):
     # Início do bloco de docstring documentando a responsabilidade dos testes, conformidade com RN-05 e governança multi-tenant
     """
@@ -226,11 +229,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
         }
 
         # Emite requisição POST no endpoint do webhook
-        response = self.client.post(
-            reverse('webhook_mercadolivre'),
-            data=json.dumps(payload),
-            content_type='application/json'
-        )
+        response = post_assinado(self.client, reverse('webhook_mercadolivre'), payload)
         # Confirma resposta HTTP 200 OK
         self.assertEqual(response.status_code, 200)
 
@@ -240,21 +239,17 @@ class PedidosAndAtomicStockTestCase(TestCase):
     # Valida as rotas de webhook dedicadas da Shopee e Magazine Luiza
     def test_webhook_shopee_and_magalu_endpoints(self):
         """Valida os endpoints de webhooks dos canais Shopee e Magalu."""
+        for canal, vendedor in ((CanalMarketplaceEnum.SHOPEE, 'shp-1'), (CanalMarketplaceEnum.MAGALU, 'mag-1')):
+            ContaMarketplace.objects.create(
+                loja=self.loja, canal=canal, apelido_conta=f'Conta {vendedor}', seller_id_externo=vendedor
+            )
         # Testa endpoint da Shopee
-        res_shopee = self.client.post(
-            reverse('webhook_shopee'),
-            data=json.dumps({'order_sn': 'SHP_ORDER_99', 'total_amount': 150.00}),
-            content_type='application/json'
-        )
+        res_shopee = post_assinado(self.client, reverse('webhook_shopee'), {'order_sn': 'SHP_ORDER_99', 'shop_id': 'shp-1', 'total_amount': 150.00})
         self.assertEqual(res_shopee.status_code, 200)
         self.assertTrue(PedidoVenda.objects.filter(pedido_id_externo='SHP_ORDER_99').exists())
 
         # Testa endpoint do Magazine Luiza
-        res_magalu = self.client.post(
-            reverse('webhook_magalu'),
-            data=json.dumps({'code': 'MAG_ORDER_88', 'total_amount': 300.00}),
-            content_type='application/json'
-        )
+        res_magalu = post_assinado(self.client, reverse('webhook_magalu'), {'code': 'MAG_ORDER_88', 'seller_id': 'mag-1', 'total_amount': 300.00})
         self.assertEqual(res_magalu.status_code, 200)
         self.assertTrue(PedidoVenda.objects.filter(pedido_id_externo='MAG_ORDER_88').exists())
 
@@ -305,11 +300,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
         }
 
         # Envia webhook via rota de pedidos
-        response = self.client.post(
-            reverse('webhook_mercadolivre'),
-            data=json.dumps(payload),
-            content_type='application/json'
-        )
+        response = post_assinado(self.client, reverse('webhook_mercadolivre'), payload)
         self.assertEqual(response.status_code, 200)
 
         # 1. Estoque físico reduzido de 5 para 3
@@ -529,11 +520,11 @@ class PedidosAndAtomicStockTestCase(TestCase):
                 {'item': {'id': 'MLB776655'}, 'quantity': 1, 'unit_price': 250.00}
             ]
         }
-        res_ok = self.client.post(url_valid_slug, data=json.dumps(payload), content_type='application/json')
+        res_ok = post_assinado(self.client, url_valid_slug, payload)
         self.assertEqual(res_ok.status_code, 200)
 
         # Rota com slug inexistente retorna 404 (Fail-Closed)
         url_invalid = reverse('webhook_mercadolivre_slug', kwargs={'slug': 'slug-inexistente-xyz'})
-        res_invalid = self.client.post(url_invalid, data=json.dumps(payload), content_type='application/json')
+        res_invalid = post_assinado(self.client, url_invalid, payload)
         self.assertEqual(res_invalid.status_code, 404)
 

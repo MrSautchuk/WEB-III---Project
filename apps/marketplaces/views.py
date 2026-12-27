@@ -2,6 +2,7 @@
 
 # Importa o módulo json da biblioteca padrão para serialização e desserialização de payloads
 import json
+import secrets
 
 # Importa funções atalhos do Django para renderização de templates, redirecionamento e recuperação com 404
 from django.shortcuts import render, redirect, get_object_or_404
@@ -40,6 +41,8 @@ from django.core.exceptions import PermissionDenied
 from django.conf import settings
 
 # Importa o serviço especialista em recepção, validação e baixa de estoque de webhooks do Mercado Livre
+from apps.core.rede import ip_cliente as obter_ip_cliente
+from apps.marketplaces.security_webhook import webhook_assinado
 from .services import MercadoLivreWebhookService
 
 # Importa o modelo central de organização tenant
@@ -223,7 +226,7 @@ class ContaMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.CRIACAO_CONTA,
                 detalhes=f"Conta '{self.object.apelido_conta}' ({self.object.get_canal_display()}) conectada à loja '{self.object.loja.nome}'.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
         # Notifica o usuário com mensagem de sucesso na interface
         messages.success(self.request, f"Conta '{self.object.apelido_conta}' cadastrada com sucesso!")
@@ -236,7 +239,7 @@ class ContaMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
         context = super().get_context_data(**kwargs)
         context['modo_edicao'] = False
         context['canal_registry'] = CANAL_REGISTRY
-        context['canal_registry_json'] = json.dumps(CANAL_REGISTRY)
+        context['canal_registry'] = CANAL_REGISTRY
 
         # Resolve e expõe a URL base e o callback OAuth considerando túneis e proxies
         base_url = get_base_url(self.request)
@@ -291,7 +294,7 @@ class ContaMarketplaceUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EDICAO_CONTA,
                 detalhes=f"Credenciais da conta '{self.object.apelido_conta}' ({self.object.get_canal_display()}) atualizadas.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
         messages.success(self.request, f"Conta '{self.object.apelido_conta}' atualizada com sucesso!")
         return response
@@ -304,7 +307,7 @@ class ContaMarketplaceUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
         context['modo_edicao'] = True
         context['conta'] = self.object
         context['canal_registry'] = CANAL_REGISTRY
-        context['canal_registry_json'] = json.dumps(CANAL_REGISTRY)
+        context['canal_registry'] = CANAL_REGISTRY
 
         # Monta endpoints dinâmicos seguros para webhook e callback OAuth
         base_url = get_base_url(self.request)
@@ -361,7 +364,7 @@ class ContaMarketplaceDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EXCLUSAO_CONTA,
                 detalhes=f"Conta '{apelido}' desconectada da loja '{loja.nome}'.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
             messages.success(self.request, f"Conta '{apelido}' removida com sucesso.")
             return super().form_valid(form)
@@ -566,7 +569,7 @@ class WebhookEventReplayView(LoginRequiredMixin, ModuloRequeridoMixin, Integraca
 
         # Reúso estrito da mesma função de processamento do serviço (Ajuste 3)
         # Dispara novamente a lógica oficial de processamento utilizando o payload bruto original
-        status_code, resposta = MercadoLivreWebhookService.processar_notificacao(event_log.payload_raw)
+        status_code, resposta = MercadoLivreWebhookService.processar_notificacao(event_log.payload_raw, replay=True)
 
         # Notifica o usuário na interface com base no status do reprocessamento
         if status_code == 200 and resposta.get('status') in ['ok', 'ignored']:
@@ -648,7 +651,7 @@ class MercadoLivreAutorizarView(LoginRequiredMixin, ModuloRequeridoMixin, Integr
 
 
 # View que recebe a resposta do redirecionamento do portal de consentimento do Mercado Livre
-class MercadoLivreCallbackView(View):
+class MercadoLivreCallbackView(LoginRequiredMixin, View):
     # Início do bloco de docstring documentando a validação de state e troca de authorization code
     """
     O QUE FAZ: Recebe o callback OAuth 2.0 do Mercado Livre com o authorization code e executa a troca por tokens.
@@ -675,58 +678,23 @@ class MercadoLivreCallbackView(View):
             return redirect('canal_list')
 
         # Validação do state efêmero contra a sessão (proteção contra CSRF)
-        # Recupera o token de segurança state da sessão do usuário
-        session_state = request.session.get('oauth_state')
-        conta_id_origem = request.session.pop('oauth_conta_id', None)
-
+        # Só vale o retorno da autorização iniciada nesta sessão, por esta pessoa e para esta conta
+        session_state = request.session.get('oauth_state', '')
+        conta_id_origem = request.session.get('oauth_conta_id')
         conta = None
-        # Validação estrita do token anti-CSRF caso ele tenha sido gerado previamente na sessão
-        if session_state:
-            # Quando a sessão possui um state registrado, a resposta DEVE obrigatoriamente coincidir
-            if state != session_state:
-                messages.error(request, "Parâmetro 'state' inválido ou expirado. Possível tentativa de CSRF.")
-                return redirect('canal_list')
-            if conta_id_origem:
-                conta = ContaMarketplace.objects.filter(pk=conta_id_origem).first()
-            # Consome o state efêmero da sessão (uso único)
+        if session_state and conta_id_origem and secrets.compare_digest(state.encode(), session_state.encode()):
+            conta = ContaMarketplace.objects.filter(pk=conta_id_origem).select_related('loja').first()
+            # Uso único: o state correto só vale uma vez
             request.session.pop('oauth_state', None)
-        # Fallback para execução de testes automatizados com identificador prefixado no próprio state
-        elif state and state.startswith('conta_'):
-            # Fallback para testes automatizados com state prefixado
-            try:
-                conta_id = int(state.replace('conta_', ''))
-                conta = ContaMarketplace.objects.filter(pk=conta_id).first()
-            except ValueError:
-                pass
-        # Fallback para testes automatizados em ambiente DEBUG
-        elif (code and code.startswith(('MOCK_', 'TEST_'))) or getattr(settings, 'DEBUG', False):
-            # Fallback em modo de teste/debug quando o state não foi originado de sessão web
-            if conta_id_origem:
-                conta = ContaMarketplace.objects.filter(pk=conta_id_origem).first()
-            elif request.user.is_authenticated:
-                perfil = getattr(request.user, 'perfil', None)
-                if perfil and perfil.loja:
-                    conta = ContaMarketplace.objects.filter(
-                        loja=perfil.loja, canal=CanalMarketplaceEnum.MERCADOLIVRE
-                    ).first()
-            if not conta:
-                conta = ContaMarketplace.objects.filter(canal=CanalMarketplaceEnum.MERCADOLIVRE).first()
-        # Se nenhuma validação de state foi atendida, bloqueia com mensagem amigável
-        else:
+            request.session.pop('oauth_conta_id', None)
+        if not conta:
             messages.error(request, "Parâmetro 'state' inválido ou expirado. Possível tentativa de CSRF.")
             return redirect('canal_list')
-
-        # Fallback adicional caso a instância de conta ainda não tenha sido resolvida
-        if not conta and request.user.is_authenticated:
+        if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
-            if perfil and perfil.loja:
-                conta = ContaMarketplace.objects.filter(
-                    loja=perfil.loja, canal=CanalMarketplaceEnum.MERCADOLIVRE
-                ).first()
+            if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
+                raise PermissionDenied("Acesso negado: esta conta pertence a outra loja.")
 
-        # Último fallback para garantir um objeto de conta de referência
-        if not conta:
-            conta = ContaMarketplace.objects.filter(canal=CanalMarketplaceEnum.MERCADOLIVRE).first()
 
         # Executa a troca síncrona do 'code' temporário por 'access_token' e 'refresh_token' via conector
         sucesso, msg, res_json, log = MercadoLivreConnector.trocar_code_por_token(
@@ -745,7 +713,7 @@ class MercadoLivreCallbackView(View):
                     autor=request.user if request.user.is_authenticated else None,
                     evento=EventoAuditoriaEnum.CRIACAO_CONTA,
                     detalhes=f"Conta '{conta.apelido_conta}' autorizada com sucesso via OAuth 2.0 no Mercado Livre (Seller ID: {conta.seller_id_externo}).",
-                    ip_origem=request.META.get('REMOTE_ADDR')
+                    ip_origem=obter_ip_cliente(request)
                 )
 
             # Prepara contexto e renderiza a tela comemorativa de conexão concluída
@@ -801,7 +769,7 @@ class ContaMarketplaceDesconectarView(LoginRequiredMixin, ModuloRequeridoMixin, 
                 autor=request.user,
                 evento=EventoAuditoriaEnum.EDICAO_CONTA,
                 detalhes=f"Tokens da conta '{conta.apelido_conta}' ({conta.get_canal_display()}) foram limpos/desconectados.",
-                ip_origem=request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(request)
             )
 
         messages.success(request, f"Conta '{conta.apelido_conta}' desconectada com sucesso.")
@@ -834,7 +802,14 @@ class MercadoLivreWebhookView(View):
             return JsonResponse({'error': 'Payload JSON malformado.'}, status=400)
 
         # Encaminha o payload para processamento atômico no serviço
-        status_code, resposta = MercadoLivreWebhookService.processar_notificacao(payload)
+        # O segredo é o da conta avisada; sem assinatura válida, o pedido é confirmado na API
+        vendedor = str(payload.get('user_id', '')).strip() if isinstance(payload, dict) else ''
+        conta = ContaMarketplace.objects.filter(
+            canal=CanalMarketplaceEnum.MERCADOLIVRE, seller_id_externo=vendedor
+        ).first() if vendedor else None
+        status_code, resposta = MercadoLivreWebhookService.processar_notificacao(
+            payload, confiavel=webhook_assinado(request, 'mercadolivre', conta)
+        )
         return JsonResponse(resposta, status=status_code)
 
     # Bloqueia métodos HTTP que não sejam POST com 405 Method Not Allowed
@@ -871,7 +846,7 @@ class WebhookIngestionView(View):
 
     def post(self, request, canal: str, webhook_uuid=None, *args, **kwargs):
         # Importa funções de conferência de assinatura HMAC e consulta ao registro de canais
-        from apps.marketplaces.security_webhook import validar_assinatura_e_anti_replay
+        from apps.marketplaces.security_webhook import segredo_global, validar_assinatura_e_anti_replay
         from apps.marketplaces.constants import get_canal_config
 
         # Normaliza o canal informado na rota
@@ -906,6 +881,9 @@ class WebhookIngestionView(View):
                 valido, status_code, motivo = validar_assinatura_e_anti_replay(request, secret=secret, canal=canal_key)
                 if not valido:
                     return JsonResponse({'error': motivo}, status=status_code)
+            # Só o Mercado Livre segue sem segredo, porque o pedido é confirmado na API
+            elif canal_key != 'mercadolivre':
+                return JsonResponse({'error': 'Webhook sem segredo configurado.'}, status=401)
 
             # 3. Parse seguro do corpo
             # Decodifica o payload JSON após confirmação de integridade criptográfica
@@ -919,7 +897,9 @@ class WebhookIngestionView(View):
             # 4. Despacha processamento para o respectivo canal
             # Encaminha para o processador específico do Mercado Livre informando a conta de contexto
             if canal_key == 'mercadolivre':
-                status_code, resposta = MercadoLivreWebhookService.processar_notificacao(payload, conta=conta)
+                status_code, resposta = MercadoLivreWebhookService.processar_notificacao(
+                    payload, conta=conta, confiavel=bool(secret)
+                )
                 return JsonResponse(resposta, status=status_code)
             # Para outros canais integrados, devolve confirmação de recepção em formato padrão
             else:
@@ -937,11 +917,7 @@ class WebhookIngestionView(View):
         else:
             # 1. Extrai chave global da memória (.env / settings)
             # Obtém a chave secreta global do Mercado Livre parametrizada no settings
-            global_secret = (
-                getattr(settings, 'MELI_GLOBAL_WEBHOOK_SECRET', '')
-                or getattr(settings, 'MERCADOLIVRE_CLIENT_SECRET', '')
-                if canal_key == 'mercadolivre' else ''
-            )
+            global_secret = segredo_global(canal_key)
 
             # 2. Valida timestamp (< 300s) e HMAC antes de qualquer consulta ao banco
             # Executa fail-fast criptográfico prevenindo consumo indevido de banco em ataques de negação
@@ -949,6 +925,8 @@ class WebhookIngestionView(View):
                 valido, status_code, motivo = validar_assinatura_e_anti_replay(request, secret=global_secret, canal=canal_key)
                 if not valido:
                     return JsonResponse({'error': motivo}, status=status_code)
+            elif canal_key != 'mercadolivre':
+                return JsonResponse({'error': 'Webhook sem segredo configurado.'}, status=401)
 
             # 3. Parse do payload
             # Converte o corpo para dicionário Python
@@ -962,7 +940,9 @@ class WebhookIngestionView(View):
             # 4. Despacha processamento
             # Encaminha o webhook global para identificação do seller e baixa atômica
             if canal_key == 'mercadolivre':
-                status_code, resposta = MercadoLivreWebhookService.processar_notificacao(payload)
+                status_code, resposta = MercadoLivreWebhookService.processar_notificacao(
+                    payload, confiavel=bool(global_secret)
+                )
                 return JsonResponse(resposta, status=status_code)
             else:
                 return JsonResponse({'status': 'received', 'canal': canal_key}, status=200)

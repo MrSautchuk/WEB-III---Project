@@ -49,8 +49,7 @@ jobs:
       - name: Instalar dependências
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pytest pytest-django pytest-cov ruff coverage
+          pip install -r requirements.dev.txt
 
       - name: Executar verificação de integridade do Django
         env:
@@ -60,6 +59,7 @@ jobs:
           FIELD_ENCRYPTION_KEY: "ZEd4V2RYSnpZWGxsYkdWdWQzZHBjSEpsYzNNPT0="
           LOGIN_DEBUG: "False"
           SIMULAR_ROTAS_MOCK: "True"
+          TESTING: "True"
         run: |
           python manage.py check
           python manage.py collectstatic --noinput
@@ -102,5 +102,5 @@ jobs:
         run: pip install pip-audit
 
       - name: Rodar auditoria de vulnerabilidades
-        run: pip-audit -r requirements.txt --strict
+        run: pip-audit -r requirements.dev.txt --strict
         continue-on-error: true  # Registra alerta no log sem bloquear a pipeline
