@@ -990,6 +990,8 @@ git commit --amend
 
 quando a operação puder resultar em perda de trabalho, reescrita de histórico ou alteração destrutiva.
 
+**Mudar a versão do Python ou do Django** também exige confirmação explícita do usuário, a cada vez, inclusive em correção de segurança (Seção 22.2).
+
 Antes de executar uma dessas operações, o agente deve:
 
 1. interromper a operação;
@@ -1090,7 +1092,19 @@ A cada ferramenta ou biblioteca nova, o agente DEVE:
 
 **Verificação contínua:** o agente repete a inspeção da Seção 3.2 antes de todo merge que altere dependências e antes de cada publicação. Se encontrar pacote no arquivo errado, sem registro ou sem uso, **apresenta a lista com a sugestão para cada um e aguarda**. O mesmo vale para projeto existente com um só `requirements.txt`: a separação é proposta item a item e só é feita depois da decisão do usuário.
 
-As dependências marcadas como **Sempre** na Seção 22.2 já são decisão do ecossistema, inclusive o destino (`requirements.txt`): entram no plano apenas como item de instalação, sem nova justificativa. Atualizar a versão de um pacote não muda o seu arquivo.
+#### Versão: testar, congelar e só depois propor outra
+
+Vale para todo pacote dos dois arquivos:
+
+1. **Escolher** a versão estável mais recente compatível com o projeto. Versão de teste não entra.
+2. **Testar** com ela: suíte de testes, `pip check` e `pip-audit`.
+3. **Congelar** exatamente a versão testada, com `==` (ex.: `redis==8.2.1`). `>=`, `~=` e pacote sem versão NÃO DEVEM ficar nos arquivos.
+4. **Manter** a congelada, mesmo que saia outra maior. O `pip-audit` e os avisos automáticos (ex.: Dependabot) indicam quando propor a troca.
+5. **Atualizar** repetindo os passos 1 a 3 e registrando no Doc ④. Versão com mudanças incompatíveis entra em plano aprovado. Os demais pacotes não exigem confirmação a cada atualização, desde que os testes e a auditoria passem; **Python e Django sempre exigem** (Seção 22.2).
+
+`pip freeze` serve para consultar a versão instalada; só gera o `requirements.txt` na criação do projeto (Seção 3.2).
+
+As dependências marcadas como **Sempre** na Seção 22.2 já são decisão do ecossistema, inclusive o destino (`requirements.txt`): entram no plano apenas como item de instalação, sem nova justificativa. Atualizar a versão de um pacote não muda o seu arquivo. A versão do Python e do Django só muda com confirmação do usuário (Seção 22.2).
 
 ---
 
@@ -4133,7 +4147,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 
 | Pacote | Quando | Observação |
 | :--- | :--- | :--- |
-| `Django` (versão suportada, fixada) | Sempre | CSP nativo a partir da 6.0. |
+| `Django` **6.1.4 ou superior**, com versão exata fixada | Sempre | Regra abaixo. CSP nativo a partir da 6.0. |
 | `django-environ` | Sempre | Padrão de leitura do `.env`. |
 | `argon2-cffi` | Sempre | Hasher Argon2id (com pepper, Seção 16.1). |
 | Cliente do KMS escolhido | Homologação e produção | Pepper das senhas (Seções 16.1 e 18.4). |
@@ -4151,6 +4165,25 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | `nh3` | HTML rico | Seção 15.3. |
 | `defusedxml` | XML recebido de fora | Bloqueia bomba de XML e entidade externa (Seção 15.5). |
 | `django-tenants` (ou equivalente) | Tenancy `schema` | Somente por ADR (Seção 10.6); exige PostgreSQL. |
+
+**Versão do Django: 6.1.4 ou superior.** Era a versão estável mais recente em 27/12/2026 (publicada em 02/12/2026) e exige **Python 3.12 ou superior**.
+
+1. **Projeto novo:** conferir no dia da criação qual é a versão estável mais recente (`pip index versions django`), propor o seu uso e confirmar com o usuário, junto com a versão do Python. Nunca abaixo da 6.1.4. Versão de teste (alfa, beta, candidata) não entra.
+2. **Versão exata no `requirements.txt`** (ex.: `Django==6.1.4`), para todos os ambientes terem a mesma. O mínimo é regra do padrão; a versão fixada é a do projeto.
+3. **Correção de segurança** (último número, ex.: 6.1.4 → 6.1.5): **propor** a atualização assim que publicada, informando o que ela corrige. Depois da confirmação, atualizar com a suíte de testes e o `pip-audit` passando.
+4. **Versão nova com mudanças** (ex.: 6.1 → 6.2): ler as notas de lançamento, levantar os avisos de descontinuação e apresentar o plano (Seção 7.7) antes de pedir a confirmação.
+5. **Projeto existente abaixo do mínimo:** propor a atualização antes de aplicar o restante do padrão. Se ela não for possível ou não for autorizada, registrar a exceção no Doc ② §10.2 e em ADR, em versão que ainda receba correções de segurança. As orientações para Django < 6.0 e < 6.1 neste documento valem só para esses casos.
+
+**Confirmação obrigatória para mudar a versão do Python ou do Django.** O agente DEVE perguntar e aguardar a resposta do usuário **antes de cada mudança**, sem exceção para correção de segurança:
+
+> O projeto usa `<Python ou Django>` `<versão atual>`. Proponho a `<versão nova>`, porque `<motivo: correção de segurança, fim do suporte ou recurso necessário>`. Impacto previsto: `<incompatibilidades, migrações, dependências afetadas>`. Posso atualizar?
+
+- Vale para `requirements.txt`, `requirements.dev.txt`, `.venv`, imagem de contêiner, CI e servidor.
+- A confirmação vale só para a versão informada. Aprovação genérica do plano, autorização anterior e falta de resposta não valem como confirmação.
+- Atualizar outro pacote NÃO DEVE mudar o Django junto: se ele exigir outra versão, parar e perguntar.
+- PR automático (ex.: Dependabot) é só uma proposta: o merge depende da mesma confirmação.
+- Vulnerabilidade conhecida torna o **aviso** urgente, não a mudança automática. Se o usuário adiar, registrar no Doc ④.
+- Depois de confirmada e testada, registrar no Doc ④ a versão anterior, a nova e quem confirmou.
 
 **Redis: cliente e servidor são coisas diferentes, e os dois são necessários.**
 
@@ -4181,7 +4214,7 @@ Antes do primeiro commit:
 - [ ] `.venv` protegido pelo `.gitignore`.
 - [ ] `.venv` criado na raiz do projeto.
 - [ ] `.venv` ativado.
-- [ ] Django instalado no ambiente virtual.
+- [ ] Django **6.1.4 ou superior** instalado no ambiente virtual, na versão estável mais recente do dia, com Python 3.12 ou superior, **ambas confirmadas pelo usuário** (Seção 22.2).
 - [ ] `django-environ` instalado quando utilizado pelo padrão do projeto.
 - [ ] `requirements.txt` só com dependências de produção; `requirements.dev.txt` criado, começando com `-r requirements.txt` (Seção 3.2).
 - [ ] Arquivo de destino de cada dependência decidido pelo usuário (Seção 7.7).
@@ -4453,6 +4486,8 @@ Revisão de 27/12/2026, com base na decisão do responsável.
 - **LNLN só em Python** (10.4): a pasta `lnln/` fica reduzida ao uso com Django, com link para o repositório oficial. Sai o motor em JavaScript: a tela confere só a forma, e o servidor confere o verificador. A versão do LNLN continua 1.0.2.
 - **Aviso de erro de digitação pelo servidor** (17.7, 19.4 e teste 39): código inválido passa a ter resposta própria (`400`, "Confira o código digitado."). Inexistente e sem permissão continuam com a mesma resposta (`404`). A seção 10.5 da cópia local da especificação foi ajustada no mesmo sentido.
 - **Nível da matriz RBAC** (17.4 a 17.7, 22.1, 23.4 e 23.5): definição obrigatória do projeto. Matriz de sistema é alterada só pelo Desenvolvedor; o Administrador só altera matriz de tenant, no próprio tenant. Substitui a regra que permitia aos grupos 3 e 4 editar uma matriz global. A conferência no servidor a cada requisição fica explícita, com teste de efeito.
+- **Versões congeladas** (7.7): todo pacote com `==` na versão testada; atualização só depois de testes e auditoria.
+- **Versão mínima do Django: 6.1.4** (22.2 e 23.1), com Python 3.12 ou superior, versão exata fixada e regra de atualização. **Mudar a versão do Python ou do Django exige confirmação do usuário**, a cada vez (7.7 e 22.2).
 - **Trava do `DEBUG`** (4.5, 12.3, 20.1, 22.1 e 23.4): o sistema não inicia com `DEBUG=True` e endereço externo.
 - **Redis também no ambiente local** (19.2, 19.3 e 22.2): o cliente `redis` passa a dependência **Sempre**, com a diferença entre cliente e servidor explicada; cache próprio para os testes; `collectstatic` obrigatório com `DEBUG=False` (20.1).
 - Ajustes decorrentes: 0.4, 0.5, 3.3, 7.6, 22.2, 23.1 a 23.5 e 26. As demais regras da v3.3 não mudaram.

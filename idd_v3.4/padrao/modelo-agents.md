@@ -9,4 +9,4 @@ Antes de propor ou alterar qualquer coisa, leia nesta ordem:
 3. `idd_v3.4/projeto/design/readme.md` (decisões já tomadas);
 4. `idd_v3.4/projeto/makesystemagent.md` (ponto de partida da sessão).
 
-Não edite `idd_v3.4/padrao/`. Documento novo fica em `idd_v3.4/projeto/`, nunca na raiz (Seção 0.4 das regras). Registre cada alteração no `makesystemagent.md`. Responda em português do Brasil.
+**Peça confirmação antes de mudar a versão do Python ou do Django, sempre** (Seção 22.2 das regras). Não edite `idd_v3.4/padrao/`. Documento novo fica em `idd_v3.4/projeto/`, nunca na raiz (Seção 0.4 das regras). Registre cada alteração no `makesystemagent.md`. Responda em português do Brasil.

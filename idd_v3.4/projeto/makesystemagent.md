@@ -58,7 +58,7 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #006 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #007 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `chore/padrao-django-v3-4-e-lnln` / nenhum |
@@ -256,6 +256,15 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #007 — Versões congeladas e confirmação para Python e Django
+
+- **Pedido:** Django 6.1.4 ou superior no padrão; confirmação antes de mudar a versão do Python ou do Django; congelar as dependências na versão testada.
+- **Dependências:** os 17 pacotes que estavam com `>=` passam a `==`, na versão já instalada e testada. Nenhum pacote mudou de versão.
+- **Feito no padrão, a pedido do responsável:** Doc ① §7.2, §7.7, §22.2 e §23.1, Doc ③ e modelo do `AGENTS.md`. O `AGENTS.md` da raiz recebeu o mesmo lembrete.
+- **Migrações:** nenhuma.
+- **Testes:** suíte completa, 259 aprovados; `pip-audit` sem vulnerabilidade conhecida; versões também resolvem no Python 3.12 da CI.
+- **Commit:** pendente, aguarda o responsável.
 
 ### [2026-12-27] #006 — Primeiras correções de segurança e nível da matriz RBAC
 

@@ -200,7 +200,7 @@ Passo 2.3: Instalação do Django e Criação do Projeto
 
 # 7. Atualizar o gerenciador de pacotes interno e instalar o conjunto-base de dependências
 pip install --upgrade pip
-pip install django django-environ argon2-cffi cryptography django-ratelimit django-anymail redis
+pip install "django>=6.1.4" django-environ argon2-cffi cryptography django-ratelimit django-anymail redis
 
 # django-environ   → leitura tipada do .env (Doc ① §4.4)
 # argon2-cffi      → hasher de senhas Argon2id (Doc ① §16.1)
@@ -224,8 +224,9 @@ django-admin startproject meu_site .
 
 python -m django --version
 
-# Confira a versão instalada: a partir do Django 6.0 a CSP é nativa; abaixo disso é preciso a
-# dependência django-csp (Doc ① §14.3 e §22.2). A versão fica fixada no requirements.txt.
+# Confira a versão instalada: DEVE ser 6.1.4 ou superior (Doc ① §22.2), que exige Python 3.12 ou superior.
+# O pip instala a estável mais recente do dia; a versão exata fica fixada no requirements.txt.
+# Depois disso, mudar a versão do Django ou do Python exige confirmação do usuário a cada vez (Doc ① §22.2).
 
 
 Passo 2.4: Segurança, Git e Requirements (Na raiz do projeto)
@@ -650,7 +651,7 @@ source .venv/bin/activate
                                │    └── 📄 urls.py (Admin em URL não padrão)
                                └── 📂 apps/ (Apps modulares)
                                     ├── 📂 core/ (UUIDModel e utilitários) + README.md
-                                    └── 📂 accounts/ (Usuário com UUID, RBAC, ) + README.md
+                                    └── 📂 accounts/ (Usuário com UUID, RBAC, login) + README.md
 
 ...
 
@@ -1047,7 +1048,7 @@ do absoluto zero em uma pasta limpa.
 4. pip install --upgrade pip                                             [ORIGINAL]
    -> Atualiza a versão do pip dentro da venv recém-criada.
 
-5. pip install django django-environ argon2-cffi cryptography django-ratelimit django-anymail redis   [AJUSTE v3.2]
+5. pip install "django>=6.1.4" django-environ argon2-cffi cryptography django-ratelimit django-anymail redis   [AJUSTE v3.2]
    -> Baixa e instala o framework Django (PyPI) junto com o conjunto-base do ecossistema:
       django-environ (leitura tipada do .env), argon2-cffi (hasher Argon2id), cryptography (Fernet),
       django-ratelimit (rate limit) e django-anymail (e-mails de conta) — Doc ① §22.2.
