@@ -1260,7 +1260,7 @@ Antes de merge:
 - [ ] Limites de entrada do baseline, com teto padrão de até 5 MiB (§15.4).
 - [ ] Landing/apresentação conforme a visibilidade pública (§11.1); login local funcionando com a ordem do formulário do §16.2.
 - [ ] Tema padrão aplicado, /tema.css servido e base.html como casca fina (§11.5).
-- [ ] Funcionalidades site.tema_editar e site.visibilidade_publica registradas na matriz (§17.5).
+- [ ] Funcionalidades site.tema_editar (tenant) e site.visibilidade_publica (geral, só o Desenvolvedor) registradas na matriz com o alcance declarado (§17.5 e §17.6).
 - [ ] TENANCY_MODE declarado (padrão single) e resolvedor de tenant no core (§10.6).
 - [ ] Nível da matriz RBAC declarado: de sistema, só o Desenvolvedor altera; de tenant, o Administrador altera só a do próprio (§17.6).
 - [ ] python manage.py check --deploy executado com variáveis de produção simuladas.

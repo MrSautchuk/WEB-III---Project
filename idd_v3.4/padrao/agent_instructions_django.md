@@ -208,7 +208,7 @@ Regra de decisão:
 | **Páginas de erro** | Handlers 400/403/404/500, página e destino do 401, página do 429; `DEBUG=False`; sem vazar rotas | Texto, identidade, tom e destinos |
 | **Dependências** | Dois arquivos, produção e desenvolvimento; o agente inspeciona e sugere, o usuário decide (Seções 3.2 e 7.7) | Pacotes do produto e o arquivo de cada um (registro no Doc ④) |
 | **Modularidade** | Regras de app desacoplado e readme por app | Catálogo de apps do projeto |
-| **Design / temas** | Sistema de temas: 10 modelos, três cores (Fundos, Destaques, Escritas), seletor de cores, 20 paletas, eixos de estilo, variantes de layout, CSS gerado, `base.html` como casca fina | Modelos habilitados, tema padrão, paleta e cores de marca, layouts por tipo de página, quem altera |
+| **Design / temas** | Sistema de temas: 10 modelos em 6 tons, quatro cores (Fundos, Destaques, Escritas, Barras), seletor de cores, 20 paletas, eixos de estilo, variantes de layout, CSS gerado, `base.html` como casca fina | Modelos habilitados, tema padrão, paleta e cores de marca, layouts por tipo de página, quem altera |
 | **AppFlow / Onboarding** | Exige que existam | Fluxos, jornadas e tour do produto |
 | **Regras de negócio** | — | `regras_de_negocio.md` |
 | **Login** | Ordem do formulário (Esqueci minha senha abaixo do botão Entrar); login local + OAuth; fluxo senha → 2FA → troca obrigatória → home | Provedores habilitados, tela de login do produto |
@@ -1688,7 +1688,7 @@ O Admin é ferramenta de backoffice técnico e **não substitui** a interface do
 
 | Camada | Papel | Muda com o tema? |
 | :--- | :--- | :-: |
-| Tokens (variáveis CSS) | Três cores (Fundos, Destaques, Escritas) e derivados | Sim (`/tema.css`) |
+| Tokens (variáveis CSS) | Quatro cores (Fundos, Destaques, Escritas, Barras) e derivados, no tom escolhido | Sim (`/tema.css`) |
 | Eixos de estilo (atributos `data-*` em `<html>`) | Raio, sombra, densidade, movimento, tipografia, ícones | Sim |
 | HTMLs-base (cascas e tipos de página) | Estrutura de layout, em variantes (Seção 11.11) | Sim (escolhe a variante) |
 | Componentes de UI | Lista, formulário, detalhe, cartão, painel | Sim (uma implementação por variante) |
@@ -1700,55 +1700,75 @@ Regras de contrato:
 2. `base.html` estende a casca escolhida pelo tema (`{% extends shell_template %}`, com `shell_template` fornecido por um context processor).
 3. Lista, formulário, detalhe e painel são **componentes** (inclusão ou tag) com uma implementação por variante. A página de domínio entrega dados e rótulos, não markup de layout.
 4. Trocar tema, cor ou layout **não exige alterar, regenerar nem retestar manualmente** as páginas de domínio. Um teste automatizado garante isso (Seção 22.1).
-5. O context processor do tema **nunca falha**: com configuração ausente, inválida ou indisponível, aplica o tema padrão (Profissional, T05).
-6. A luminância dos **Fundos** define se o tema é claro ou escuro, e `data-bs-theme` (`light`/`dark`) em `<html>` faz os componentes do Bootstrap (formulários, dropdowns, tabelas) acompanharem.
+5. O context processor do tema **nunca falha**: com configuração ausente, inválida ou indisponível, aplica o tema padrão (Profissional, T01, no Tom 3).
+6. O **tom** define se o tema é claro ou escuro (Tom 5 e Escuro têm texto claro), e `data-bs-theme` (`light`/`dark`) em `<html>` faz os componentes do Bootstrap (formulários, dropdowns, tabelas) acompanharem.
 
 ---
 
 ### 11.6. Catálogo de modelos de design (10)
 
-Cada modelo é um **preset** (três cores, eixos de estilo e layouts padrão). **T10 Outro** é o modelo livre.
+Cada modelo é um **preset** (cores, eixos de estilo e layouts padrão) e existe em **6 tons**: Claro, Tom 2, **Tom 3** (padrão), Tom 4, Tom 5 e Escuro. **T10 Outro** é o modelo livre. Imagem única dos 60 resultados: `temas/temas.md`.
 
-| ID | Modelo | Personalidade e uso | Aparência (forma, tipografia, superfícies, ícones) | Movimento | Paleta padrão (Fundos · Destaques · Escritas) |
+A paleta abaixo traz os dois extremos do modelo. Os tons intermediários e a cor **Barras** são calculados por `temas/temas.py`.
+
+| ID | Modelo | Personalidade e uso | Aparência (forma, tipografia, superfícies, ícones) | Movimento | Extremos (Fundos · Destaques · Escritas) |
 | :-: | :--- | :--- | :--- | :--- | :--- |
-| T01 | **Alegre** | Vivo e acolhedor; serviços ao cidadão, educação, públicos amplos | Cantos bem arredondados; botões em pílula; sombras suaves; sans arredondada; ícones preenchidos | Micro-interações discretas | `#FFFBF0` · `#E4572E` · `#2B2118` |
-| T02 | **Sofisticado** | Elegante e contido; institucional e consultoria | Cantos suaves; sem sombras (filetes finos); títulos serifados e corpo sans; muito espaço em branco; ícones de contorno fino | Transições lentas e suaves | `#F5F1EA` · `#7B2D3B` · `#1F1B16` |
-| T03 | **Sóbrio** | Neutro e formal; governo, jurídico, financeiro | Cantos retos ou mínimos; sem sombras; bordas finas; sans do sistema; densidade compacta; ícones de contorno | Nenhum | `#F1F5F9` · `#334155` · `#0F172A` |
-| T04 | **Animado** | Dinâmico e energético; produtos de consumo e comunidades | Cantos arredondados; sombras marcadas, cartões que "flutuam"; sans arredondada; ícones preenchidos | **Expressivo**: entrada de elementos, elevação no hover, transições entre telas | `#FAF5FF` · `#7E22CE` · `#1E1B4B` |
-| T05 | **Profissional** (padrão do ecossistema) | Corporativo equilibrado; uso geral e sistemas internos | Cantos suaves; sombras muito leves; sans do sistema; densidade confortável; ícones de contorno | Discreto | `#F8FAFC` · `#1E3A8A` · `#0F172A` |
-| T06 | **Luxuoso** | Exclusivo; produtos de alto valor | Tema escuro quente; cantos retos; filetes e detalhes no tom de Destaque; títulos serifados; muito espaço; ícones de contorno fino | Fades lentos | `#16120F` · `#D4AF37` · `#F6EEDC` |
-| T07 | **SoftClean** | Leve e limpo; bem-estar, saúde e cuidado | Cantos arredondados; sombras difusas muito suaves; sans em peso leve; muito espaço; ícones de contorno | Discreto | `#FBFBFD` · `#4A76A8` · `#334155` |
-| T08 | **Noturno** | Modo escuro neutro; uso prolongado e pouca luz | Fundo escuro frio (sem preto puro); bordas luminosas sutis no lugar de sombras; cantos suaves; ícones de contorno | Discreto | `#12141A` · `#4FA3FF` · `#E6E8EE` |
-| T09 | **Acessível** | Alto contraste e leitura facilitada | Bordas de 2 px; foco reforçado; texto-base maior; espaçamento amplo; ícones sempre com rótulo; contraste de texto ≥ 7:1 (AAA) | **Nenhum** | `#FFFFFF` · `#0B3D91` · `#000000` |
-| T10 | **Outro** | Modelo livre | Parte do Profissional e libera as três cores (Seções 11.8 e 11.9), os eixos de estilo (Seção 11.10) e os layouts (Seção 11.11) | Livre | Livre |
+| T01 | **Profissional** (padrão do ecossistema) | Corporativo equilibrado; uso geral e sistemas internos | Cantos suaves; sombras muito leves; sans do sistema; densidade confortável; ícones de contorno | Discreto | Claro: `#F8FAF8` · `#1B4D3E` · `#1A202C`<br>Escuro: `#121816` · `#3FA37F` · `#E6ECE9` |
+| T02 | **Sofisticado** | Elegante e contido; institucional e consultoria | Cantos suaves; sem sombras (filetes finos); títulos serifados e corpo sans; muito espaço em branco; ícones de contorno fino | Transições lentas e suaves | Claro: `#FAF8FB` · `#6B21A8` · `#2E1065`<br>Escuro: `#17131D` · `#A855F7` · `#F3E8FF` |
+| T03 | **Sóbrio** | Neutro e formal; governo, jurídico, financeiro | Cantos retos ou mínimos; sem sombras; bordas finas; sans do sistema; densidade compacta; ícones de contorno | Nenhum | Claro: `#F8FAFC` · `#334155` · `#0F172A`<br>Escuro: `#0F172A` · `#94A3B8` · `#F8FAFC` |
+| T04 | **Animado** | Dinâmico e energético; produtos de consumo e comunidades | Cantos arredondados; sombras marcadas, cartões que "flutuam"; sans arredondada; ícones preenchidos | **Expressivo**: entrada de elementos, elevação no hover, transições entre telas | Claro: `#FFF5F8` · `#BE185D` · `#4C0519`<br>Escuro: `#1E1216` · `#F43F5E` · `#FFE4E6` |
+| T05 | **Alegre** | Vivo e acolhedor; serviços ao cidadão, educação, públicos amplos | Cantos bem arredondados; botões em pílula; sombras suaves; sans arredondada; ícones preenchidos | Micro-interações discretas | Claro: `#FCF9F5` · `#D96B0A` · `#292524`<br>Escuro: `#1A1715` · `#EA8A28` · `#F5F5F4` |
+| T06 | **Luxuoso** | Exclusivo; produtos de alto valor | Dourado e bronze; cantos retos; filetes e detalhes no tom de Destaque; títulos serifados; muito espaço; ícones de contorno fino | Fades lentos | Claro: `#FAF8F5` · `#8A6A1F` · `#292524`<br>Escuro: `#1A1713` · `#D4A437` · `#FEF9C3` |
+| T07 | **SoftClean** | Leve e limpo; bem-estar, saúde e cuidado | Cantos arredondados; sombras difusas muito suaves; sans em peso leve; muito espaço; ícones de contorno | Discreto | Claro: `#F0F7FF` · `#0284C7` · `#0C4A6E`<br>Escuro: `#0C1824` · `#38BDF8` · `#E0F2FE` |
+| T08 | **Noturno** | Índigo profundo; uso prolongado | Sem preto puro; bordas luminosas sutis no lugar de sombras; cantos suaves; ícones de contorno | Discreto | Claro: `#F5F6FC` · `#4338CA` · `#1E1B4B`<br>Escuro: `#101426` · `#818CF8` · `#EEF2FF` |
+| T09 | **Acessível** | Alto contraste e leitura facilitada | Bordas de 2 px; foco reforçado; texto-base maior; espaçamento amplo; ícones sempre com rótulo; contraste de texto ≥ 7:1 (AAA) | **Nenhum** | Claro: `#FFFFFF` · `#0047AB` · `#000000`<br>Escuro: `#0A0A0A` · `#4DA3FF` · `#FFFFFF` |
+| T10 | **Outro** | Modelo livre | Traz os eixos e layouts do Profissional e uma paleta inicial própria, azul vivo, no tom **Escuro**; libera **Fundos e Destaques** (Seções 11.8 e 11.9), os eixos de estilo (Seção 11.10) e os layouts (Seção 11.11) | Livre | Inicial, no Escuro: Fundos `#5E7FBF` · Destaques `#2F7BFF`; depois, livre |
 
 Regras:
 
 1. **Personalizar:** nos modelos T01 a T09 as cores, os eixos e os layouts são os do preset. Qualquer alteração passa pelo botão **Personalizar**, que copia o preset para **T10 Outro** e libera a edição. Os presets permanecem canônicos.
 2. Em qualquer modelo, o movimento respeita `prefers-reduced-motion` (Seção 11.12).
-3. Todas as paletas padrão acima atendem os mínimos de contraste da Seção 11.7.
+3. Todos os modelos atendem os mínimos de contraste da Seção 11.7 nos 6 tons.
+4. O tom é escolhido junto com o modelo e vale em qualquer um, sem passar por **Personalizar**.
+5. **T01 Profissional** é o padrão do ecossistema só quando o projeto não declara outro. O modelo e o tom declarados no Doc ② §4.2 **prevalecem**: ninguém, inclusive agente de IA, os devolve ao padrão do ecossistema sem pedido do responsável.
 
 ---
 
-### 11.7. As três cores: Fundos, Destaques e Escritas
+### 11.7. As quatro cores: Fundos, Destaques, Escritas e Barras
 
 | Campo | O que controla |
 | :--- | :--- |
 | **Fundos** | Fundo da página e base das superfícies (cartões, painéis) |
-| **Destaques** | Barra de marca/NAVBAR, botões primários, links, foco, itens selecionados, ênfases |
-| **Escritas** | Texto principal; base do texto atenuado e das bordas |
+| **Destaques** | Botões primários, links, foco, itens selecionados, ênfases |
+| **Escritas** | Texto principal; base do texto atenuado |
+| **Barras** | Menu, NAVBAR e cabeçalhos de painel. Sempre **automática**, calculada do Destaque |
 
-**Derivados**, gerados no servidor de forma determinística (e portanto testável): superfície, borda, texto atenuado, destaque em hover/ativo, anel de foco e **texto sobre Destaque** (branco ou preto, o de maior contraste, sempre ≥ 4,5:1).
+**Quem escolhe o quê.** Em T01 a T09 as quatro cores são do modelo. No **T10**, a pessoa escolhe as duas que dão identidade e o sistema calcula as outras duas:
 
-**Cores semânticas** (sucesso, perigo, alerta, informação) **não fazem parte das três cores**: são fixas e ajustadas automaticamente para manter contraste com os Fundos. Assim, um Destaque verde não se confunde com "sucesso", e a informação nunca é transmitida só por cor.
+| Cor | No T10 |
+| :--- | :--- |
+| **Fundos** | A pessoa escolhe matiz e intensidade; o **tom** define o brilho |
+| **Destaques** | A pessoa escolhe; só vale o brilho que atinge **4,5:1** sobre o fundo e o cartão. Fora disso, o sistema usa o mais próximo que passa, no mesmo matiz, e avisa |
+| **Escritas** e **Barras** | Variam sozinhas, conforme a escolha e o tom. Não são editáveis |
+
+Assim, nenhuma escolha resulta em texto abaixo de 4,5:1.
+
+Não há quinta cor: uma cor a mais escolhida à mão só criaria novas combinações ilegíveis.
+
+**Derivados**, gerados no servidor de forma determinística (e portanto testável): superfície, borda, campo, texto atenuado, link, botão e seu hover, anel de foco e texto sobre botão e sobre Barras. Cada um é **medido e ajustado** (só a luminosidade, sem mudar o matiz) até atingir o mínimo; misturar cores sem medir é defeito. Cálculo de referência: `temas/temas.py`, copiado para `apps/site/temas.py`.
+
+**Cores semânticas** (sucesso, perigo, alerta, informação) **não fazem parte das quatro cores**: são fixas e ajustadas automaticamente para manter contraste com os Fundos. Assim, um Destaque verde não se confunde com "sucesso", e a informação nunca é transmitida só por cor. Botão semântico usa a cor da **superfície** como texto, nunca branco fixo: nos tons escuros a cor semântica é clara.
 
 **Contraste (WCAG 2.1):**
 
 | Par | Mínimo | Se reprovar |
 | :--- | :--- | :--- |
-| Escritas × Fundos | 4,5:1 (7:1 no modelo Acessível) | **Bloqueia** o Aplicar |
-| Destaques × Fundos | 3:1 (4,5:1 no modelo Acessível) | **Bloqueia** o Aplicar |
-| Texto sobre Destaques | 4,5:1 | Automático (escolhe branco ou preto) |
+| Escritas × Fundos | 4,5:1 (7:1 no modelo Acessível) | Automático |
+| Destaques × Fundos | 3:1 (4,5:1 no Acessível e no T10) | T10: usa o brilho mais próximo que passa. Valor recebido fora do seletor: o servidor aplica o mesmo ajuste |
+| Texto × Barras | 4,5:1 | Automático |
+| Barras × Fundos | 1,5:1 (separação visual) | Automático |
+| Texto atenuado, link e cores semânticas × fundo e superfícies; texto sobre botão | 4,5:1 (texto atenuado: 7:1 no Acessível, sobre fundo e cartão) | Automático |
+| Borda dos campos | 3:1 | Automático |
 
 A tela mostra a razão de cada par e sugere a correção automática mais próxima (ajusta a luminosidade preservando o matiz). Exemplo: `#5B3961` sobre `#59ADFF` resulta em 4,0:1 e é reprovado.
 
@@ -1756,10 +1776,10 @@ A tela mostra a razão de cada par e sugere a correção automática mais próxi
 
 ### 11.8. Seletor de cores (componente)
 
-Cada uma das três cores tem um campo com **amostra e valor hexadecimal visíveis**. Clicar abre o seletor, num diálogo "Editar cores" com botões **OK** e **Cancelar**. O seletor é um componente próprio, descrito a seguir.
+No T10, **Fundos** e **Destaques** têm, cada um, um campo com **amostra e valor hexadecimal visíveis**. Clicar abre o seletor, num diálogo "Editar cores" com botões **OK** e **Cancelar**. O seletor é um componente próprio, descrito a seguir.
 
 1. **Área principal 2D:** o eixo horizontal é o **matiz** (espectro do vermelho ao vermelho) e o vertical é a **saturação** (do tom vivo, no topo, ao branco, na base). O cursor circular é arrastável por mouse ou toque e escolhe matiz e saturação.
-2. **Barra vertical de brilho**, ao lado da área, do claro ao preto, com marcador circular arrastável.
+2. **Barra vertical de brilho**, ao lado da área, do claro ao preto, com marcador circular arrastável. Em Destaques, a faixa que não atinge 4,5:1 aparece **listrada** e não é aceita; em Fundos a barra não aparece, porque o brilho vem do tom.
 3. **Amostra** grande da cor atual.
 4. **Campo Hexadecimal** (`#RRGGBB`), **sempre exibido** com a cor selecionada e atualizado ao vivo. Aceita com ou sem `#`, em 3 ou 6 dígitos, e normaliza para maiúsculas.
 5. **Seletor de modo de entrada**, com **RGB** como padrão e os campos **Vermelho, Verde e Azul** (0–255). Os modos HSB e HSL são opcionais.
@@ -1769,36 +1789,36 @@ Cada uma das três cores tem um campo com **amostra e valor hexadecimal visívei
 9. **Indicador de contraste** do par em edição (razão e aprovado/reprovado), conforme a Seção 11.7.
 10. **Teclado e acessibilidade:** setas movem o cursor (1 unidade; `Shift` = 10), `Tab` percorre os campos, `Esc` cancela; `role="dialog"` com foco preso e rótulos ARIA em português. Tudo é possível sem mouse pelos campos Hexadecimal e RGB.
 11. **Implementação:** JS estático próprio, sem biblioteca externa e **sem estilo inline** (cursor e amostra são posicionados por CSSOM/variáveis CSS). Sem JavaScript, o campo cai para `<input type="color">` mais o campo Hexadecimal.
-12. Ao abrir o seletor a partir de uma paleta sugerida (Seção 11.9), ele parte da cor atual da paleta. Alterar qualquer das três cores marca a paleta como **Personalizada**.
+12. Ao abrir o seletor a partir de uma paleta sugerida (Seção 11.9), ele parte da cor atual da paleta. Alterar qualquer cor marca a paleta como **Personalizada**.
 
 ---
 
 ### 11.9. Paletas sugeridas (20)
 
-Ao selecionar uma paleta, as três cores são aplicadas à **pré-visualização** (e ao sistema somente após **Aplicar**). A lista é de **sugestões**: o usuário pode editar qualquer uma das três cores pelo seletor (Seção 11.8) ou ignorar as paletas e escolher as três do zero. Todas atendem os mínimos de contraste da Seção 11.7 (razões na tabela). As paletas e o seletor estão disponíveis no modelo **T10 Outro**.
+As paletas valem no **T10 Outro**. Selecionar uma aplica Fundos e Destaques à **pré-visualização** (e ao sistema somente após **Aplicar**), e o restante é calculado (Seção 11.7). São **sugestões**: a pessoa pode ajustar as duas cores pelo seletor (Seção 11.8) ou começar do zero.
 
-| ID | Paleta | Fundos | Destaques | Escritas | Escritas × Fundos | Destaques × Fundos |
-| :-: | :--- | :--- | :--- | :--- | :-: | :-: |
-| P01 | Oceano | `#F0F7FF` | `#0B5FA5` | `#0B1F33` | 15,5:1 | 6,1:1 |
-| P02 | Floresta | `#F2F8F2` | `#1F6B3A` | `#10261A` | 14,8:1 | 6,0:1 |
-| P03 | Terracota | `#FBF4EE` | `#B4502B` | `#2B1A12` | 15,3:1 | 4,7:1 |
-| P04 | Lavanda | `#F7F3FF` | `#6D3FC4` | `#231942` | 14,9:1 | 6,1:1 |
-| P05 | Grafite | `#F4F4F5` | `#3F3F46` | `#18181B` | 16,1:1 | 9,5:1 |
-| P06 | Areia | `#FAF6EE` | `#9A6B1F` | `#2E2412` | 14,1:1 | 4,3:1 |
-| P07 | Cereja | `#FFF5F6` | `#B3123A` | `#2A0E15` | 16,8:1 | 6,4:1 |
-| P08 | Menta | `#F0FBF8` | `#0F766E` | `#0B2B28` | 14,3:1 | 5,2:1 |
-| P09 | Céu | `#F2F9FF` | `#0369A1` | `#0C2A3D` | 14,0:1 | 5,6:1 |
-| P10 | Pôr do sol | `#FFF7ED` | `#C2410C` | `#3B1B0A` | 14,7:1 | 4,9:1 |
-| P11 | Ameixa | `#F8F2F8` | `#7A2E7E` | `#2B112C` | 15,6:1 | 7,6:1 |
-| P12 | Esmeralda noturna | `#0B1F1A` | `#34D399` | `#E6FFF5` | 16,3:1 | 8,9:1 |
-| P13 | Índigo noturno | `#0F1B3D` | `#8AB4FF` | `#E8EEFF` | 14,5:1 | 8,1:1 |
-| P14 | Bordô e creme | `#FFF8F0` | `#7B1E3A` | `#2A1015` | 16,8:1 | 9,5:1 |
-| P15 | Rosa chá | `#FFF5F7` | `#BE185D` | `#3A0A1F` | 15,8:1 | 5,7:1 |
-| P16 | Turquesa | `#F0FDFC` | `#0E7490` | `#082F3A` | 13,6:1 | 5,1:1 |
-| P17 | Oliva | `#F6F7EE` | `#5B6B1F` | `#1F2410` | 14,8:1 | 5,5:1 |
-| P18 | Cobalto | `#F3F6FF` | `#1D4ED8` | `#0B1B4D` | 15,2:1 | 6,2:1 |
-| P19 | Névoa | `#F5F7FA` | `#4B6584` | `#1B2733` | 14,1:1 | 5,6:1 |
-| P20 | Alto contraste | `#FFFFFF` | `#0033A0` | `#000000` | 21,0:1 | 10,6:1 |
+| ID | Paleta | Fundos | Destaques |
+| :-: | :--- | :--- | :--- |
+| P01 | Oceano | `#ADBCCD` | `#0B5FA5` |
+| P02 | Floresta | `#B7C3B7` | `#1F6B3A` |
+| P03 | Terracota | `#C9BCB0` | `#B4502B` |
+| P04 | Lavanda | `#B7ADCD` | `#6D3FC4` |
+| P05 | Grafite | `#BCBCBE` | `#3F3F46` |
+| P06 | Areia | `#C8C0B2` | `#9A6B1F` |
+| P07 | Cereja | `#CDADB0` | `#B3123A` |
+| P08 | Menta | `#B1C8C2` | `#0F766E` |
+| P09 | Céu | `#ADBECD` | `#0369A1` |
+| P10 | Pôr do sol | `#CDBEAD` | `#C2410C` |
+| P11 | Ameixa | `#C3B7C3` | `#7A2E7E` |
+| P12 | Esmeralda noturna | `#B3C6C1` | `#34D399` |
+| P13 | Índigo noturno | `#B1B7C9` | `#8AB4FF` |
+| P14 | Bordô e creme | `#CDBEAD` | `#7B1E3A` |
+| P15 | Rosa chá | `#CDADB3` | `#BE185D` |
+| P16 | Turquesa | `#ADCCCA` | `#0E7490` |
+| P17 | Oliva | `#C2C4B6` | `#5B6B1F` |
+| P18 | Cobalto | `#ADB5CD` | `#1D4ED8` |
+| P19 | Névoa | `#B6BBC3` | `#4B6584` |
+| P20 | Alto contraste | `#BDBDBD` | `#0033A0` |
 
 ---
 
@@ -1855,29 +1875,36 @@ Observações: em telas pequenas, todas as cascas viram menu deslizante (*offcan
 
 | Modelo | Casca | Landing | Login | Lista | Formulário | Detalhe | Painel | Erro |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| T01 Alegre | `topo` | `hero-dividido` | `dividido` | `cartoes` | `passos` | `drawer` | `grade-de-cartoes` | `ilustrado` |
+| T01 Profissional | `topo` | `hero-centralizado` | `cartao` | `tabela` | `duas-colunas` | `abas` | `colunas-2-1` | `com-atalhos` |
 | T02 Sofisticado | `lateral` | `faixas` | `dividido` | `tabela` | `duas-colunas` | `abas` | `colunas-2-1` | `minimo` |
 | T03 Sóbrio | `topo` | `hero-centralizado` | `cartao` | `tabela` | `coluna-unica` | `abas` | `faixa-e-tabela` | `minimo` |
 | T04 Animado | `topo` | `hero-dividido` | `dividido` | `cartoes` | `passos` | `drawer` | `grade-de-cartoes` | `ilustrado` |
-| T05 Profissional | `topo` | `hero-centralizado` | `cartao` | `tabela` | `duas-colunas` | `abas` | `colunas-2-1` | `com-atalhos` |
+| T05 Alegre | `topo` | `hero-dividido` | `dividido` | `cartoes` | `passos` | `drawer` | `grade-de-cartoes` | `ilustrado` |
 | T06 Luxuoso | `lateral` | `faixas` | `dividido` | `tabela` | `duas-colunas` | `secoes` | `colunas-2-1` | `minimo` |
 | T07 SoftClean | `lateral-recolhivel` | `hero-centralizado` | `cartao` | `cartoes` | `coluna-unica` | `drawer` | `grade-de-cartoes` | `ilustrado` |
 | T08 Noturno | `lateral-recolhivel` | `hero-centralizado` | `cartao` | `compacta` | `duas-colunas` | `abas` | `colunas-2-1` | `minimo` |
 | T09 Acessível | `topo` | `hero-centralizado` | `cartao` | `tabela` | `coluna-unica` | `secoes` | `faixa-e-tabela` | `minimo` |
-| T10 Outro | Parte do T05 Profissional; todas as variantes livres | | | | | | | |
+| T10 Outro | Parte do T01 Profissional; todas as variantes livres | | | | | | | |
 
 ---
 
 ### 11.12. Configuração, permissão e operação do tema
 
-1. **Armazenamento:** `ConfigTema`, um **dado com escopo** (Seção 10.6), na app `site`: modelo, três cores (`#RRGGBB`), eixos de estilo, variante por tipo de página e versão.
-2. **Permissão (RBAC):** funcionalidade `site.tema_editar` (Seção 17.5). Padrão: grupos 3 e 4; **delegável** a outros perfis pela matriz. A tela fica no item **Aparência** do grupo Administração.
-3. **Fluxo:** escolher o modelo → (opcional) **Personalizar** → escolher uma paleta sugerida e/ou editar cada uma das três cores no seletor (com o hexadecimal visível) → ajustar eixos e layouts → **pré-visualização** → validação de contraste → **Aplicar**.
-4. **Pré-visualização:** painel de amostra na própria tela (cabeçalho, botões, formulário, tabela, alerta), com as variáveis aplicadas por CSSOM em JS estático. Sem iframe, sem estilo inline, compatível com a CSP. Nada muda para os demais usuários até o **Aplicar**.
+1. **Armazenamento:** `ConfigTema`, um **dado com escopo** (Seção 10.6), na app `site`: modelo e tom (listas fechadas), Fundos e Destaques do T10 (`#RRGGBB`), eixos de estilo, variante por tipo de página e versão. Escritas, Barras e os derivados **não são gravados**: o servidor os calcula.
+2. **Permissão (RBAC):** funcionalidade `site.tema_editar` (Seção 17.5). Padrão: grupos 3 e 4; **delegável** a outros perfis pela matriz. Vale só para o tema do próprio tenant; o tema geral é exclusivo do Desenvolvedor (Seção 17.6). A tela fica no item **Aparência** do grupo Administração.
+3. **Fluxo:** escolher o modelo e o tom → (opcional) **Personalizar** → escolher uma paleta sugerida e/ou editar Fundos e Destaques no seletor (com o hexadecimal visível) → ajustar eixos e layouts → **Aplicar**. A pré-visualização acompanha cada passo, ao vivo.
+4. **Tela de escolha (obrigatória):** a escolha do tema DEVE ser feita em uma tela com visualização ao vivo, que segue `temas/exemplo-dinamico.html`. Um menu ou lista que aplica o tema direto, sem mostrar o resultado antes, **não atende**. A tela tem, no mínimo:
+   - os 10 modelos e os 6 tons, cada um com a amostra das suas cores, trocados com um clique;
+   - um sistema de exemplo navegável (painel, tabela, formulário com campos e botões, alerta) no tema em escolha;
+   - as quatro cores com o hexadecimal e a tabela de contraste, com a razão e o mínimo de cada par;
+   - no T10, as paletas e os seletores de Fundos e Destaques; em T01 a T09, o botão **Personalizar**;
+   - **Aplicar**, **Cancelar** e **Restaurar padrão**, com o modelo e o tom em uso identificados.
+
+   As variáveis são aplicadas por CSSOM em JS estático. O JavaScript serve só à prévia: ao **Aplicar**, o servidor recebe as escolhas, valida e recalcula com `temas.py`, e um teste compara os dois cálculos. O exemplo é a referência de comportamento; no sistema, scripts e estilos vão para arquivos estáticos. Sem iframe, sem estilo inline, compatível com a CSP. Nada muda para os demais usuários até o **Aplicar**.
 5. **Restaurar padrão:** volta ao modelo e à paleta padrão do produto (Doc ② §4.2), com confirmação por POST.
 6. **Entrega do CSS:** `/tema.css` é uma rota **pública** (a tela de login precisa dela), gerada **somente** de valores validados: hexadecimal `^#[0-9A-Fa-f]{6}$` e opções de listas fechadas. **Nunca** interpolar texto livre. Servida com `Content-Type: text/css`, URL versionada (`?v=<hash>`) e cache longo; a versão muda a cada **Aplicar**. A CSP já cobre (`style-src 'self'`), sem exceção.
 7. **Resiliência:** configuração ausente, inválida ou indisponível aplica o tema padrão. A página `500` usa apenas `base.css` (fallback do tema Profissional) e não consulta o banco.
-8. **E-mails** transacionais (ex.: recuperação de senha, aviso de senha redefinida) usam os três valores do tema ativo em estilo inline (a CSP não se aplica a e-mail). O layout do e-mail é fixo; só as cores variam. O envio segue a Seção 16.9 (`django-anymail`).
+8. **E-mails** transacionais (ex.: recuperação de senha, aviso de senha redefinida) usam os valores do tema ativo em estilo inline (a CSP não se aplica a e-mail). O layout do e-mail é fixo; só as cores variam. O envio segue a Seção 16.9 (`django-anymail`).
 9. **Auditoria:** quem, quando e valores antes/depois, com o escopo (Seção 21.1).
 10. **Escopo:** global; por tenant quando o modo não for `single` (Seção 10.6).
 11. **Preferência individual** por usuário (ex.: modo escuro pessoal) não faz parte deste padrão: o tema é do sistema.
@@ -2938,7 +2965,7 @@ class SegredoEmRepousoTests(TestCase):
 
    Em **computador compartilhado** (recepção, balcão, caixa), a inatividade RECOMENDADA é de **30 min**.
 
-2. **Política como dado:** modelo `PoliticaAcesso` (registro único, com escopo de tenant, Seção 10.6), editado por quem tem `accounts.politica_acesso` na tela **Segurança do acesso**. `CheckConstraint` no banco reforça as faixas. A leitura usa cache curto e devolve o **padrão seguro (480/60) se o banco falhar**. Alterações são auditadas.
+2. **Política como dado:** modelo `PoliticaAcesso` (registro único da instalação), editado só pelo Desenvolvedor, com `accounts.politica_acesso`, na tela **Segurança do acesso** (alcance geral, Seção 17.6). `CheckConstraint` no banco reforça as faixas. A leitura usa cache curto e devolve o **padrão seguro (480/60) se o banco falhar**. Alterações são auditadas.
 3. `SESSION_COOKIE_AGE` é só o **teto técnico** (`7200 * 60`). `ultima_atividade` é gravada com granularidade de 60 s, para não reescrever a sessão a cada requisição.
 4. **Versão da sessão:** `sessao_versao` do usuário é copiada para a sessão no login; se divergir, a sessão termina na hora. Incrementar em: troca de senha, senha temporária, revogação da 2FA, desativação do usuário, mudança de grupo/perfil e na ação "Encerrar sessões em outros dispositivos" (Segurança da conta).
 5. **Ao passar do tempo máximo** (ou divergir a versão da sessão): logout, mensagem neutra ("Sua sessão expirou. Entre novamente.") e redirecionamento ao login com `next` validado (web), ou `401` (API).
@@ -3187,12 +3214,12 @@ Nomes fixos, registrados na matriz (Seção 17.4) por apps do ecossistema. Padr�
 | `accounts.matriz` | Ver a matriz RBAC. **Alterar** depende do nível dela (Seção 17.6): de sistema, só o grupo 4; de tenant, também o 3, no próprio tenant | Grupos 3 e 4 | **Não** |
 | `accounts.atribuir_perfis` | Atribuir perfis (com as regras de elevação da Seção 17.4) | Grupos 3 e 4 | Não |
 | `accounts.redefinir_senha` | Redefinir a senha de outro usuário com **senha temporária** (Modo B) e revogar a 2FA dele (Seção 16.7), para alvo de nível igual ou inferior | Grupos 3 e 4 | Sim |
-| `accounts.politica_acesso` | Alterar o tempo máximo de login e a inatividade (Seção 16.8) | Grupos 3 e 4 | **Não** |
-| `site.tema_editar` | Alterar o tema do sistema (Seção 11.12) | Grupos 3 e 4 | Sim |
-| `site.visibilidade_publica` | Ativar/desativar as páginas públicas (Seção 11.1) | Grupos 3 e 4 | Sim |
-| `site.paginas_erro` | Alterar o destino de cada erro, quando a configuração for editável como dado (Seção 20.5, item 7) | Grupos 3 e 4 | Sim |
+| `accounts.politica_acesso` | Alterar o tempo máximo de login e a inatividade (Seção 16.8). Alcance **geral** | **Só o grupo 4** | **Não** |
+| `site.tema_editar` | Alterar o tema do **próprio tenant** (Seção 11.12). O tema geral é só do grupo 4 | Grupos 3 e 4 | Sim |
+| `site.visibilidade_publica` | Ativar/desativar as páginas públicas (Seção 11.1). Alcance **geral** | **Só o grupo 4** | **Não** |
+| `site.paginas_erro` | Alterar o destino de cada erro, quando a configuração for editável como dado (Seção 20.5, item 7). Alcance **geral** | **Só o grupo 4** | **Não** |
 
-Nas funcionalidades delegáveis, a matriz pode conceder o acesso a outros perfis (ex.: `accounts.redefinir_senha` a um perfil de suporte). A delegação **nunca** dispensa as regras de alvo da Seção 16.7 nem as de elevação da Seção 17.4. Esses itens aparecem no menu **Administração** somente para quem os possui.
+As de alcance **geral** são travadas por código no grupo 4 (Seção 17.6). Nas funcionalidades delegáveis, a matriz pode conceder o acesso a outros perfis (ex.: `accounts.redefinir_senha` a um perfil de suporte). A delegação **nunca** dispensa as regras de alvo da Seção 16.7 nem as de elevação da Seção 17.4. Esses itens aparecem no menu **Administração** somente para quem os possui.
 
 ---
 
@@ -3213,7 +3240,52 @@ Nas funcionalidades delegáveis, a matriz pode conceder o acesso a outros perfis
 - **Em `single`**, a matriz é sempre de sistema, e a mesma regra vale.
 - **Condições para o nível de tenant**, todas prontas **antes** de liberar a alteração ao Administrador: regra gravada com o tenant e unicidade por tenant; consulta e cache da permissão com o tenant na chave; gravação limitada ao tenant da sessão, nunca ao informado na requisição; teto definido pelo Desenvolvedor, que o Administrador não ultrapassa; bloqueio para ampliar as próprias permissões ou as do próprio perfil; auditoria; testes de isolamento entre tenants.
 - **Alternativa mais simples, a avaliar primeiro:** criar um **novo nível de usuário**, configurado pelo Desenvolvedor na matriz de sistema. O nível de tenant só se justifica se os tenants precisarem de permissões diferentes para o **mesmo** perfil, ou se o próprio Administrador tiver de administrá-las.
-- **Projeto existente:** antes de fazer a matriz valer onde ela não era consultada, listar as regras gravadas em cada ambiente e o que passará a ser bloqueado, para o responsável decidir.
+- **Projeto existente:** antes de fazer a matriz valer onde ela não era consultada, listar as regras gravadas em cada ambiente e o que passará a ser bloqueado, para o responsável decidir. Classificar também o alcance de cada funcionalidade já registrada.
+
+**Funcionalidade geral é exclusiva do Desenvolvedor, por código.** Com matriz de **sistema** e mais de um tenant (loja, cliente, unidade) na mesma instalação, a permissão dada a um perfil vale nos tenants de todos. Por isso:
+
+1. **Toda funcionalidade declara o alcance** ao ser registrada: **`geral`**, quando o efeito atinge mais de um tenant ou a instalação inteira, ou **`tenant`**, quando grava só no tenant de quem age. **Sem declaração, vale `geral`.**
+2. **`geral` é habilitada unicamente para o grupo 4.** Não fica disponível para o Administrador nem para os perfis abaixo dele: não há menu, tela nem ação.
+3. **Nem o Desenvolvedor consegue atribuí-la a outro perfil.** O bloqueio fica no código, não na matriz, para impedir uma atribuição por engano. São três travas, todas obrigatórias: a chave aparece **desabilitada** na tela; o servidor **recusa a gravação**, seja quem for o autor; e a **checagem da permissão ignora** registro gravado acima do teto (banco antigo, importação, comando ou edição direta).
+4. **Mudar o alcance exige alterar o código**, com revisão, teste e ADR. Só vira `tenant` depois que o dado passar a ser gravado por tenant.
+5. **O mesmo assunto pode ter as duas partes.** Exemplo: o tema de cada tenant é do seu Administrador; o tema geral, que vale para quem não escolheu, é só do Desenvolvedor. A tela confere o alcance do registro, além da funcionalidade.
+6. **Consultar não é alterar:** o Administrador pode ver a matriz (`accounts.matriz`), sem mudar nada.
+7. **Instalação de um só tenant:** não há outro tenant a proteger. O Doc ② §6.3 pode declarar como `tenant` a visibilidade pública, as páginas de erro e a política de acesso. A alteração da matriz continua só com o Desenvolvedor.
+
+```python
+# apps/accounts/rbac.py — teto fixo por alcance (Seção 17.6)
+GERAL, TENANT = 'geral', 'tenant'
+DESENVOLVEDOR = 4
+
+ALCANCE = {                                   # funcionalidade ausente daqui é tratada como GERAL
+    'accounts.politica_acesso': GERAL,
+    'site.visibilidade_publica': GERAL,
+    'site.paginas_erro': GERAL,
+    'accounts.matriz': TENANT,                # só consulta; alterar segue o nível da matriz
+    'accounts.atribuir_perfis': TENANT,
+    'accounts.redefinir_senha': TENANT,
+    'site.tema_editar': TENANT,
+}
+
+
+def pode_receber(funcionalidade: str, grupo: int) -> bool:
+    """Teto fixo: usado pela tela (chave desabilitada), pela gravação e pela checagem."""
+    return grupo == DESENVOLVEDOR or ALCANCE.get(funcionalidade, GERAL) == TENANT
+
+
+def tem_permissao(funcionalidade: str, grupo: int, matriz: dict) -> bool:
+    if grupo == DESENVOLVEDOR:
+        return True
+    return pode_receber(funcionalidade, grupo) and matriz.get((funcionalidade, grupo), False)   # o teto vem antes do dado
+
+
+def gravar_permissao(funcionalidade: str, grupo: int, concedido: bool, matriz: dict) -> None:
+    if concedido and not pode_receber(funcionalidade, grupo):
+        raise PermissionDenied('Funcionalidade geral: exclusiva do Desenvolvedor.')            # vale também para ele
+    matriz[(funcionalidade, grupo)] = concedido
+```
+
+No exemplo, `matriz` representa a tabela da matriz. Quem pode alterá-la continua sendo conferido antes, pela tabela de níveis acima.
 
 ---
 
@@ -3402,6 +3474,7 @@ A linha 19 usa o código **verdadeiro** de propósito: supõe que ele já vazou.
 4. **Teste da matriz (linha 17):** para cada funcionalidade da matriz e cada perfil sem ela, as rotas marcadas com a funcionalidade respondem `403`.
 5. **Teste do efeito da matriz:** para cada funcionalidade, desligar bloqueia a requisição e religar libera. Falha se uma funcionalidade nova não tiver efeito em nenhuma rota.
 6. **Teste do nível da matriz (Seção 17.6):** em nível de sistema, a alteração enviada pelo Administrador direto ao servidor responde `403` e nada muda. Em nível de tenant, a mudança no tenant A não altera nenhuma permissão no tenant B, e o Administrador não amplia as próprias.
+7. **Teste do alcance (Seção 17.6):** para cada funcionalidade `geral` e cada perfil abaixo do Desenvolvedor, a gravação enviada **pelo próprio Desenvolvedor** é recusada, e um registro criado direto no banco não libera nada. Funcionalidade registrada sem alcance declarado falha o teste.
 
 **Testes estruturais** (rodam uma vez, no `core`):
 
@@ -4111,7 +4184,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | 1 | **Segregação IDOR/BOLA (bateria da Seção 17.7):** teste sentinela (toda rota com UUID está no catálogo) e `404` indistinguível com objeto alheio inalterado, entre usuários e, em multi-tenant, entre tenants; linhas 1 a 20 da cobertura (19 e 20, se houver LNLN). |
 | 2 | **Autenticação ≠ autorização:** sem autenticação → `401` (web: destino configurado), com resposta igual para UUID próprio, alheio e inexistente; sem a funcionalidade → `403`, também igual para os três (ordem da Seção 17.2). |
 | 3 | **RBAC:** cada perfil × funcionalidades críticas; negar por padrão; **escalada vertical (BFLA)** gerada a partir da matriz; **sentinela de autorização** (toda view tem funcionalidade declarada ou é marcada como pública). |
-| 4 | **Matriz:** elevação acima do próprio nível e autoedição de permissões são barradas; desligar bloqueia e religar libera; a alteração respeita o **nível da matriz** (de sistema, só o Desenvolvedor; de tenant, sem efeito nos outros) (Seções 17.6 e 17.7). |
+| 4 | **Matriz:** elevação acima do próprio nível e autoedição de permissões são barradas; desligar bloqueia e religar libera; a alteração respeita o **nível da matriz** (de sistema, só o Desenvolvedor; de tenant, sem efeito nos outros); funcionalidade **geral** não é concedida a nenhum outro perfil, nem pelo Desenvolvedor (Seções 17.6 e 17.7). |
 | 5 | **Páginas e destinos de erro** com `DEBUG=False`: 400, 401, 403, 404, 429 e 500 com o status certo e o destino de `ERROS_DESTINO`; API em JSON; 404 sem listar rotas; `no-store`; *system check* recusa destino inválido. |
 | 6 | **Cabeçalhos (Anexo ①-A §7):** obrigatórios presentes (incluindo `Permissions-Policy` e `Cross-Origin-Resource-Policy`), obsoletos ausentes, CSP sem `'unsafe-*'` e com **nonce novo a cada resposta** igual ao do HTML, `frame-ancestors 'none'`, HSTS com configuração de produção, sem CORS por padrão. |
 | 7 | **Cookies:** em login, 2FA, troca/recuperação de senha, logout e toda rota que grava cookie, cada `Set-Cookie` tem `HttpOnly`, `SameSite` e, em produção, `Secure`; nenhum token fora de cookie `HttpOnly` (Seção 13.1). |
@@ -4120,7 +4193,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | 10 | **Limites de entrada:** corpo/arquivo acima do limite é rejeitado. |
 | 11 | **Webhook** com assinatura inválida aborta antes de tocar o banco. |
 | 12 | `check --deploy` sem avisos injustificados. |
-| 13 | **Tema:** contraste reprovado (Escritas × Fundos, Destaques × Fundos) é bloqueado; valor fora de `#RRGGBB` ou opção fora da lista fechada é rejeitado (sem injeção de CSS). |
+| 13 | **Tema:** Destaque do T10 abaixo de 4,5:1 é trocado pelo mais próximo que passa; nenhum tema é gravado com contraste reprovado; valor fora de `#RRGGBB` ou opção fora da lista fechada é rejeitado (sem injeção de CSS). Os 10 modelos e as 20 paletas passam na Seção 11.7 nos 6 tons, inclusive os derivados. No T10, cores extremas (branco, preto, amarelo) também passam, e a prévia mostra as mesmas cores que o servidor grava. |
 | 14 | **Tema:** `/tema.css` é público, versionado e `text/css`; trocar tema, cor ou layout muda o CSS e a variante renderizada **sem editar páginas de domínio**; com configuração ausente aplica o padrão. |
 | 15 | **Sem estilo inline:** nenhuma página renderizada emite `style=` ou `onclick=`. |
 | 16 | **Login:** a ordem do formulário segue a Seção 16.2 (o link "Esqueci minha senha" vem depois do botão Entrar, no DOM). |
@@ -4321,7 +4394,7 @@ Antes de merge:
 - [ ] Tema padrão aplicado, `/tema.css` servido e `base.html` como casca fina (Seção 11.5).
 - [ ] Funcionalidades `site.tema_editar` e `site.visibilidade_publica` registradas na matriz (Seção 17.5).
 - [ ] `TENANCY_MODE` declarado (padrão `single`) e resolvedor de tenant no `core` (Seção 10.6); se não for `single`, ADR citado em `TENANCY_ADR`.
-- [ ] **Nível da matriz RBAC declarado** no Doc ② §8.8 antes da primeira funcionalidade: de sistema, só o Desenvolvedor altera; de tenant, só com as condições da Seção 17.6 prontas. Testes 5 e 6 da autorização declarada (Seção 17.7) passando.
+- [ ] **Nível da matriz RBAC declarado** no Doc ② §8.8 antes da primeira funcionalidade: de sistema, só o Desenvolvedor altera; de tenant, só com as condições da Seção 17.6 prontas. **Alcance de cada funcionalidade declarado** (`geral` ou `tenant`), com o geral travado por código no Desenvolvedor. Testes 5 a 7 da autorização declarada (Seção 17.7) passando.
 - [ ] Limites de entrada do baseline (teto padrão de até 5 MiB, `apps/core/limites.py`, *system check* `core.E002`), `static/js/validacao.js` e limite de corpo no proxy (Seção 15.4).
 - [ ] Rate limit nos escopos de envio de arquivo e de processamento pesado (Seção 19.4).
 - [ ] `python manage.py check --deploy` executado com variáveis de produção simuladas, em ambiente instalado só com o `requirements.txt` (Seção 3.2).
@@ -4336,7 +4409,7 @@ Antes de merge:
 - [ ] Ordem das verificações: autenticação (`401`) → funcionalidade (`403`) → objeto escopado (`404`) (Seção 17.2).
 - [ ] Objeto buscado por queryset escopado (IDOR/BOLA); rota nova com UUID incluída no **catálogo de segregação** e coberta pela bateria da Seção 17.7 (entre usuários e, em multi-tenant, entre tenants).
 - [ ] View com autorização declarada (funcionalidade ou "só autenticação") ou marcada como pública; sentinela de autorização passando.
-- [ ] Funcionalidade registrada na matriz RBAC, **conferida no servidor a cada requisição** (desligar bloqueia, religar libera), e no menu da NAVBAR, quando aplicável.
+- [ ] Funcionalidade registrada na matriz RBAC, com o **alcance** declarado (Seção 17.6) e **conferida no servidor a cada requisição** (desligar bloqueia, religar libera), e no menu da NAVBAR, quando aplicável.
 - [ ] Entrada validada **no Front e no Back** a partir do mesmo form/serializer, sanitizada no Back e confirmada antes de gravar (Seções 15.2, 15.3 e 15.7); limites de tamanho definidos.
 - [ ] Campos do formulário na **matriz de validação** (Doc ② §8.9) e teste de **paridade Front × Back** passando (Seção 15.8).
 - [ ] **Todo campo limitado** (texto com `max_length`, `texto_longo()`, arquivo com `ArquivoLimitado`/`ImagemLimitada`, JSON com `TamanhoMaximoJSON`); nada acima do teto padrão de 5 MiB; arquivo no armazenamento, nunca no banco (Seção 15.4).
@@ -4396,7 +4469,7 @@ GLOBAL (Ecossistema Django) — Doc ①
 ├── Como limitar a IA?           salvaguardas + plano com confirmação
 ├── Como estruturar?             apps modulares, camadas, UUIDv4
 ├── Que código a pessoa lê?      LNLN, nunca número sequencial e nunca na rota
-├── Como trocar a identidade visual?  sistema de temas (10 modelos, 3 cores, layouts)
+├── Como trocar a identidade visual?  sistema de temas (10 modelos, 6 tons, 4 cores, layouts)
 ├── Como preparar multi-organização?  contrato de tenancy (single por padrão)
 ├── Qual o piso de segurança?    HTTP, cookies, CSP, entrada, auth, RBAC, cripto, rate limit, erros
 ├── Como é o ciclo da conta?     2FA, recuperação A/B, senha temporária, troca obrigatória, expiração
@@ -4487,6 +4560,7 @@ O documento `dev_environment_guidelines.txt` permanece como registro de análise
 
 Revisão de 27/12/2026, com base na decisão do responsável.
 
+- **Temas** (Seções 11.5 a 11.12): quarta cor **Barras**, **tela de escolha com visualização ao vivo obrigatória** (`temas/exemplo-dinamico.html`), T10 com escolha de Fundos e Destaques e o restante calculado, 6 tons por modelo com Tom 3 como padrão, **Profissional passa a T01** (padrão) e Alegre a T05, T10 com paleta inicial própria (azul vivo, no Escuro), derivados com contraste medido e novas paletas de T01 a T09. Imagem única em `temas/temas.md` e cálculo em `temas/temas.py`.
 - **Dependências separadas por ambiente** (3.2): `requirements.txt` só com o que a produção usa; `requirements.dev.txt` com o que é exclusivo de desenvolvimento. `pip freeze > requirements.txt` fica restrito à criação do projeto.
 - **Decisão do usuário** (7.7): a cada ferramenta nova, o agente inspeciona, sugere o arquivo, pergunta e aguarda. Não inclui, remove nem move pacote por conta própria.
 - **Inspeção e comprovação** (3.2, 23.3 e 23.4): comandos para achar pacote sem registro e para provar que a aplicação funciona só com o `requirements.txt`.
@@ -4496,6 +4570,7 @@ Revisão de 27/12/2026, com base na decisão do responsável.
 - **LNLN só em Python** (10.4): a pasta `lnln/` fica reduzida ao uso com Django, com link para o repositório oficial. Sai o motor em JavaScript: a tela confere só a forma, e o servidor confere o verificador. A versão do LNLN continua 1.0.2.
 - **Aviso de erro de digitação pelo servidor** (17.7, 19.4 e teste 39): código inválido passa a ter resposta própria (`400`, "Confira o código digitado."). Inexistente e sem permissão continuam com a mesma resposta (`404`). A seção 10.5 da cópia local da especificação foi ajustada no mesmo sentido.
 - **Nível da matriz RBAC** (17.4 a 17.7, 22.1, 23.4 e 23.5): definição obrigatória do projeto. Matriz de sistema é alterada só pelo Desenvolvedor; o Administrador só altera matriz de tenant, no próprio tenant. Substitui a regra que permitia aos grupos 3 e 4 editar uma matriz global. A conferência no servidor a cada requisição fica explícita, com teste de efeito.
+- **Alcance da funcionalidade** (11.12, 16.8, 17.5 a 17.7, 22.1, 23.4 e 23.5): o que vale para todos os tenants é exclusivo do Desenvolvedor e travado por código. Nem ele consegue atribuí-lo ao Administrador ou a perfis abaixo. `accounts.politica_acesso`, `site.visibilidade_publica` e `site.paginas_erro` deixam de ser do grupo 3.
 - **Versões congeladas** (7.7): todo pacote com `==` na versão testada; atualização só depois de testes e auditoria.
 - **Versão mínima do Django: 6.1.4** (22.2 e 23.1), com Python 3.12 ou superior, versão exata fixada e regra de atualização. **Mudar a versão do Python ou do Django exige confirmação do usuário**, a cada vez (7.7 e 22.2).
 - **Trava do `DEBUG`** (4.5, 12.3, 20.1, 22.1 e 23.4): o sistema não inicia com `DEBUG=True` e endereço externo.
