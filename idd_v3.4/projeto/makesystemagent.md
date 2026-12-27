@@ -58,7 +58,7 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #013 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #014 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
@@ -256,6 +256,15 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #014 — Coluna Ações e cartões do painel
+
+- **Pedido:** corrigir a coluna Ações cortada em Produtos e o texto "Operacional" encostado na borda do cartão.
+- **Listas:** Produtos, Anúncios e Usuários usam a classe `tabela-acoes` (`base.css`): a tabela rola em tela estreita e a coluna Ações continua visível. Lista nova com botões deve usar a mesma classe.
+- **Painel:** o texto dos indicadores acompanha a largura do cartão (`home.css`).
+- **Migrações:** nenhuma.
+- **Testes:** suíte completa, 349 aprovados; telas medidas no Chrome em 600, 1000 e 1300 pixels.
+- **Commit:** `2f6f4a8`, sem push.
 
 ### [2026-12-27] #013 — Configuração geral só com o DEV
 
