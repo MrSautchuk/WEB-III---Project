@@ -58,15 +58,16 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #015 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #016 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 375 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 380 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Não medida |
 | Decisões pendentes do responsável | Aprovar a proposta DT-06; incluir ou não o `segno` (QR code da 2FA); provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
-| Próximo passo recomendado | Verificações da CI que reprovem o PR |
+| Próximo passo recomendado | RN-05: impedir que a baixa por venda deixe o estoque negativo |
+| Recomendação opcional, fora do v3.4 | CI reprovar também por linter, auditoria de pacotes e cobertura; decidir com a equipe |
 
 ### 2.1. Marcos (`project_spec.md` §1.8)
 
@@ -257,6 +258,16 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 
 ## 6. Registro de alterações (mais recente no topo)
 
+### [2026-12-27] #016 — UUID nos filtros e formulários
+
+- **Pedido:** o número interno do banco não sai mais para o navegador (Doc ① §10.4).
+- **Entregue:** filtros, campos de escolha, composição do anúncio, seleção de anúncios, simulador, telas de teste e a resposta do webhook usam o `public_id`. O número interno recebido é recusado.
+- **Como fazer em tela nova:** `EscolhaPorUUID` nos campos de escolha e `filtrar_por_uuid` nos filtros (`apps/core/escolhas.py`). UUID inválido não mostra nada e não gera erro 500.
+- **Efeito:** links salvos com filtro antigo (`?categoria=3`) passam a não mostrar resultados. Sem migração e sem mudança no `.env`.
+- **Testes:** suíte completa, 380 aprovados. `apps/core/test_escolhas.py` percorre as telas e falha se um número interno aparecer; conferido com três regressões provocadas em cópia. Scripts das telas de anúncio e filtros vistos no Chrome.
+- **Fora:** telas internas do Django Admin, que usam o número interno por desenho.
+- **Commit:** `a716716`.
+
 ### [2026-12-27] #015 — Código LNLN em todas as entidades
 
 - **Pedido:** toda entidade que tenha ID recebe LNLN. Decisão no ADR 026.
@@ -265,7 +276,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 - **Ambiente:** `LNLN_CHAVE` passa a ser obrigatória; cada pessoa gera a sua (`README.md`).
 - **Migrações:** 27, em `accounts`, `anuncios`, `catalogo`, `core`, `financeiro`, `marketplaces`, `pedidos`, `site` e `tenancy`. Ensaiadas em cópia do banco local.
 - **Testes:** suíte completa, 375 aprovados; telas vistas no Chrome em 700, 1000 e 1300 pixels.
-- **Pendente:** calibrar os alertas com uso real; números internos ainda presentes no HTML de filtros e formulários.
+- **Pendente:** calibrar os alertas com uso real. Os números internos no HTML foram trocados na #016.
 - **Commit:** `bf3d408`.
 
 ### [2026-12-27] #014 — Coluna Ações e cartões do painel

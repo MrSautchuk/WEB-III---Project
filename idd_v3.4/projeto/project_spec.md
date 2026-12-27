@@ -680,7 +680,7 @@ Mecanismo no Doc ① §10.4. Entidades que expõem identificador (todas, por pad
 | Visibilidade do site e contador de buscas por código | Ficha da busca, só para o `DEV` | Não: PK inteira, fora das URLs | Sim (ADR 026) |
 | Tabelas do Django e de bibliotecas | Não são do projeto | Não | Não |
 
-As rotas usam o `public_id` (UUIDv4). As de loja também aceitam `slug`.
+As rotas, os filtros e os formulários usam o `public_id` (UUIDv4); o número interno não sai para a tela (`apps/core/escolhas.py`). As rotas de loja também aceitam `slug`.
 
 **LNLN** é obrigatório em toda entidade que tenha ID (Doc ① §10.4). O tipo de cada classe não se copia aqui: a fonte é o `tipos.json`.
 
