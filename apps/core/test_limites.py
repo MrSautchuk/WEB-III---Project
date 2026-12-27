@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from decimal import Decimal
 from unittest import mock
 
@@ -171,6 +172,13 @@ class EntradaTests(BaseEntrada):
 
 @override_settings(LIMITES_ROTAS=settings.LIMITES_ROTAS_PADRAO)
 class LimiteRotasTests(BaseEntrada):
+    def setUp(self):
+        super().setUp()
+        fim = int(time.time()) + 50                     # janela fixa: a virada do minuto não zera a conta no meio do teste
+        janela = mock.patch('django_ratelimit.core._get_window', return_value=fim)
+        janela.start()
+        self.addCleanup(janela.stop)
+
     def test_rotas_e_escopos_existem(self):
         from apps.core.test_rotas import rotas
         self.assertFalse(set(ESCOPO_DA_ROTA) - {nome for nome, _, _ in rotas()})
