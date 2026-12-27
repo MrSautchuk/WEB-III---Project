@@ -1,9 +1,9 @@
 # Os códigos foram gerados com auxilio de I.A.
 """
 O QUE FAZ: Views de controle, visualização e alternância dinâmica da Matriz RBAC (Doc ① §17.4 e §17.5).
-POR QUE FAZ: Permite que Administradores e Desenvolvedores gerenciem permissões granulares por switches,
+POR QUE FAZ: Permite que o Desenvolvedor gerencie permissões granulares por switches e que o Administrador as consulte,
              com persistência em banco de dados e auditoria contínua de mutações.
-PERMISSÕES RBAC: Exclusivo Grupos 3 (ADMIN) e 4 (DEV/Superuser) via guard 'accounts.matriz'.
+PERMISSÕES RBAC: consulta via 'accounts.matriz' (ADMIN e DEV); alteração exclusiva do DEV.
 MULTI-TENANCY: Matriz com escopo global por padrão (§17.6).
 """
 
@@ -17,11 +17,12 @@ from django.core.exceptions import PermissionDenied
 
 from .models import RegraRBAC
 from .rbac import (
+    pode_ser_concedida,
+    pode_editar_matriz,
     FUNC_ACCOUNTS_MATRIZ,
     FUNC_ACCOUNTS_ATRIBUIR_PERFIS,
     CATALOGO_FUNCIONALIDADES_RBAC,
     PAPEIS_SISTEMA,
-    tem_funcionalidade,
     validar_alteracao_matriz,
     invalidar_cache_rbac,
     get_grupo_usuario,
@@ -33,7 +34,7 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
     """
     O QUE FAZ: Renderiza a interface da Matriz RBAC estruturada por blocos temáticos e colunas de perfis.
     POR QUE FAZ: Ponto central de governança de acessos para Administradores e Desenvolvedores.
-    PERMISSÕES RBAC: accounts.matriz (Grupos 3 e 4).
+    PERMISSÕES RBAC: accounts.matriz (ADMIN só consulta; DEV altera).
     """
     template_name = 'accounts/matriz_rbac.html'
     funcionalidade_requerida = FUNC_ACCOUNTS_MATRIZ
@@ -42,6 +43,7 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
         context = super().get_context_data(**kwargs)
         user = self.request.user
         grupo_usuario = get_grupo_usuario(user)
+        pode_editar = pode_editar_matriz(user)
 
         # Consulta todas as regras salvas em banco para montar o estado atual em uma única query
         regras_db = {
@@ -84,9 +86,13 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
                         bloqueado = True
                         concedido = False
                         motivo_bloqueio = "Permissão de governança restrita aos Grupos 3 e 4 (Doc ① §17.4)."
-                    elif grupo_usuario == 3 and papel_cod == 'DEV':
+                    elif not pode_ser_concedida(cod, papel_cod):
                         bloqueado = True
-                        motivo_bloqueio = "Administradores não podem modificar a coluna do Desenvolvedor."
+                        concedido = False
+                        motivo_bloqueio = "Limite fixo das regras de negócio: esta permissão não pode ser concedida a este perfil."
+                    elif not pode_editar:
+                        bloqueado = True
+                        motivo_bloqueio = "Somente consulta: apenas o Desenvolvedor altera a matriz."
 
                     colunas_papeis.append({
                         'papel': papel_cod,
@@ -114,6 +120,7 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
             })
 
         context['modulos'] = modulos_montados
+        context['pode_editar_matriz'] = pode_editar
         context['papeis'] = PAPEIS_SISTEMA
         context['total_modulos'] = len(modulos_montados)
         context['total_funcionalidades'] = total_funcionalidades
@@ -126,7 +133,7 @@ class MatrizRBACToggleView(LoginRequiredMixin, View):
     """
     O QUE FAZ: Processa a alternância assíncrona (AJAX/Fetch) ou convencional dos switches da Matriz RBAC.
     POR QUE FAZ: Persiste o dado em banco, valida salvaguardas mandatórias e grava histórico em LogAuditoria.
-    PERMISSÕES RBAC: accounts.matriz (Grupos 3 e 4).
+    PERMISSÕES RBAC: exclusivo do DEV; a matriz é única para todas as lojas.
     """
 
     def post(self, request, *args, **kwargs):
@@ -137,13 +144,13 @@ class MatrizRBACToggleView(LoginRequiredMixin, View):
         )
 
         # Validação do guard central accounts.matriz
-        if not tem_funcionalidade(request.user, FUNC_ACCOUNTS_MATRIZ):
+        if not pode_editar_matriz(request.user):
             if is_ajax:
                 return JsonResponse(
-                    {'sucesso': False, 'erro': 'Acesso negado: permissão accounts.matriz necessária.'},
+                    {'sucesso': False, 'erro': 'Acesso negado: apenas o Desenvolvedor pode alterar a Matriz RBAC.'},
                     status=403
                 )
-            raise PermissionDenied("Acesso negado: permissão accounts.matriz necessária.")
+            raise PermissionDenied("Acesso negado: apenas o Desenvolvedor pode alterar a Matriz RBAC.")
 
         # Extração de parâmetros (suporte a payload JSON ou form-data)
         if request.content_type == 'application/json' and request.body:

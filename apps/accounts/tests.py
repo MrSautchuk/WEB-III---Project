@@ -223,14 +223,14 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
     def test_persistencia_toggle_concessao_dinamica(self):
         """Conceder uma funcionalidade operacional ao Usuário Padrão via switch deve persistir em banco e atualizar tem_funcionalidade."""
-        self.client.force_login(self.user_admin)
+        self.client.force_login(self.user_dev)
         invalidar_cache_rbac()
 
-        # Antes: USUARIO não pode gerenciar categorias
-        self.assertFalse(tem_funcionalidade(self.user_op, 'catalogo.categoria_gerenciar'))
+        # Antes: USUARIO não vê os canais integrados
+        self.assertFalse(tem_funcionalidade(self.user_op, 'marketplaces.conector_ver'))
 
         payload = {
-            'funcionalidade': 'catalogo.categoria_gerenciar',
+            'funcionalidade': 'marketplaces.conector_ver',
             'papel': 'USUARIO',
             'concedido': True
         }
@@ -246,15 +246,15 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
         self.assertTrue(data['sucesso'])
 
         # Registro persistido no banco de dados
-        regra = RegraRBAC.objects.get(funcionalidade='catalogo.categoria_gerenciar', papel='USUARIO')
+        regra = RegraRBAC.objects.get(funcionalidade='marketplaces.conector_ver', papel='USUARIO')
         self.assertTrue(regra.concedido)
 
         # Checagem em tempo real via tem_funcionalidade
-        self.assertTrue(tem_funcionalidade(self.user_op, 'catalogo.categoria_gerenciar'))
+        self.assertTrue(tem_funcionalidade(self.user_op, 'marketplaces.conector_ver'))
 
     def test_persistencia_toggle_revogacao_dinamica(self):
         """Revogar uma permissão de Supervisor deve ser persistida com sucesso."""
-        self.client.force_login(self.user_admin)
+        self.client.force_login(self.user_dev)
         invalidar_cache_rbac()
 
         # Por padrão Supervisor pode ver logs
@@ -280,7 +280,7 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
     def test_geracao_de_log_de_auditoria_ao_alterar_matriz(self):
         """Cada alternância na matriz deve gerar um registro correspondente em LogAuditoria."""
-        self.client.force_login(self.user_admin)
+        self.client.force_login(self.user_dev)
 
         qtd_inicial = LogAuditoria.objects.count()
 
@@ -297,13 +297,13 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
         self.assertEqual(LogAuditoria.objects.count(), qtd_inicial + 1)
         ultimo_log = LogAuditoria.objects.first()
-        self.assertEqual(ultimo_log.autor, self.user_admin)
+        self.assertEqual(ultimo_log.autor, self.user_dev)
         self.assertIn("financeiro.simulador_acessar", ultimo_log.detalhes)
         self.assertIn("CONCEDIDA", ultimo_log.detalhes)
 
     def test_salvaguarda_nao_delega_matriz_e_perfis_a_operacionais(self):
         """Salvaguarda Doc ① §17.4: accounts.matriz e accounts.atribuir_perfis não podem ser concedidos a Grupos 0 e 1."""
-        self.client.force_login(self.user_admin)
+        self.client.force_login(self.user_dev)
 
         # 1. Tentativa de conceder accounts.matriz ao USUARIO
         payload1 = {'funcionalidade': 'accounts.matriz', 'papel': 'USUARIO', 'concedido': True}
@@ -334,7 +334,7 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
         payload = {'funcionalidade': 'catalogo.produto_criar', 'papel': 'DEV', 'concedido': True}
         response = self.client.post(reverse('accounts:matriz_toggle'), data=json.dumps(payload), content_type='application/json')
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 403)
         self.assertFalse(response.json()['sucesso'])
 
     def test_perfil_operacional_bloqueado_no_endpoint_toggle(self):

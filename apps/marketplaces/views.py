@@ -51,7 +51,8 @@ from apps.tenancy.permissions import (
     usuario_is_admin, pode_configurar_integracao
 )
 from apps.accounts.rbac import (
-    tem_funcionalidade,
+    RBACFuncionalidadeRequiredMixin,
+    FUNC_MARKETPLACES_CONECTOR_VER,
     FUNC_CORE_AUDITORIA_VER,
     FUNC_CORE_LOGS_VER
 )
@@ -105,7 +106,7 @@ def get_base_url(request) -> str:
 
 
 # View responsável por listar os canais e conexões ativas na interface do dashboard
-class CanalListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class CanalListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Início do bloco de docstring que documenta a finalidade, RBAC e governança multi-tenant da tela
     """
     O QUE FAZ: Dashboard central multicanal listando todas as contas e canais integrados da Loja.
@@ -113,6 +114,8 @@ class CanalListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO (com módulo 'marketplaces' ativo).
     MULTI-TENANCY: Filtra as contas vinculadas à loja do usuário logado (ou todas se DEV).
     """
+
+    funcionalidade_requerida = FUNC_MARKETPLACES_CONECTOR_VER
     # Fim do bloco de documentação estrutural
 
     # Define o módulo do sistema exigido pelo ModuloRequeridoMixin para autorizar o acesso
@@ -410,7 +413,7 @@ class ContaMarketplaceTestarView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
 
 
 # View que apresenta os relatórios técnicos de telemetria de chamadas de API e eventos de webhooks
-class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Início do bloco de docstring documentando as abas e governança da telemetria
     """
     O QUE FAZ: Relatório e visualização de telemetria e logs de chamadas externas de integração e eventos de Webhook.
@@ -418,6 +421,8 @@ class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListVie
     PERMISSÕES RBAC: DEV (todas as lojas); ADMIN, SUPERVISOR e USUARIO (leitura na própria loja).
     MULTI-TENANCY: Filtro obrigatório por loja para não-DEV.
     """
+
+    funcionalidade_requerida = FUNC_CORE_LOGS_VER
     # Fim da docstring explicativa
 
     modulo_requerido = 'marketplaces'
@@ -980,28 +985,19 @@ class WebhookIngestionView(View):
 # AUDITORIA GERAL DO SISTEMA (HISTÓRICO DE MUTAÇÕES, RBAC E EVENTOS CRÍTICOS)
 # ==============================================================================
 
-class LogAuditoriaListView(LoginRequiredMixin, ListView):
+class LogAuditoriaListView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, ListView):
     """
     O QUE FAZ: Painel de auditoria de eventos, mutações de permissões e governança RBAC.
     POR QUE FAZ: Rastreabilidade e conformidade com RN-04 (Fonte única da verdade e auditoria).
-    PERMISSÕES RBAC: DEV e ADMIN (ou usuários com permissão core.auditoria_ver / core.logs_ver). Bloqueia USUARIO operacional.
+    PERMISSÕES RBAC: core.auditoria_ver (por padrão, DEV, ADMIN e SUPERVISOR).
     MULTI-TENANCY: DEV tem visão global; ADMIN visualiza os eventos da sua própria loja.
     """
+
+    funcionalidade_requerida = FUNC_CORE_AUDITORIA_VER
     model = LogAuditoria
     template_name = 'marketplaces/log_auditoria_list.html'
     context_object_name = 'logs_auditoria'
     paginate_by = 25
-
-    def dispatch(self, request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect('login')
-        user = request.user
-        if not (usuario_is_dev(user) or
-                usuario_is_admin(user) or
-                tem_funcionalidade(user, FUNC_CORE_AUDITORIA_VER) or
-                tem_funcionalidade(user, FUNC_CORE_LOGS_VER)):
-            raise PermissionDenied("Acesso negado: seu perfil não possui autorização para consultar logs de auditoria.")
-        return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
         user = self.request.user

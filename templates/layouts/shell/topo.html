@@ -808,7 +808,7 @@
                 {% endif %}
 
                 <!-- Catálogo -->
-                {% if modulos_ativos.catalogo or is_dev %}
+                {% if rbac.catalogo_produto_ver and modulos_ativos.catalogo %}
                 <li>
                     <a class="fokus-nav-link {% if 'categoria' in request.resolver_match.url_name or 'produto' in request.resolver_match.url_name %}active{% endif %}"
                        data-bs-toggle="collapse" href="#subCatalogo" role="button" aria-expanded="false">
@@ -828,7 +828,7 @@
                 {% endif %}
 
                 <!-- Marketplaces -->
-                {% if modulos_ativos.marketplaces or is_dev %}
+                {% if modulos_ativos.marketplaces and rbac.marketplaces_conector_ver or modulos_ativos.marketplaces and rbac.anuncios_anuncio_ver %}
                 <li>
                     <a class="fokus-nav-link {% if 'canal' in request.resolver_match.url_name or 'anuncio' in request.resolver_match.url_name %}active{% endif %}"
                        data-bs-toggle="collapse" href="#subMarketplaces" role="button" aria-expanded="false">
@@ -840,15 +840,15 @@
                     </a>
                     <div class="collapse {% if 'canal' in request.resolver_match.url_name or 'anuncio' in request.resolver_match.url_name %}show{% endif %}" id="subMarketplaces">
                         <ul class="fokus-subnav">
-                            <li><a href="{% url 'canal_list' %}" data-fokus-nav="true">Canais / Contas</a></li>
-                            <li><a href="{% url 'anuncio_list' %}" data-fokus-nav="true">Anúncios</a></li>
+                            {% if rbac.marketplaces_conector_ver %}<li><a href="{% url 'canal_list' %}" data-fokus-nav="true">Canais / Contas</a></li>{% endif %}
+                            {% if rbac.anuncios_anuncio_ver %}<li><a href="{% url 'anuncio_list' %}" data-fokus-nav="true">Anúncios</a></li>{% endif %}
                         </ul>
                     </div>
                 </li>
                 {% endif %}
 
                 <!-- Pedidos -->
-                {% if modulos_ativos.pedidos or is_dev %}
+                {% if rbac.pedidos_pedido_ver and modulos_ativos.pedidos %}
                 <li>
                     <a href="{% url 'pedido_list' %}" data-fokus-nav="true"
                        class="fokus-nav-link {% if 'pedido' in request.resolver_match.url_name %}active{% endif %}">
@@ -861,7 +861,7 @@
                 {% endif %}
 
                 <!-- Precificação -->
-                {% if modulos_ativos.financeiro or is_dev %}
+                {% if modulos_ativos.financeiro and rbac.financeiro_simulador_acessar or modulos_ativos.financeiro and rbac.financeiro_taxas_editar or modulos_ativos.financeiro and rbac.financeiro_parametros_canais %}
                 <li>
                     <a class="fokus-nav-link {% if 'simulador' in request.resolver_match.url_name or 'taxas' in request.resolver_match.url_name or 'parametro' in request.resolver_match.url_name %}active{% endif %}"
                        data-bs-toggle="collapse" href="#subPrecificacao" role="button" aria-expanded="false">
@@ -873,18 +873,16 @@
                     </a>
                     <div class="collapse {% if 'simulador' in request.resolver_match.url_name or 'taxas' in request.resolver_match.url_name or 'parametro' in request.resolver_match.url_name %}show{% endif %}" id="subPrecificacao">
                         <ul class="fokus-subnav">
-                            <li><a href="{% url 'simulador_promocional' %}" data-fokus-nav="true">Simulador Promocional</a></li>
-                            {% if is_dev or user.perfil.is_admin or user.is_superuser %}
-                            <li><a href="{% url 'taxas_loja_list' %}" data-fokus-nav="true">Taxas das Lojas</a></li>
-                            <li><a href="{% url 'parametro_canal_list' %}" data-fokus-nav="true">Parâmetros dos Canais</a></li>
-                            {% endif %}
+                            {% if rbac.financeiro_simulador_acessar %}<li><a href="{% url 'simulador_promocional' %}" data-fokus-nav="true">Simulador Promocional</a></li>{% endif %}
+                            {% if rbac.financeiro_taxas_editar %}<li><a href="{% url 'taxas_loja_list' %}" data-fokus-nav="true">Taxas das Lojas</a></li>{% endif %}
+                            {% if rbac.financeiro_taxas_editar or rbac.financeiro_parametros_canais %}<li><a href="{% url 'parametro_canal_list' %}" data-fokus-nav="true">Parâmetros dos Canais</a></li>{% endif %}
                         </ul>
                     </div>
                 </li>
                 {% endif %}
 
                 <!-- Logs -->
-                {% if modulos_ativos.marketplaces or is_dev %}
+                {% if rbac.core_auditoria_ver or modulos_ativos.marketplaces and rbac.core_logs_ver %}
                 <li>
                     <a class="fokus-nav-link {% if 'log' in request.resolver_match.url_name %}active{% endif %}"
                        data-bs-toggle="collapse" href="#subLogs" role="button" aria-expanded="false">
@@ -896,8 +894,8 @@
                     </a>
                     <div class="collapse {% if 'log' in request.resolver_match.url_name %}show{% endif %}" id="subLogs">
                         <ul class="fokus-subnav">
-                            <li><a href="{% url 'log_sincronizacao_list' %}" data-fokus-nav="true">Logs de Integração</a></li>
-                            {% if is_dev or user.perfil.is_admin or user.is_superuser %}
+                            {% if modulos_ativos.marketplaces and rbac.core_logs_ver %}<li><a href="{% url 'log_sincronizacao_list' %}" data-fokus-nav="true">Logs de Integração</a></li>{% endif %}
+                            {% if rbac.core_auditoria_ver %}
                             <li><a href="{% url 'log_auditoria_list' %}" data-fokus-nav="true">Logs de Auditoria</a></li>
                             {% endif %}
                         </ul>
@@ -905,7 +903,7 @@
                 </li>
                 {% endif %}
 
-                {% if is_dev or user.perfil.is_admin or user.perfil.is_supervisor or user.is_superuser %}
+                {% if is_dev or user.perfil.is_admin or user.perfil.is_supervisor or user.is_superuser or rbac.accounts_matriz %}
                 <!-- Gestão de Identidade -->
                 <li>
                     <a class="fokus-nav-link {% if 'usuario' in request.resolver_match.url_name or 'matriz' in request.resolver_match.url_name %}active{% endif %}"
@@ -919,7 +917,7 @@
                     <div class="collapse {% if 'usuario' in request.resolver_match.url_name or 'matriz' in request.resolver_match.url_name %}show{% endif %}" id="subIdentidade">
                         <ul class="fokus-subnav">
                             <li><a href="{% url 'usuario_list' %}" data-fokus-nav="true">Usuários</a></li>
-                            {% if is_dev or user.perfil.is_admin or user.is_superuser %}
+                            {% if rbac.accounts_matriz %}
                             <li><a href="{% url 'accounts:matriz' %}" data-fokus-nav="true">Matriz RBAC</a></li>
                             {% endif %}
                         </ul>
@@ -1010,6 +1008,7 @@
                                     <i class="bi bi-sun-fill me-1"></i>Claro
                                 </button>
                             </li>
+                            {% if rbac.site_tema_editar %}
                             <li><hr class="dropdown-divider my-2"></li>
                             <li class="px-2 py-1 small text-uppercase text-muted fw-bold">Modelos Canônicos (T01–T10)</li>
                             <li>
@@ -1101,6 +1100,7 @@
                                     <i class="bi bi-sliders"></i>
                                 </button>
                             </li>
+                            {% endif %}
                         </ul>
                     </div>
 

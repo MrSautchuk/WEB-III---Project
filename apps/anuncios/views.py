@@ -32,6 +32,13 @@ from apps.tenancy.permissions import (
     ModuloRequeridoMixin, usuario_is_dev, pode_disparar_sincronizacao
 )
 
+# Importa a verificação da matriz RBAC exigida em cada tela
+from apps.accounts.rbac import (
+    RBACFuncionalidadeRequiredMixin, FUNC_ANUNCIOS_PUBLICAR,
+    FUNC_ANUNCIOS_VER,
+    FUNC_MARKETPLACES_SINCRONIZAR
+)
+
 # Importa a entidade representativa da credencial e canal de integração do marketplace
 from apps.marketplaces.models import ContaMarketplace
 
@@ -49,7 +56,7 @@ from apps.anuncios.forms import AnuncioForm, AnuncioComposicaoInlineFormSet, Anu
 
 
 # Visualização baseada em classe que lista os anúncios com isolamento multi-tenant e paginação
-class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Docstring documentando a responsabilidade, filtros e barreiras de permissão da tela de listagem
     """
     O QUE FAZ: Catálogo comercial multicanal com listagem de anúncios importados e seus respectivos kits.
@@ -58,6 +65,8 @@ class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Isolamento restrito por Loja do usuário logado (ou todas se DEV).
     """
+
+    funcionalidade_requerida = FUNC_ANUNCIOS_VER
 
     # Define o módulo funcional exigido pelo tenant ('marketplaces') para autorizar o acesso à view
     modulo_requerido = 'marketplaces'
@@ -157,11 +166,13 @@ class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
 
 
 # Visualização para detalhamento individual do anúncio, exibindo componentes físicos e histórico
-class AnuncioDetailView(LoginRequiredMixin, ModuloRequeridoMixin, DetailView):
+class AnuncioDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, DetailView):
     # Docstring descritiva do escopo de visualização dos detalhes do anúncio
     """
     O QUE FAZ: Exibe detalhes do anúncio e permite gerenciar os produtos da composição (Kit).
     """
+
+    funcionalidade_requerida = FUNC_ANUNCIOS_VER
 
     # Módulo requerido para verificação de permissão contratual
     modulo_requerido = 'marketplaces'
@@ -248,7 +259,7 @@ def _adicionar_mapa_lojas_e_produtos(context, loja_fixa=None):
 
 
 # Visualização para criação manual de anúncios com submissão de formset inline para kits
-class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
+class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CreateView):
     # Docstring que resume os pilares arquiteturais de criação direta de anúncios e conformidade com ADRs
     """
     O QUE FAZ: Criação manual direta de anúncios com suporte a múltiplos produtos na composição (Kits e Combos).
@@ -257,19 +268,12 @@ class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
     MULTI-TENANCY: Garante isolamento estrito por Loja do usuário logado.
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
     model = Anuncio
     form_class = AnuncioForm
     template_name = 'anuncios/anuncio_form.html'
-
-    # Interceptador inicial de requisições que bloqueia perfis sem privilégios de sincronização/criação
-    def dispatch(self, request, *args, **kwargs):
-        # Se o usuário não possuir papel administrativo/supervisão nem for desenvolvedor
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            # Rejeita o acesso imediatamente com código HTTP 403
-            raise PermissionDenied("Acesso negado: seu perfil não tem permissão para criar anúncios.")
-        # Segue com o ciclo padrão da requisição
-        return super().dispatch(request, *args, **kwargs)
 
     # Identifica a loja de destino da operação para balizar o queryset do formset
     def get_loja_alvo(self):
@@ -396,7 +400,7 @@ class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
 
 
 # Visualização para alteração cadastral e gerenciamento dos componentes físicos de um anúncio
-class AnuncioUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateView):
+class AnuncioUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, UpdateView):
     # Docstring documentando a edição integrada de anúncio e ficha técnica
     """
     O QUE FAZ: Edição de dados do anúncio e gerenciamento completo de sua composição de produtos físicos (Kits e Combos).
@@ -406,18 +410,14 @@ class AnuncioUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateView):
     RESTRIÇÃO DE COMPOSIÇÃO: Mesmo para usuário DEV, os produtos da composição são restritos rigorosamente à loja do anúncio.
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
     model = Anuncio
     slug_field = 'public_id'
     slug_url_kwarg = 'public_id'
     form_class = AnuncioForm
     template_name = 'anuncios/anuncio_form.html'
-
-    # Bloqueia operadores sem privilégios antes de carregar o fluxo
-    def dispatch(self, request, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado: seu perfil não tem permissão para editar anúncios.")
-        return super().dispatch(request, *args, **kwargs)
 
     # Recupera o anúncio aplicando validação de tenant rigorosa
     def get_object(self, queryset=None):
@@ -516,7 +516,7 @@ class AnuncioUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateView):
 
 
 # Visualização que processa o comando de importação de anúncios remotos de uma conta integrada
-class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring documentando a funcionalidade de carga sob demanda de anúncios
     """
     O QUE FAZ: Dispara a importação e atualização de anúncios de uma ContaMarketplace específica via conector.
@@ -525,14 +525,12 @@ class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     MULTI-TENANCY: Garante que o lojista só dispare importação para contas da sua própria loja.
     """
 
+    funcionalidade_requerida = FUNC_MARKETPLACES_SINCRONIZAR
+
     modulo_requerido = 'marketplaces'
 
     # Processa requisições do tipo POST disparadas pelo botão de importação
     def post(self, request, public_id, *args, **kwargs):
-        # Validação de permissões de sincronização
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado: seu perfil não tem permissão para importar anúncios.")
-
         # Obtém a conta alvo pelo public_id ou dispara 404
         conta = get_object_or_404(ContaMarketplace, public_id=public_id)
 
@@ -560,19 +558,18 @@ class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
 
 
 # Visualização para adição pontual de produto na composição (usada geralmente em janelas modais)
-class AnuncioComposicaoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioComposicaoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring explicativa
     """
     O QUE FAZ: Adiciona um produto à composição do anúncio (Kit).
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
 
     # Processa a inclusão via requisição POST
     def post(self, request, public_id, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado.")
-
         anuncio = get_object_or_404(Anuncio, public_id=public_id)
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
@@ -602,19 +599,18 @@ class AnuncioComposicaoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, View
 
 
 # Visualização para exclusão de um componente físico da ficha técnica de um anúncio
-class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring detalhando a blindagem transacional e a captura de snapshots de auditoria
     """
     O QUE FAZ: Remove um item da composição de um anúncio com blindagem transacional e snapshots de auditoria.
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
 
     # Executa a remoção do vínculo em resposta a um comando POST
     def post(self, request, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado.")
-
         # Localiza o registro de composição considerando o anúncio_public_id caso presente na rota
         anuncio_public_id = self.kwargs.get('anuncio_public_id')
         comp_public_id = self.kwargs.get('public_id')
@@ -684,7 +680,7 @@ class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, View
 
 
 # Visualização para disparar a sincronização imediata do estoque e preço com a API externa
-class AnuncioSincronizarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioSincronizarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring detalhando o disparo forçado de atualização no marketplace
     """
     O QUE FAZ: Dispara a sincronização manual e imediata de estoque e preço do anúncio no marketplace.
@@ -693,13 +689,12 @@ class AnuncioSincronizarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     MULTI-TENANCY: Validação estrita por loja.
     """
 
+    funcionalidade_requerida = FUNC_MARKETPLACES_SINCRONIZAR
+
     modulo_requerido = 'marketplaces'
 
     # Processa o disparo da sincronização
     def post(self, request, public_id, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado: seu perfil não tem permissão para sincronizar anúncios.")
-
         anuncio = get_object_or_404(Anuncio, public_id=public_id)
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
@@ -753,7 +748,7 @@ class AnuncioSincronizarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
 
 
 # Visualização para alternar o status de cancelamento/ignorar sincronização do anúncio
-class AnuncioToggleIgnorarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioToggleIgnorarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring explicando a alternância entre ignorar ou reativar a sincronização
     """
     O QUE FAZ: Alterna a decisão do operador entre sincronizar ou cancelar/descartar alterações para o anúncio.
@@ -761,13 +756,12 @@ class AnuncioToggleIgnorarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR.
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
 
     # Processa a alteração de status
     def post(self, request, public_id, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado: seu perfil não tem permissão para alterar anúncios.")
-
         anuncio = get_object_or_404(Anuncio, public_id=public_id)
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)

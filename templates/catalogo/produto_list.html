@@ -13,9 +13,11 @@
 {% endblock %}
 
 {% block toolbar_actions %}
+    {% if rbac.catalogo_produto_criar %}
     <a href="{% url 'produto_create' %}" class="btn btn-primary">
         <i class="bi bi-plus-lg"></i> Novo Produto
     </a>
+    {% endif %}
     <a href="{% url 'categoria_list' %}" class="btn btn-outline-secondary">
         <i class="bi bi-tag"></i> Categorias
     </a>

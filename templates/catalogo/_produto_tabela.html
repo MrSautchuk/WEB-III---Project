@@ -66,14 +66,18 @@
                             class="btn btn-outline-secondary" title="Ver Detalhes">
                             <i class="bi bi-eye"></i>
                         </a>
+                        {% if rbac.catalogo_produto_editar %}
                         <a href="{% url 'produto_update' public_id=prod.public_id %}"
                             class="btn btn-outline-primary" title="Editar">
                             <i class="bi bi-pencil"></i>
                         </a>
+                        {% endif %}
+                        {% if rbac.pedidos_pedido_baixar_estoque %}
                         <a href="{% url 'produto_baixa_avaria' public_id=prod.public_id %}"
                             class="btn btn-outline-warning" title="Baixa por Avaria">
                             <i class="bi bi-box-arrow-down"></i>
                         </a>
+                        {% endif %}
                         {% if pode_excluir %}
                         <a href="{% url 'produto_delete' public_id=prod.public_id %}" class="btn btn-outline-danger"
                             title="Excluir">

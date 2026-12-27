@@ -546,6 +546,7 @@
 
                 <div class="row g-3">
                     <!-- 1: Catálogo -->
+                    {% if rbac.catalogo_produto_ver and modulos_ativos.catalogo %}
                     <div class="col-md-6">
                         <a href="{% url 'produto_list' %}" class="fokus-mod-link" data-fokus-nav="true">
                             <div class="fokus-mod-card mod-blue">
@@ -562,8 +563,10 @@
                             </div>
                         </a>
                     </div>
+                    {% endif %}
 
                     <!-- 2: Vendas e Pedidos -->
+                    {% if rbac.pedidos_pedido_ver and modulos_ativos.pedidos %}
                     <div class="col-md-6">
                         <a href="{% url 'pedido_list' %}" class="fokus-mod-link" data-fokus-nav="true">
                             <div class="fokus-mod-card mod-green">
@@ -580,8 +583,10 @@
                             </div>
                         </a>
                     </div>
+                    {% endif %}
 
                     <!-- 3: Hub Marketplaces -->
+                    {% if rbac.marketplaces_conector_ver and modulos_ativos.marketplaces %}
                     <div class="col-md-6">
                         <a href="{% url 'canal_list' %}" class="fokus-mod-link" data-fokus-nav="true">
                             <div class="fokus-mod-card mod-amber">
@@ -598,8 +603,10 @@
                             </div>
                         </a>
                     </div>
+                    {% endif %}
 
                     <!-- 4: Simulador Financeiro -->
+                    {% if rbac.financeiro_simulador_acessar and modulos_ativos.financeiro %}
                     <div class="col-md-6">
                         <a href="{% url 'simulador_promocional' %}" class="fokus-mod-link" data-fokus-nav="true">
                             <div class="fokus-mod-card mod-cyan">
@@ -616,6 +623,7 @@
                             </div>
                         </a>
                     </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -668,6 +676,7 @@
 
         <div class="row g-3">
             <!-- [1] Lojas -->
+            {% if is_dev or user.is_superuser %}
             <div class="col-xl-3 col-md-6 col-12">
                 <a href="{% if is_dev or user.is_superuser %}{% url 'loja_list' %}{% else %}#{% endif %}" class="fokus-mod-link" data-fokus-nav="true">
                     <div class="fokus-step-card">
@@ -683,8 +692,10 @@
                     </div>
                 </a>
             </div>
+            {% endif %}
 
             <!-- [2] Categorias -->
+            {% if rbac.catalogo_produto_ver and modulos_ativos.catalogo %}
             <div class="col-xl-3 col-md-6 col-12">
                 <a href="{% url 'categoria_list' %}" class="fokus-mod-link" data-fokus-nav="true">
                     <div class="fokus-step-card">
@@ -700,8 +711,10 @@
                     </div>
                 </a>
             </div>
+            {% endif %}
 
             <!-- [3] Produtos -->
+            {% if rbac.catalogo_produto_ver and modulos_ativos.catalogo %}
             <div class="col-xl-3 col-md-6 col-12">
                 <a href="{% url 'produto_list' %}" class="fokus-mod-link" data-fokus-nav="true">
                     <div class="fokus-step-card">
@@ -717,8 +730,10 @@
                     </div>
                 </a>
             </div>
+            {% endif %}
 
             <!-- [4] Marketplaces -->
+            {% if rbac.marketplaces_conector_ver and modulos_ativos.marketplaces %}
             <div class="col-xl-3 col-md-6 col-12">
                 <a href="{% url 'canal_list' %}" class="fokus-mod-link" data-fokus-nav="true">
                     <div class="fokus-step-card">
@@ -734,8 +749,10 @@
                     </div>
                 </a>
             </div>
+            {% endif %}
 
             <!-- [5] Anúncios -->
+            {% if rbac.anuncios_anuncio_ver and modulos_ativos.marketplaces %}
             <div class="col-xl-3 col-md-6 col-12">
                 <a href="{% url 'anuncio_list' %}" class="fokus-mod-link" data-fokus-nav="true">
                     <div class="fokus-step-card">
@@ -751,8 +768,10 @@
                     </div>
                 </a>
             </div>
+            {% endif %}
 
             <!-- [6] Pedidos -->
+            {% if rbac.pedidos_pedido_ver and modulos_ativos.pedidos %}
             <div class="col-xl-3 col-md-6 col-12">
                 <a href="{% url 'pedido_list' %}" class="fokus-mod-link" data-fokus-nav="true">
                     <div class="fokus-step-card">
@@ -768,8 +787,10 @@
                     </div>
                 </a>
             </div>
+            {% endif %}
 
             <!-- [7] Simulador -->
+            {% if rbac.financeiro_simulador_acessar and modulos_ativos.financeiro %}
             <div class="col-xl-3 col-md-6 col-12">
                 <a href="{% url 'simulador_promocional' %}" class="fokus-mod-link" data-fokus-nav="true">
                     <div class="fokus-step-card">
@@ -785,8 +806,10 @@
                     </div>
                 </a>
             </div>
+            {% endif %}
 
             <!-- [8] Logs -->
+            {% if rbac.core_logs_ver and modulos_ativos.marketplaces %}
             <div class="col-xl-3 col-md-6 col-12">
                 <a href="{% url 'log_sincronizacao_list' %}" class="fokus-mod-link" data-fokus-nav="true">
                     <div class="fokus-step-card">
@@ -802,6 +825,7 @@
                     </div>
                 </a>
             </div>
+            {% endif %}
         </div>
     </div>
 

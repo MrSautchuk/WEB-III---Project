@@ -22,9 +22,11 @@
                     <h5 class="fw-bold mb-0">
                         <i class="bi bi-info-circle text-primary me-2"></i>Dados do Anúncio Comercial
                     </h5>
+                    {% if rbac.anuncios_anuncio_publicar %}
                     <a href="{% url 'anuncio_update' public_id=anuncio.public_id %}" class="btn btn-sm btn-outline-primary fw-bold" title="Editar Anúncio e Composição">
                         <i class="bi bi-pencil-square me-1"></i> Editar
                     </a>
+                    {% endif %}
                 </div>
                 <div class="card-body">
                     <div class="text-center mb-4">
@@ -145,6 +147,7 @@
                                             {{ item.produto.estoque|default:0 }} / {{ item.quantidade }}
                                         </td>
                                         <td class="text-center">
+                                            {% if rbac.anuncios_anuncio_publicar %}
                                             <button type="button" 
                                                     class="btn btn-sm btn-outline-danger btn-excluir-item-composicao" 
                                                     data-bs-toggle="modal" 
@@ -157,6 +160,7 @@
                                                     title="Remover componente">
                                                 <i class="bi bi-trash"></i>
                                             </button>
+                                            {% endif %}
                                         </td>
                                     </tr>
                                 {% empty %}
@@ -172,6 +176,7 @@
                         </table>
                     </div>
 
+                    {% if rbac.anuncios_anuncio_publicar %}
                     <!-- FORMULÁRIO DE ADIÇÃO DE PRODUTO À COMPOSIÇÃO -->
                     <div class="border-top pt-3 mt-3">
                         <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle me-1"></i> Vincular Produto Físico / Componente de Kit</h6>
@@ -192,6 +197,7 @@
                             </div>
                         </form>
                     </div>
+                    {% endif %}
                 </div>
             </div>
         </div>

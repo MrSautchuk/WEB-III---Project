@@ -18,6 +18,7 @@ from django.conf import settings
 from .models import ConfigTema, ConfigSite
 from .utils_tema import gerar_css_tema, PRESETS_MODELOS, validar_cor_hex
 from apps.core.tenancy import get_tenant
+from apps.accounts.rbac import tem_funcionalidade, FUNC_SITE_TEMA_EDITAR
 
 
 @require_GET
@@ -94,6 +95,10 @@ class AlternarTemaView(View):
                 response = JsonResponse({'success': True, 'iluminacao': iluminacao})
                 response.set_cookie('hub_iluminacao', iluminacao, max_age=31536000, samesite='Lax')
                 return response
+
+        # Trocar o tema vale para a loja toda e exige permissão; claro/escuro, acima, é preferência de cada pessoa
+        if not tem_funcionalidade(request.user, FUNC_SITE_TEMA_EDITAR):
+            return JsonResponse({'success': False, 'error': 'Seu perfil não pode alterar o tema.'}, status=403)
 
         modelo = request.POST.get('modelo', '').strip().upper()
         tenant = get_tenant(request)

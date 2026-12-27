@@ -39,6 +39,13 @@
     </div>
 </div>
 
+{% if not pode_editar_matriz %}
+<div class="alert alert-info d-flex align-items-center gap-2" role="status">
+    <i class="bi bi-eye"></i>
+    <span><strong>Somente consulta.</strong> A matriz vale para todas as lojas, e apenas o Desenvolvedor pode alterá-la.</span>
+</div>
+{% endif %}
+
 <!-- CABEÇALHO INFORMATIVO E SALVAGUARDAS -->
 <div class="card mb-4 border shadow-sm">
     <div class="card-body py-3">

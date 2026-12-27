@@ -9,7 +9,7 @@ from typing import Dict, Any, List
 from django.urls import reverse
 from .utils_tema import PRESETS_MODELOS, calcular_derivados_tema
 from apps.accounts.rbac import (
-    tem_funcionalidade, FUNC_SITE_TEMA_EDITAR, FUNC_SITE_VISIBILIDADE_PUBLICA,
+    tem_funcionalidade, funcionalidades_do_usuario, FUNC_SITE_TEMA_EDITAR, FUNC_SITE_VISIBILIDADE_PUBLICA,
     FUNC_ACCOUNTS_ATRIBUIR_PERFIS, FUNC_ACCOUNTS_MATRIZ
 )
 
@@ -155,7 +155,15 @@ def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
             },
         ]
 
-    return notificacoes
+    # Só exibe avisos cujo destino o perfil pode abrir
+    pode = funcionalidades_do_usuario(user)
+    exigida = {
+        reverse('canal_list'): 'marketplaces.conector_ver',
+        reverse('produto_list'): 'catalogo.produto_ver',
+        reverse('loja_list'): 'tenancy.loja_ver',
+        reverse('anuncio_list'): 'anuncios.anuncio_ver',
+    }
+    return [n for n in notificacoes if n['url'] not in exigida or pode[exigida[n['url']]]]
 
 
 def _construir_menus_rbac(user) -> List[Dict[str, Any]]:
@@ -164,12 +172,15 @@ def _construir_menus_rbac(user) -> List[Dict[str, Any]]:
         return []
 
     grupos = []
+    pode = funcionalidades_do_usuario(user)
 
     # Grupo 1: Catálogo e Produtos
     itens_catalogo = []
     try:
-        itens_catalogo.append({'titulo': 'Produtos', 'url': reverse('produto_list')})
-        itens_catalogo.append({'titulo': 'Categorias', 'url': reverse('categoria_list')})
+        if pode['catalogo.produto_ver']:
+            itens_catalogo.append({'titulo': 'Produtos', 'url': reverse('produto_list')})
+        if pode['catalogo.produto_ver']:
+            itens_catalogo.append({'titulo': 'Categorias', 'url': reverse('categoria_list')})
     except Exception:
         pass
 
@@ -183,9 +194,12 @@ def _construir_menus_rbac(user) -> List[Dict[str, Any]]:
     # Grupo 2: Integrações Marketplaces
     itens_mkt = []
     try:
-        itens_mkt.append({'titulo': 'Canais de Venda', 'url': reverse('canal_list')})
-        itens_mkt.append({'titulo': 'Anúncios', 'url': reverse('anuncio_list')})
-        itens_mkt.append({'titulo': 'Logs de Sincronização', 'url': reverse('log_sincronizacao_list')})
+        if pode['marketplaces.conector_ver']:
+            itens_mkt.append({'titulo': 'Canais de Venda', 'url': reverse('canal_list')})
+        if pode['anuncios.anuncio_ver']:
+            itens_mkt.append({'titulo': 'Anúncios', 'url': reverse('anuncio_list')})
+        if pode['core.logs_ver']:
+            itens_mkt.append({'titulo': 'Logs de Sincronização', 'url': reverse('log_sincronizacao_list')})
     except Exception:
         pass
 
@@ -199,7 +213,8 @@ def _construir_menus_rbac(user) -> List[Dict[str, Any]]:
     # Grupo 3: Vendas e Pedidos
     itens_pedidos = []
     try:
-        itens_pedidos.append({'titulo': 'Painel de Pedidos', 'url': reverse('pedido_list')})
+        if pode['pedidos.pedido_ver']:
+            itens_pedidos.append({'titulo': 'Painel de Pedidos', 'url': reverse('pedido_list')})
     except Exception:
         pass
 
@@ -213,9 +228,11 @@ def _construir_menus_rbac(user) -> List[Dict[str, Any]]:
     # Grupo 4: Precificação e Finanças
     itens_fin = []
     try:
-        itens_fin.append({'titulo': 'Simulador Promocional', 'url': reverse('simulador_promocional')})
-        if getattr(user, 'is_superuser', False) or getattr(user, 'perfil', None) and (user.perfil.is_dev or user.perfil.is_admin):
+        if pode['financeiro.simulador_acessar']:
+            itens_fin.append({'titulo': 'Simulador Promocional', 'url': reverse('simulador_promocional')})
+        if pode['financeiro.taxas_editar']:
             itens_fin.append({'titulo': 'Taxas das Lojas', 'url': reverse('taxas_loja_list')})
+        if pode['financeiro.taxas_editar'] or pode['financeiro.parametros_canais']:
             itens_fin.append({'titulo': 'Parâmetros dos Marketplaces', 'url': reverse('parametro_canal_list')})
     except Exception:
         pass
@@ -230,8 +247,9 @@ def _construir_menus_rbac(user) -> List[Dict[str, Any]]:
     # Grupo 5: Logs e Telemetria
     itens_logs = []
     try:
-        itens_logs.append({'titulo': 'Logs de Integração', 'url': reverse('log_sincronizacao_list')})
-        if getattr(user, 'is_superuser', False) or getattr(user, 'perfil', None) and (user.perfil.is_dev or user.perfil.is_admin):
+        if pode['core.logs_ver']:
+            itens_logs.append({'titulo': 'Logs de Integração', 'url': reverse('log_sincronizacao_list')})
+        if pode['core.auditoria_ver']:
             itens_logs.append({'titulo': 'Logs de Auditoria', 'url': reverse('log_auditoria_list')})
     except Exception:
         pass

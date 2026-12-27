@@ -13,9 +13,11 @@
 {% endblock %}
 
 {% block toolbar_actions %}
+    {% if rbac.catalogo_categoria_gerenciar %}
     <a href="{% url 'categoria_create' %}" class="btn btn-primary">
         <i class="bi bi-plus-lg"></i> Nova Categoria
     </a>
+    {% endif %}
     <a href="{% url 'produto_list' %}" class="btn btn-outline-secondary">
         <i class="bi bi-box-seam"></i> Catálogo de Produtos
     </a>
@@ -89,9 +91,11 @@
                         </td>
                         <td class="text-end">
                             <div class="btn-group btn-group-sm">
+                                {% if rbac.catalogo_categoria_gerenciar %}
                                 <a href="{% url 'categoria_update' public_id=cat.public_id %}" class="btn btn-outline-primary" title="Editar">
                                     <i class="bi bi-pencil"></i>
                                 </a>
+                                {% endif %}
                                 {% if pode_excluir %}
                                     <a href="{% url 'categoria_delete' public_id=cat.public_id %}" class="btn btn-outline-danger" title="Excluir">
                                         <i class="bi bi-trash"></i>

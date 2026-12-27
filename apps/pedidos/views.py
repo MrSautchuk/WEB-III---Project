@@ -36,6 +36,11 @@ from apps.tenancy.models import Loja
 # Importa mixin de validação de módulo habilitado e a função de inspeção do papel de desenvolvimento (DEV)
 from apps.tenancy.permissions import ModuloRequeridoMixin, usuario_is_dev
 
+# Importa a verificação da matriz RBAC exigida em cada tela
+from apps.accounts.rbac import (
+    RBACFuncionalidadeRequiredMixin, FUNC_PEDIDOS_VER
+)
+
 # Importa os modelos de Conta integrada e Log de telemetria técnica de sincronização
 from apps.marketplaces.models import ContaMarketplace, LogSincronizacao
 
@@ -230,7 +235,7 @@ class WebhookMagaluView(View):
 # ==============================================================================
 
 # View baseada em classe para exibição e filtragem da lista consolidada de pedidos de venda
-class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Início do bloco de docstring documentando objetivos operacionais, RBAC e isolamento multi-tenant
     """
     O QUE FAZ: Listagem de Pedidos de Venda consolidados de todos os canais integrados da Loja.
@@ -238,6 +243,8 @@ class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO (com módulo 'pedidos' ativo).
     MULTI-TENANCY: Filtro obrigatório por loja.
     """
+
+    funcionalidade_requerida = FUNC_PEDIDOS_VER
     # Fim da docstring explicativa
 
     # Define o módulo do sistema exigido pelo ModuloRequeridoMixin
@@ -328,7 +335,7 @@ class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
 
 
 # View baseada em classe para detalhamento e auditoria aprofundada de um pedido de venda individual
-class PedidoVendaDetailView(LoginRequiredMixin, ModuloRequeridoMixin, DetailView):
+class PedidoVendaDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, DetailView):
     # Início do bloco de docstring estrutural documentando os objetivos e a validação de ownership
     """
     O QUE FAZ: Visualização detalhada de um Pedido de Venda e seus itens com histórico de saldo.
@@ -336,6 +343,8 @@ class PedidoVendaDetailView(LoginRequiredMixin, ModuloRequeridoMixin, DetailView
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Ownership check por loja.
     """
+
+    funcionalidade_requerida = FUNC_PEDIDOS_VER
     # Fim da docstring explicativa
 
     # Exige que a loja possua o módulo 'pedidos' ativo

@@ -18,6 +18,7 @@ from django.core.validators import MinValueValidator
 
 # Importa a função utilitária do app tenancy que verifica se o usuário possui papel/perfil de desenvolvedor (DEV)
 from apps.tenancy.permissions import usuario_is_dev
+from apps.accounts.rbac import tem_funcionalidade, FUNC_ANUNCIOS_PRECO_AJUSTAR
 
 # Importa o modelo de Contas de Integração vinculadas aos canais de marketplace
 from apps.marketplaces.models import ContaMarketplace
@@ -141,6 +142,10 @@ class AnuncioForm(forms.ModelForm):
                     self.fields['conta'].queryset = ContaMarketplace.objects.none()
 
         # Define a mensagem padrão de placeholder da primeira opção do menu seletor de contas
+        # Sem a permissão da matriz, o preço de um anúncio existente fica bloqueado (valor enviado é ignorado)
+        if self.instance.pk and user and not tem_funcionalidade(user, FUNC_ANUNCIOS_PRECO_AJUSTAR):
+            self.fields['preco_venda'].disabled = True
+
         self.fields['conta'].empty_label = "Selecione a conta de integração..."
 
 

@@ -19,6 +19,7 @@ from apps.tenancy.models import Loja
 from apps.tenancy.permissions import (
     usuario_is_dev, pode_alterar_preco, pode_ajustar_estoque_geral
 )
+from apps.accounts.rbac import tem_funcionalidade, FUNC_ANUNCIOS_PRECO_AJUSTAR
 
 # Importa o modelo de Contas de Marketplace integradas
 from apps.marketplaces.models import ContaMarketplace
@@ -603,6 +604,9 @@ class PublicarAnuncioForm(forms.Form):
         # Se o produto foi fornecido, define seu preço físico como valor inicial sugerido
         if produto:
             self.fields['preco'].initial = produto.preco
+            # Sem a permissão da matriz, publica somente com o preço do produto
+            if not tem_funcionalidade(autor, FUNC_ANUNCIOS_PRECO_AJUSTAR):
+                self.fields['preco'].disabled = True
 
         # Se o autor for desenvolvedor global (DEV)
         if usuario_is_dev(autor):

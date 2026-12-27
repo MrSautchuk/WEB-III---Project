@@ -190,6 +190,8 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 # Injeta dados e módulos habilitados da loja/inquilino atual no contexto do HTML
                 'apps.tenancy.context_processors.modulos_loja_context',
+                # Injeta as permissões do usuário na matriz RBAC para menus e botões
+                'apps.accounts.context_processors.permissoes_rbac',
                 # Injeta atalhos e credenciais rápidas de depuração no rodapé/painel de templates
                 'apps.mockar_dados.context_processors.login_debug_context',
                 # Injeta tokens visuais do tema desacoplado, shell e menus filtrados por RBAC (Anexo A.5)

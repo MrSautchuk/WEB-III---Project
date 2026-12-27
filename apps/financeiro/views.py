@@ -328,8 +328,7 @@ class ParametroCanalListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView)
         context['is_dev'] = is_dev
         context['pode_editar'] = (
             is_dev or
-            tem_funcionalidade(user, FUNC_FINANCEIRO_PARAMETROS_CANAIS) or
-            tem_funcionalidade(user, FUNC_FINANCEIRO_TAXAS_EDITAR)
+            tem_funcionalidade(user, FUNC_FINANCEIRO_PARAMETROS_CANAIS)
         )
         context['canais'] = MARKETPLACE_CHOICES
         context['canal_selecionado'] = self.request.GET.get('canal', '')
@@ -355,8 +354,7 @@ class ParametroCanalCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateV
         if not request.user.is_authenticated:
             return self.handle_no_permission()
         if not (usuario_is_dev(request.user) or
-                tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS) or
-                tem_funcionalidade(request.user, FUNC_FINANCEIRO_TAXAS_EDITAR)):
+                tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS)):
             raise PermissionDenied("Acesso negado: seu perfil não possui permissão para cadastrar parâmetros de marketplaces.")
         return super().dispatch(request, *args, **kwargs)
 
@@ -407,8 +405,7 @@ class ParametroCanalUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateV
         if not request.user.is_authenticated:
             return self.handle_no_permission()
         if not (usuario_is_dev(request.user) or
-                tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS) or
-                tem_funcionalidade(request.user, FUNC_FINANCEIRO_TAXAS_EDITAR)):
+                tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS)):
             raise PermissionDenied("Acesso negado: seu perfil não possui permissão para editar parâmetros de marketplaces.")
         return super().dispatch(request, *args, **kwargs)
 
@@ -516,14 +513,16 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
         loja = self.get_loja(request)
         perfil = getattr(request.user, 'perfil', None)
         # Se for usuário com perfil SUPERVISOR ou sem permissão de escrita, bloqueia mutações
-        if not usuario_is_dev(request.user):
-            if perfil and perfil.papel == 'SUPERVISOR':
-                raise PermissionDenied("Acesso negado: seu perfil possui apenas permissão de leitura.")
+        # Salvar as taxas exige a permissão da matriz; quem só acessa o simulador apenas consulta
+        if not tem_funcionalidade(request.user, FUNC_FINANCEIRO_TAXAS_EDITAR):
+            raise PermissionDenied("Acesso negado: seu perfil possui apenas permissão de leitura.")
 
         config, _ = ConfiguracaoTaxasLoja.objects.get_or_create(loja=loja)
         form = ConfiguracaoTaxasLojaForm(request.POST, instance=config)
         if form.is_valid():
             form.save()
+            # Parâmetros dos canais têm permissão própria
+            pode_parametros = tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS)
 
             # Processa eventuais atualizações de taxas dos canais
             for c_val, _ in MARKETPLACE_CHOICES:
@@ -532,7 +531,7 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
                 frete_acima_key = f"canal_{c_val}_frete_acima"
                 taxa_fixa_key = f"canal_{c_val}_taxa_fixa"
 
-                if comissao_key in request.POST:
+                if pode_parametros and comissao_key in request.POST:
                     param = SimuladorPromocionalService.obter_parametros_canal(loja, c_val)
                     try:
                         param.comissao_padrao = Decimal(str(request.POST[comissao_key]))

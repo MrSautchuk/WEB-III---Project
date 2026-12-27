@@ -39,6 +39,17 @@ from apps.tenancy.permissions import (
     pode_excluir_catalogo, pode_dar_baixa_avaria, pode_disparar_sincronizacao
 )
 
+# Importa a verificação da matriz RBAC exigida em cada tela
+from apps.accounts.rbac import (
+    RBACFuncionalidadeRequiredMixin, tem_funcionalidade, FUNC_ANUNCIOS_PUBLICAR,
+    FUNC_CATALOGO_CATEGORIA_GERENCIAR,
+    FUNC_CATALOGO_PRODUTO_CRIAR,
+    FUNC_CATALOGO_PRODUTO_EDITAR,
+    FUNC_CATALOGO_PRODUTO_EXCLUIR,
+    FUNC_CATALOGO_PRODUTO_VER,
+    FUNC_PEDIDOS_BAIXAR_ESTOQUE
+)
+
 # Importa os modelos de auditoria de eventos e contas de marketplace integradas
 from apps.marketplaces.models import LogAuditoria, ContaMarketplace
 
@@ -92,7 +103,7 @@ def registrar_preco_abaixo_custo(request, form):
 
 
 # Visualização em classe para listar as categorias do tenant com suporte a filtros e busca
-class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Docstring documentando a finalidade da listagem, RBAC e particionamento horizontal
     """
     O QUE FAZ: Listagem de Categorias de Produtos com isolamento multi-tenant.
@@ -100,6 +111,8 @@ class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO (com módulo 'catalogo' ativo).
     MULTI-TENANCY: Isolamento horizontal por tenant.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_VER
 
     # Valida se a loja contratou o módulo de catálogo
     modulo_requerido = 'catalogo'
@@ -153,7 +166,7 @@ class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         context['is_dev'] = usuario_is_dev(user)
-        context['pode_excluir'] = pode_excluir_catalogo(user)
+        context['pode_excluir'] = pode_excluir_catalogo(user) and tem_funcionalidade(user, FUNC_CATALOGO_CATEGORIA_GERENCIAR)
         context['termo_busca'] = self.request.GET.get('q', '').strip()
         context['status_filtro'] = self.request.GET.get('status', '').strip()
         context['loja_filtro'] = self.request.GET.get('loja', '').strip()
@@ -168,7 +181,7 @@ class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
 
 
 # Visualização para criação de novas categorias com gravação de auditoria
-class CategoriaCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
+class CategoriaCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CreateView):
     # Docstring documentando criação de categoria e vínculo com o tenant
     """
     O QUE FAZ: Cadastro de nova Categoria no catálogo da Loja.
@@ -176,6 +189,8 @@ class CategoriaCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Vínculo à loja do usuário.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_CATEGORIA_GERENCIAR
 
     modulo_requerido = 'catalogo'
     model = Categoria
@@ -211,7 +226,7 @@ class CategoriaCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
 
 
 # Visualização para edição de categorias com checagem de tenant (Ownership Check)
-class CategoriaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, UpdateView):
+class CategoriaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, UpdateView):
     # Docstring documentando a atualização de categoria
     """
     O QUE FAZ: Edição de Categoria existente com Ownership Check.
@@ -219,6 +234,8 @@ class CategoriaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwner
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Isolado por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_CATEGORIA_GERENCIAR
 
     modulo_requerido = 'catalogo'
     model = Categoria
@@ -256,7 +273,7 @@ class CategoriaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwner
 
 
 # Visualização para exclusão de categorias com barreira RBAC e validação de integridade referencial
-class CategoriaDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, CatalogDeletePermissionMixin, DeleteView):
+class CategoriaDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, CatalogDeletePermissionMixin, DeleteView):
     # Docstring documentando a proteção contra remoção indevida e bloqueio do perfil USUARIO
     """
     O QUE FAZ: Exclusão de Categoria protegida por RN-09.
@@ -264,6 +281,8 @@ class CategoriaDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwner
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR.
     MULTI-TENANCY: Isolado por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_CATEGORIA_GERENCIAR
 
     modulo_requerido = 'catalogo'
     model = Categoria
@@ -302,7 +321,7 @@ class CategoriaDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwner
 # ==============================================================================
 
 # Visualização em classe para exibição paginada e filtrada do inventário de produtos físicos
-class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Docstring documentando o catálogo de produtos, centralização de inventário e RBAC
     """
     O QUE FAZ: Catálogo de Produtos com suporte multicanal, filtros e controle de acesso RBAC.
@@ -310,6 +329,8 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Filtro estrito por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_VER
 
     modulo_requerido = 'catalogo'
     model = Produto
@@ -380,8 +401,8 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         user = self.request.user
         context['is_dev'] = usuario_is_dev(user)
         context['pode_alterar_preco'] = pode_alterar_preco(user)
-        context['pode_ajustar_estoque_geral'] = pode_ajustar_estoque_geral(user)
-        context['pode_excluir'] = pode_excluir_catalogo(user)
+        context['pode_ajustar_estoque_geral'] = pode_ajustar_estoque_geral(user) and tem_funcionalidade(user, FUNC_CATALOGO_PRODUTO_EDITAR)
+        context['pode_excluir'] = pode_excluir_catalogo(user) and tem_funcionalidade(user, FUNC_CATALOGO_PRODUTO_EXCLUIR)
         context['pode_dar_baixa_avaria'] = pode_dar_baixa_avaria(user)
         context['pode_sincronizar'] = pode_disparar_sincronizacao(user)
 
@@ -410,7 +431,7 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
 
 
 # Visualização para cadastro de novo produto físico com registro de histórico inicial
-class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
+class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CreateView):
     # Docstring documentando cadastro de produto, histórico e auditoria
     """
     O QUE FAZ: Cadastro de novo Produto com gravação inicial em HistoricoPreco e LogAuditoria.
@@ -418,6 +439,8 @@ class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO (este último sem preço/estoque inicial).
     MULTI-TENANCY: Vínculo à loja do usuário.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_CRIAR
 
     modulo_requerido = 'catalogo'
     model = Produto
@@ -473,7 +496,7 @@ class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
 
 
 # Visualização para exibição detalhada de um produto físico, anúncios dependentes e fila de pendências
-class ProdutoDetailView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, DetailView):
+class ProdutoDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, DetailView):
     # Docstring documentando a tela de detalhe e gestão multicanal por SKU
     """
     O QUE FAZ: Detalhes do Produto, histórico de mutações de preços e anúncios vinculados nos marketplaces.
@@ -481,6 +504,8 @@ class ProdutoDetailView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Ownership check estrito de tenant.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_VER
 
     modulo_requerido = 'catalogo'
     model = Produto
@@ -516,14 +541,14 @@ class ProdutoDetailView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
         context['form_anuncio'] = AnuncioMarketplaceForm(produto=self.object)
         # Injeta flags de permissões RBAC
         context['pode_alterar_preco'] = pode_alterar_preco(self.request.user)
-        context['pode_ajustar_estoque_geral'] = pode_ajustar_estoque_geral(self.request.user)
+        context['pode_ajustar_estoque_geral'] = pode_ajustar_estoque_geral(self.request.user) and tem_funcionalidade(self.request.user, FUNC_CATALOGO_PRODUTO_EDITAR)
         context['pode_dar_baixa_avaria'] = pode_dar_baixa_avaria(self.request.user)
         context['pode_sincronizar'] = pode_disparar_sincronizacao(self.request.user)
         return context
 
 
 # Visualização para edição cadastral do produto, detectando mutações de saldo/preço e acionando sinais
-class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, UpdateView):
+class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, UpdateView):
     # Docstring documentando a edição com controle de histórico e restrição a operadores comuns
     """
     O QUE FAZ: Edição de Produto com detecção de mutação de preço/estoque e gravação de histórico (RN-04 / RN-09).
@@ -531,6 +556,8 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR (Total); USUARIO (Apenas descritivos).
     MULTI-TENANCY: Ownership check por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_EDITAR
 
     modulo_requerido = 'catalogo'
     model = Produto
@@ -614,7 +641,7 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
 
 
 # Visualização para exclusão definitiva de produtos com barreiras RBAC de gestores
-class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, CatalogDeletePermissionMixin, DeleteView):
+class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, CatalogDeletePermissionMixin, DeleteView):
     # Docstring documentando a proteção contra exclusão de produtos
     """
     O QUE FAZ: Exclusão de Produto protegida por RN-09.
@@ -622,6 +649,8 @@ class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR.
     MULTI-TENANCY: Isolado por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_EXCLUIR
 
     modulo_requerido = 'catalogo'
     model = Produto
@@ -647,7 +676,7 @@ class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
 
 
 # Visualização para registro de baixa física por motivos operacionais de perda ou avaria
-class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, FormView):
+class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, FormView):
     # Docstring detalhando o registro de perdas com justificativa obrigatória
     """
     O QUE FAZ: Registro de baixa pontual de estoque por motivo de avaria ou perda física (RN-09).
@@ -655,6 +684,8 @@ class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogO
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Isolado por loja.
     """
+
+    funcionalidade_requerida = FUNC_PEDIDOS_BAIXAR_ESTOQUE
 
     modulo_requerido = 'catalogo'
     template_name = 'catalogo/produto_baixa_estoque.html'
@@ -716,7 +747,7 @@ class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogO
 
 
 # Visualização para ajuste geral do estoque (balanço de inventário) restrita a gestores
-class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, FormView):
+class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, FormView):
     # Docstring documentando o ajuste geral de inventário
     """
     O QUE FAZ: Ajuste geral de saldo físico de estoque por gestores.
@@ -724,6 +755,8 @@ class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, Catalog
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR (USUARIO é bloqueado).
     MULTI-TENANCY: Isolado por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_EDITAR
 
     modulo_requerido = 'catalogo'
     template_name = 'catalogo/produto_ajuste_estoque.html'
@@ -781,7 +814,7 @@ class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, Catalog
 
 
 # Visualização para vinculação direta de um anúncio remoto (MLB...) ao produto local
-class AnuncioMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring documentando a vinculação de identificadores externos
     """
     O QUE FAZ: Cria e vincula um novo AnuncioMarketplace a um produto local.
@@ -789,6 +822,8 @@ class AnuncioMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, Vie
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR.
     MULTI-TENANCY: Valida loja do produto.
     """
+
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
 
     modulo_requerido = 'catalogo'
 
@@ -814,11 +849,13 @@ class AnuncioMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, Vie
 
 
 # Visualização para desvinculação/exclusão de um anúncio direto
-class AnuncioMarketplaceDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioMarketplaceDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring explicativa
     """
     O QUE FAZ: Remove o vínculo de um anúncio de marketplace de um produto.
     """
+
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
 
     modulo_requerido = 'catalogo'
 
@@ -1109,7 +1146,7 @@ class ProdutoSincronizarPrecoLoteView(LoginRequiredMixin, ModuloRequeridoMixin, 
 # ==============================================================================
 
 # Visualização para criar uma oferta diretamente na API do parceiro a partir do produto físico
-class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring documentando a publicação no marketplace (RF-04), restrições de permissão e multi-tenancy
     """
     O QUE FAZ: Publica um produto do catálogo como anúncio ativo em uma conta de marketplace (RF-04).
@@ -1118,14 +1155,10 @@ class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     MULTI-TENANCY: Restrito à loja do produto e conta do usuário (DEV com bypass global).
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
     template_name = 'catalogo/anuncio_publicar_form.html'
-
-    # Bloqueia operadores sem privilégios de sincronização/publicação
-    def dispatch(self, request, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user):
-            raise PermissionDenied("Acesso negado: o perfil USUARIO não possui permissão para publicar anúncios em marketplaces.")
-        return super().dispatch(request, *args, **kwargs)
 
     # Recupera o produto garantindo validação de tenant
     def get_object(self):

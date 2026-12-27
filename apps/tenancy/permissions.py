@@ -18,6 +18,12 @@ from django.contrib import messages
 # Importa os enums de papéis de usuários (RBAC) e módulos estruturais do sistema
 from .enums import PapelUsuarioEnum, ModuloSistemaEnum
 
+# Importa a matriz RBAC: as funções abaixo combinam o limite fixo do papel com a permissão gravada na matriz
+from apps.accounts.rbac import (
+    tem_funcionalidade, FUNC_ACCOUNTS_ATRIBUIR_PERFIS, FUNC_FINANCEIRO_SIMULADOR,
+    FUNC_MARKETPLACES_CONECTOR_CONFIGURAR, FUNC_MARKETPLACES_SINCRONIZAR, FUNC_PEDIDOS_BAIXAR_ESTOQUE
+)
+
 
 # ==============================================================================
 # FEATURE FLAG GUARD POR TENANT (MÓDULOS DE SISTEMA)
@@ -207,7 +213,7 @@ def pode_gerenciar_usuarios(user):
     if usuario_is_dev(user):
         return True
     # Concede gestão local a administradores de tenant
-    if usuario_is_admin(user):
+    if usuario_is_admin(user) and tem_funcionalidade(user, FUNC_ACCOUNTS_ATRIBUIR_PERFIS):
         return True
     return False
 
@@ -391,7 +397,9 @@ def pode_dar_baixa_avaria(user):
         return True
     # Qualquer usuário autenticado associado a uma loja possui permissão para apontar avarias
     perfil = getattr(user, 'perfil', None)
-    return perfil is not None and perfil.loja is not None
+    if perfil is None or perfil.loja is None:
+        return False
+    return tem_funcionalidade(user, FUNC_PEDIDOS_BAIXAR_ESTOQUE)
 
 
 # Validação universal de posse multi-tenant para qualquer entidade com chave estrangeira para Loja (RN-01)
@@ -432,7 +440,7 @@ def pode_configurar_integracao(user, loja=None):
         return False
     if usuario_is_dev(user):
         return True
-    if usuario_is_admin(user):
+    if usuario_is_admin(user) and tem_funcionalidade(user, FUNC_MARKETPLACES_CONECTOR_CONFIGURAR):
         if loja is None:
             return True
         perfil = getattr(user, 'perfil', None)
@@ -457,7 +465,7 @@ def pode_disparar_sincronizacao(user):
         return True
     perfil = getattr(user, 'perfil', None)
     if perfil and perfil.papel in [PapelUsuarioEnum.ADMIN, PapelUsuarioEnum.SUPERVISOR]:
-        return True
+        return tem_funcionalidade(user, FUNC_MARKETPLACES_SINCRONIZAR)
     return False
 
 
@@ -471,7 +479,7 @@ def pode_acessar_inteligencia_financeira(user):
     MULTI-TENANCY: Escopo da loja.
     """
     # Fim da docstring explicativa
-    return pode_disparar_sincronizacao(user)
+    return tem_funcionalidade(user, FUNC_FINANCEIRO_SIMULADOR)
 
 
 # ==============================================================================

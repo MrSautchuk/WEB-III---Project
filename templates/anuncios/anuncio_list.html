@@ -36,7 +36,7 @@
         </div>
 
         <div class="d-flex gap-2">
-            {% if pode_sincronizar %}
+            {% if rbac.anuncios_anuncio_publicar %}
                 <a href="{% url 'anuncio_create' %}" class="btn btn-hub-solid fw-bold shadow-sm">
                     <i class="bi bi-plus-circle me-1"></i> Novo Anúncio
                 </a>
@@ -228,7 +228,7 @@
                                         <a href="{% url 'anuncio_detail' public_id=a.public_id %}" class="btn btn-outline-primary" title="Ficha Técnica">
                                             <i class="bi bi-sliders"></i>
                                         </a>
-                                        {% if pode_sincronizar %}
+                                        {% if rbac.anuncios_anuncio_publicar %}
                                             <a href="{% url 'anuncio_update' public_id=a.public_id %}" class="btn btn-outline-secondary" title="Editar Anúncio e Composição">
                                                 <i class="bi bi-pencil-square"></i>
                                             </a>

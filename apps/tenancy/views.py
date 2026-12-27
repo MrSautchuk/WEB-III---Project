@@ -48,6 +48,9 @@ from .permissions import (
     pode_editar_usuario
 )
 
+# Importa a verificação da matriz RBAC
+from apps.accounts.rbac import RBACFuncionalidadeRequiredMixin, FUNC_ACCOUNTS_ALTERAR_SENHA
+
 
 # View responsável por renderizar a página inicial do sistema e o painel consolidado de KPIs
 class DashboardHomeView(LoginRequiredMixin, TemplateView):
@@ -610,7 +613,7 @@ class UsuarioToggleStatusView(UserWriteAccessMixin, View):
 
 
 # View para redefinição administrativa de senha de operadores subordinados por gestores
-class UsuarioPasswordResetAdminView(UserWriteAccessMixin, FormView):
+class UsuarioPasswordResetAdminView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, FormView):
     # Início da docstring da view de redefinição de senha
     """
     O QUE FAZ: Redefinição de senha de usuário subordinado por DEV ou ADMIN.
@@ -618,6 +621,8 @@ class UsuarioPasswordResetAdminView(UserWriteAccessMixin, FormView):
     PERMISSÕES RBAC: DEV e ADMIN.
     MULTI-TENANCY: Restrito à própria loja para ADMIN.
     """
+
+    funcionalidade_requerida = FUNC_ACCOUNTS_ALTERAR_SENHA
     # Fim do bloco descritivo
 
     # Formulário especialista com campos de nova senha e confirmação
