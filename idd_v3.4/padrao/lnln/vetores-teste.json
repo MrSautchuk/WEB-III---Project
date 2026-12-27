@@ -1,0 +1,1309 @@
+{
+  "versao_especificacao": "1.0.2",
+  "pesos": [
+    46,
+    63,
+    167,
+    195,
+    57,
+    178,
+    204,
+    198,
+    104,
+    17,
+    225,
+    218,
+    118,
+    202
+  ],
+  "modulo": 233,
+  "tipos_reservados": [
+    "Z6",
+    "Z7",
+    "Z8",
+    "Z9"
+  ],
+  "chave_de_teste": "3a1911daf5efc677b4d4a0f934e7adcb80b2f83a7ab253158423c2655e256d37",
+  "aviso": "A chave de teste é pública. Nunca use num sistema.",
+  "derivacao_tipo": [
+    {
+      "classe": "pedido",
+      "usados": [],
+      "tipo": "Q9"
+    },
+    {
+      "classe": "cliente",
+      "usados": [
+        "Q9"
+      ],
+      "tipo": "A2"
+    },
+    {
+      "classe": "produto",
+      "usados": [
+        "Q9",
+        "A2"
+      ],
+      "tipo": "E5"
+    },
+    {
+      "classe": "pagamento",
+      "usados": [
+        "Q9",
+        "A2",
+        "E5"
+      ],
+      "tipo": "P9"
+    },
+    {
+      "classe": "vendas.nota_fiscal",
+      "usados": [
+        "Q9",
+        "A2",
+        "E5",
+        "P9"
+      ],
+      "tipo": "I1"
+    },
+    {
+      "classe": "reserva",
+      "usados": [
+        "Q9",
+        "A2",
+        "E5",
+        "P9",
+        "I1"
+      ],
+      "tipo": "B6"
+    },
+    {
+      "classe": "chamado",
+      "usados": [
+        "Q9",
+        "A2",
+        "E5",
+        "P9",
+        "I1",
+        "B6"
+      ],
+      "tipo": "I8"
+    },
+    {
+      "classe": "voucher",
+      "usados": [
+        "Q9",
+        "A2",
+        "E5",
+        "P9",
+        "I1",
+        "B6",
+        "I8"
+      ],
+      "tipo": "M4"
+    },
+    {
+      "classe": "pedido",
+      "usados": [
+        "Q9"
+      ],
+      "tipo": "B9"
+    }
+  ],
+  "derivacao_tipo_outra_chave": {
+    "chave": "d99557f27965992438257d21984b53b558217446e4d6fd87fa1e6f8f73d369a7",
+    "tipos": [
+      {
+        "classe": "pedido",
+        "tipo": "B3"
+      },
+      {
+        "classe": "cliente",
+        "tipo": "H3"
+      },
+      {
+        "classe": "produto",
+        "tipo": "J8"
+      },
+      {
+        "classe": "pagamento",
+        "tipo": "M1"
+      }
+    ]
+  },
+  "derivacao_id": [
+    {
+      "tipo": "Q9",
+      "sorteio_hex": "000102030405060708090a0b0c0d0e0f",
+      "canonico": "Q9N5S3F4V6F3Z3K5"
+    },
+    {
+      "tipo": "E5",
+      "sorteio_hex": "469121adbee6af9d9284b55bbd87702b",
+      "canonico": "E5N9N9W7J1L2Z2U8"
+    },
+    {
+      "tipo": "E5",
+      "sorteio_hex": "dbf063629925f54a2553149e182cda6d",
+      "canonico": "E5Y8K9U6G4G5M2K4"
+    },
+    {
+      "tipo": "Q9",
+      "sorteio_hex": "86a86bb989d4b587c34d018b4beba19e",
+      "canonico": "Q9F1B1E3R2A6P5L7"
+    },
+    {
+      "tipo": "E5",
+      "sorteio_hex": "2d5a3dbc478675ca14ef8a60c77b0771",
+      "canonico": "E5E4A1W7Q6R9D8L6"
+    },
+    {
+      "tipo": "P9",
+      "sorteio_hex": "5dbc9582bcd6c7200c9fbe15bd6169cf",
+      "canonico": "P9T2G5O8L4L7I3N9"
+    },
+    {
+      "tipo": "Q9",
+      "sorteio_hex": "98d695b01b050b2f9e3cfc9b88e34993",
+      "canonico": "Q9F5D3U8T4Z2I3Z4"
+    },
+    {
+      "tipo": "M4",
+      "sorteio_hex": "5c7ffce55d384480801f62d6759cd638",
+      "canonico": "M4L9F7C1R5C5U7B3"
+    },
+    {
+      "tipo": "E5",
+      "sorteio_hex": "7ac7a37de283009f8c8d7a693b9f52a1",
+      "canonico": "E5L3J1I3L5J8L3E1"
+    },
+    {
+      "tipo": "M4",
+      "sorteio_hex": "075298abc5cf881177ac163f2ca07d9c",
+      "canonico": "M4C9C6G7L8O1D2I1"
+    },
+    {
+      "tipo": "Z9",
+      "sorteio_hex": "000102030405060708090a0b0c0d0e0f",
+      "canonico": "Z9N2C5K9F6A3T1K6"
+    }
+  ],
+  "validos": [
+    {
+      "dados_14": "Q9S3F4V6F3Z3K5",
+      "soma_ponderada": 21324,
+      "resto_mod_233": 121,
+      "verificador": "N5",
+      "canonico": "Q9N5S3F4V6F3Z3K5",
+      "formatado": "Q9N5-S3F4-V6F3-Z3K5",
+      "tipo": "Q9",
+      "inteiro": "25069123430590216"
+    },
+    {
+      "dados_14": "U9B2Z8U5V4O3J2",
+      "soma_ponderada": 18406,
+      "resto_mod_233": 232,
+      "verificador": "Z8",
+      "canonico": "U9Z8B2Z8U5V4O3J2",
+      "formatado": "U9Z8-B2Z8-U5V4-O3J2",
+      "tipo": "U9",
+      "inteiro": "30871769464448722"
+    },
+    {
+      "dados_14": "D8P3N5L2L8M3M2",
+      "soma_ponderada": 15378,
+      "resto_mod_233": 0,
+      "verificador": "A1",
+      "canonico": "D8A1P3N5L2L8M3M2",
+      "formatado": "D8A1-P3N5-L2L8-M3M2",
+      "tipo": "D8",
+      "inteiro": "5678278296618673"
+    },
+    {
+      "dados_14": "A1A1A1A1A1A1A1",
+      "soma_ponderada": 1992,
+      "resto_mod_233": 128,
+      "verificador": "O3",
+      "canonico": "A1O3A1A1A1A1A1A1",
+      "formatado": "A1O3-A1A1-A1A1-A1A1",
+      "tipo": "A1",
+      "inteiro": "0"
+    },
+    {
+      "dados_14": "Z6A1A1A1A1A1A1",
+      "soma_ponderada": 3457,
+      "resto_mod_233": 195,
+      "verificador": "V7",
+      "canonico": "Z6V7A1A1A1A1A1A1",
+      "formatado": "Z6V7-A1A1-A1A1-A1A1",
+      "tipo": "Z6",
+      "inteiro": "37759217050039680"
+    },
+    {
+      "dados_14": "Z9Z9Z9Z9Z9Z9Z9",
+      "soma_ponderada": 33585,
+      "resto_mod_233": 33,
+      "verificador": "D7",
+      "canonico": "Z9D7Z9Z9Z9Z9Z9Z9",
+      "formatado": "Z9D7-Z9Z9-Z9Z9-Z9Z9",
+      "tipo": "Z9",
+      "inteiro": "38415899085692543"
+    },
+    {
+      "dados_14": "V7R6D7B4X7X7H5",
+      "soma_ponderada": 19798,
+      "resto_mod_233": 226,
+      "verificador": "Z2",
+      "canonico": "V7Z2R6D7B4X7X7H5",
+      "formatado": "V7Z2-R6D7-B4X7-X7H5",
+      "tipo": "V7",
+      "inteiro": "32124198517474585"
+    },
+    {
+      "dados_14": "H9F8L3J4K5O4D1",
+      "soma_ponderada": 13697,
+      "resto_mod_233": 183,
+      "verificador": "U4",
+      "canonico": "H9U4F8L3J4K5O4D1",
+      "formatado": "H9U4-F8L3-J4K5-O4D1",
+      "tipo": "H9",
+      "inteiro": "11692892369786733"
+    },
+    {
+      "dados_14": "K7B8J5X1I8U5J3",
+      "soma_ponderada": 18068,
+      "resto_mod_233": 127,
+      "verificador": "O2",
+      "canonico": "K7O2B8J5X1I8U5J3",
+      "formatado": "K7O2-B8J5-X1I8-U5J3",
+      "tipo": "K7",
+      "inteiro": "15771851694912071"
+    },
+    {
+      "dados_14": "L9D6C2I2W2A9P4",
+      "soma_ponderada": 13025,
+      "resto_mod_233": 210,
+      "verificador": "X4",
+      "canonico": "L9X4D6C2I2W2A9P4",
+      "formatado": "L9X4-D6C2-I2W2-A9P4",
+      "tipo": "L9",
+      "inteiro": "17588753034011310"
+    },
+    {
+      "dados_14": "P6A7M6P7L2I5J8",
+      "soma_ponderada": 16298,
+      "resto_mod_233": 221,
+      "verificador": "Y6",
+      "canonico": "P6Y6A7M6P7L2I5J8",
+      "formatado": "P6Y6-A7M6-P7L2-I5J8",
+      "tipo": "P6",
+      "inteiro": "22988421358999288"
+    },
+    {
+      "dados_14": "D9C9O8A9H3K4G6",
+      "soma_ponderada": 13540,
+      "resto_mod_233": 26,
+      "verificador": "C9",
+      "canonico": "D9C9C9O8A9H3K4G6",
+      "formatado": "D9C9-C9O8-A9H3-K4G6",
+      "tipo": "D9",
+      "inteiro": "5764607848902065"
+    },
+    {
+      "dados_14": "B8Z9Y3X2M7E1K3",
+      "soma_ponderada": 18662,
+      "resto_mod_233": 22,
+      "verificador": "C5",
+      "canonico": "B8C5Z9Y3X2M7E1K3",
+      "formatado": "B8C5-Z9Y3-X2M7-E1K3",
+      "tipo": "B8",
+      "inteiro": "2790853351346828"
+    },
+    {
+      "dados_14": "Q5G6O5R1B6M5D2",
+      "soma_ponderada": 14252,
+      "resto_mod_233": 39,
+      "verificador": "E4",
+      "canonico": "Q5E4G6O5R1B6M5D2",
+      "formatado": "Q5E4-G6O5-R1B6-M5D2",
+      "tipo": "Q5",
+      "inteiro": "24339020467776796"
+    },
+    {
+      "dados_14": "A7X2D4Z9P9U4P1",
+      "soma_ponderada": 22415,
+      "resto_mod_233": 47,
+      "verificador": "F3",
+      "canonico": "A7F3X2D4Z9P9U4P1",
+      "formatado": "A7F3-X2D4-Z9P9-U4P1",
+      "tipo": "A7",
+      "inteiro": "1131045334601265"
+    },
+    {
+      "dados_14": "M4Q4T3F7U2K9P6",
+      "soma_ponderada": 18508,
+      "resto_mod_233": 101,
+      "verificador": "L3",
+      "canonico": "M4L3Q4T3F7U2K9P6",
+      "formatado": "M4L3-Q4T3-F7U2-K9P6",
+      "tipo": "M4",
+      "inteiro": "18326578600338044"
+    },
+    {
+      "dados_14": "J7D9G8S5L2I9V3",
+      "soma_ponderada": 18484,
+      "resto_mod_233": 77,
+      "verificador": "I6",
+      "canonico": "J7I6D9G8S5L2I9V3",
+      "formatado": "J7I6-D9G8-S5L2-I9V3",
+      "tipo": "J7",
+      "inteiro": "14307574717277903"
+    },
+    {
+      "dados_14": "Z3Z4Q8T7F6P3N9",
+      "soma_ponderada": 22816,
+      "resto_mod_233": 215,
+      "verificador": "X9",
+      "canonico": "Z3X9Z4Q8T7F6P3N9",
+      "formatado": "Z3X9-Z4Q8-T7F6-P3N9",
+      "tipo": "Z3",
+      "inteiro": "37427121533788631"
+    },
+    {
+      "dados_14": "S3K5W9V9S9F3S4",
+      "soma_ponderada": 20241,
+      "resto_mod_233": 203,
+      "verificador": "W6",
+      "canonico": "S3W6K5W9V9S9F3S4",
+      "formatado": "S3W6-K5W9-V9S9-F3S4",
+      "tipo": "S3",
+      "inteiro": "26990532465367467"
+    },
+    {
+      "dados_14": "K7T4T3W7B9Q9G8",
+      "soma_ponderada": 21409,
+      "resto_mod_233": 206,
+      "verificador": "W9",
+      "canonico": "K7W9T4T3W7B9Q9G8",
+      "formatado": "K7W9-T4T3-W7B9-Q9G8",
+      "tipo": "K7",
+      "inteiro": "15882965669075137"
+    },
+    {
+      "dados_14": "D6N7V6P5K3F5D7",
+      "soma_ponderada": 16362,
+      "resto_mod_233": 52,
+      "verificador": "F8",
+      "canonico": "D6F8N7V6P5K3F5D7",
+      "formatado": "D6F8-N7V6-P5K3-F5D7",
+      "tipo": "D6",
+      "inteiro": "5340334480540755"
+    },
+    {
+      "dados_14": "I4Z5B2L4J6Y2D8",
+      "soma_ponderada": 18984,
+      "resto_mod_233": 111,
+      "verificador": "M4",
+      "canonico": "I4M4Z5B2L4J6Y2D8",
+      "formatado": "I4M4-Z5B2-L4J6-Y2D8",
+      "tipo": "I4",
+      "inteiro": "12473482054418692"
+    },
+    {
+      "dados_14": "F9L3K5O9G8B3Y5",
+      "soma_ponderada": 15719,
+      "resto_mod_233": 108,
+      "verificador": "M1",
+      "canonico": "F9M1L3K5O9G8B3Y5",
+      "formatado": "F9M1-L3K5-O9G8-B3Y5",
+      "tipo": "F9",
+      "inteiro": "8772180445822702"
+    },
+    {
+      "dados_14": "E7S9O1M1C1X5T6",
+      "soma_ponderada": 19873,
+      "resto_mod_233": 68,
+      "verificador": "H6",
+      "canonico": "E7H6S9O1M1C1X5T6",
+      "formatado": "E7H6-S9O1-M1C1-X5T6",
+      "tipo": "E7",
+      "inteiro": "7014809707987478"
+    },
+    {
+      "dados_14": "V5D3N5U8S8J6C6",
+      "soma_ponderada": 17372,
+      "resto_mod_233": 130,
+      "verificador": "O5",
+      "canonico": "V5O5D3N5U8S8J6C6",
+      "formatado": "V5O5-D3N5-U8S8-J6C6",
+      "tipo": "V5",
+      "inteiro": "31705619327872799"
+    },
+    {
+      "dados_14": "D5X2D4R4L4A6N8",
+      "soma_ponderada": 16418,
+      "resto_mod_233": 108,
+      "verificador": "M1",
+      "canonico": "D5M1X2D4R4L4A6N8",
+      "formatado": "D5M1-X2D4-R4L4-A6N8",
+      "tipo": "D5",
+      "inteiro": "5235307068551398"
+    },
+    {
+      "dados_14": "T3J5F4R3X6P1G5",
+      "soma_ponderada": 17326,
+      "resto_mod_233": 84,
+      "verificador": "J4",
+      "canonico": "T3J4J5F4R3X6P1G5",
+      "formatado": "T3J4-J5F4-R3X6-P1G5",
+      "tipo": "T3",
+      "inteiro": "28461278540735176"
+    },
+    {
+      "dados_14": "I9C5F1J7I3M3V6",
+      "soma_ponderada": 14777,
+      "resto_mod_233": 98,
+      "verificador": "K9",
+      "canonico": "I9K9C5F1J7I3M3V6",
+      "formatado": "I9K9-C5F1-J7I3-M3V6",
+      "tipo": "I9",
+      "inteiro": "13149211585908254"
+    },
+    {
+      "dados_14": "Q1R2S5W4H6K5G7",
+      "soma_ponderada": 18437,
+      "resto_mod_233": 30,
+      "verificador": "D4",
+      "canonico": "Q1D4R2S5W4H6K5G7",
+      "formatado": "Q1D4-R2S5-W4H6-K5G7",
+      "tipo": "Q1",
+      "inteiro": "23749097406284544"
+    },
+    {
+      "dados_14": "H9A6T9H2S1C9H1",
+      "soma_ponderada": 12818,
+      "resto_mod_233": 3,
+      "verificador": "A4",
+      "canonico": "H9A4A6T9H2S1C9H1",
+      "formatado": "H9A4-A6T9-H2S1-C9H1",
+      "tipo": "H9",
+      "inteiro": "11660151559894875"
+    },
+    {
+      "dados_14": "V8A4B7N8Z4V7X8",
+      "soma_ponderada": 21959,
+      "resto_mod_233": 57,
+      "verificador": "G4",
+      "canonico": "V8G4A4B7N8Z4V7X8",
+      "formatado": "V8G4-A4B7-N8Z4-V7X8",
+      "tipo": "V8",
+      "inteiro": "32179571071727956"
+    },
+    {
+      "dados_14": "P5H5M9V4U6D9E5",
+      "soma_ponderada": 17733,
+      "resto_mod_233": 25,
+      "verificador": "C8",
+      "canonico": "P5C8H5M9V4U6D9E5",
+      "formatado": "P5C8-H5M9-V4U6-D9E5",
+      "tipo": "P5",
+      "inteiro": "22867057088504266"
+    },
+    {
+      "dados_14": "O5H8J5P7Q3H6H6",
+      "soma_ponderada": 17094,
+      "resto_mod_233": 85,
+      "verificador": "J5",
+      "canonico": "O5J5H8J5P7Q3H6H6",
+      "formatado": "O5J5-H8J5-P7Q3-H6H6",
+      "tipo": "O5",
+      "inteiro": "21391533658008140"
+    },
+    {
+      "dados_14": "G3I3D6F8C4W3L8",
+      "soma_ponderada": 15944,
+      "resto_mod_233": 100,
+      "verificador": "L2",
+      "canonico": "G3L2I3D6F8C4W3L8",
+      "formatado": "G3L2-I3D6-F8C4-W3L8",
+      "tipo": "G3",
+      "inteiro": "9245562279118414"
+    },
+    {
+      "dados_14": "X5L2O6J3I7U5H1",
+      "soma_ponderada": 16386,
+      "resto_mod_233": 76,
+      "verificador": "I5",
+      "canonico": "X5I5L2O6J3I7U5H1",
+      "formatado": "X5I5-L2O6-J3I7-U5H1",
+      "tipo": "X5",
+      "inteiro": "34710529552375311"
+    },
+    {
+      "dados_14": "M2D2A3H7Z1V4K4",
+      "soma_ponderada": 16040,
+      "resto_mod_233": 196,
+      "verificador": "V8",
+      "canonico": "M2V8D2A3H7Z1V4K4",
+      "formatado": "M2V8-D2A3-H7Z1-V4K4",
+      "tipo": "M2",
+      "inteiro": "17914236698834985"
+    },
+    {
+      "dados_14": "R3L1Z5T2S8P6S5",
+      "soma_ponderada": 20336,
+      "resto_mod_233": 65,
+      "verificador": "H3",
+      "canonico": "R3H3L1Z5T2S8P6S5",
+      "formatado": "R3H3-L1Z5-T2S8-P6S5",
+      "tipo": "R3",
+      "inteiro": "25516574440699378"
+    },
+    {
+      "dados_14": "E9I3X6I5A6R2W7",
+      "soma_ponderada": 16967,
+      "resto_mod_233": 191,
+      "verificador": "V3",
+      "canonico": "E9V3I3X6I5A6R2W7",
+      "formatado": "E9V3-I3X6-I5A6-R2W7",
+      "tipo": "E9",
+      "inteiro": "7276056158299236"
+    },
+    {
+      "dados_14": "J1R1T1D1M5D7E9",
+      "soma_ponderada": 12327,
+      "resto_mod_233": 211,
+      "verificador": "X5",
+      "canonico": "J1X5R1T1D1M5D7E9",
+      "formatado": "J1X5-R1T1-D1M5-D7E9",
+      "tipo": "J1",
+      "inteiro": "13405666525427870"
+    },
+    {
+      "dados_14": "R3P2S5M2U6F8H1",
+      "soma_ponderada": 15626,
+      "resto_mod_233": 15,
+      "verificador": "B7",
+      "canonico": "R3B7P2S5M2U6F8H1",
+      "formatado": "R3B7-P2S5-M2U6-F8H1",
+      "tipo": "R3",
+      "inteiro": "25542343331253747"
+    },
+    {
+      "dados_14": "S7D1T5V2H5O7W8",
+      "soma_ponderada": 19240,
+      "resto_mod_233": 134,
+      "verificador": "O9",
+      "canonico": "S7O9D1T5V2H5O7W8",
+      "formatado": "S7O9-D1T5-V2H5-O7W8",
+      "tipo": "S7",
+      "inteiro": "27600115375019041"
+    }
+  ],
+  "invalidos": [
+    {
+      "entrada": "",
+      "erro": "TAMANHO_INVALIDO",
+      "nota": "vazio"
+    },
+    {
+      "entrada": "Q9N5-S3F4-V6F3-Z3K",
+      "erro": "TAMANHO_INVALIDO",
+      "nota": "15 caracteres"
+    },
+    {
+      "entrada": "Q9N5-S3F4-V6F3-Z3K5X",
+      "erro": "TAMANHO_INVALIDO",
+      "nota": "17 caracteres"
+    },
+    {
+      "entrada": "K12W-F22M-T5R-Q7L",
+      "erro": "TAMANHO_INVALIDO",
+      "nota": "14 caracteres (formato das versões de construção)"
+    },
+    {
+      "entrada": "Q9N5-S3F4-V6F3-Z3K0",
+      "erro": "FORMATO_INVALIDO",
+      "nota": "o número 0 não pertence ao alfabeto"
+    },
+    {
+      "entrada": "Q9N5-SSF4-V6F3-Z3K5",
+      "erro": "FORMATO_INVALIDO",
+      "nota": "letra S no lugar de um número"
+    },
+    {
+      "entrada": "9QN5S3F4V6F3Z3K5",
+      "erro": "FORMATO_INVALIDO",
+      "nota": "vizinhos trocados: letra e número fora de posição"
+    },
+    {
+      "entrada": "Q9N53F4V6F3Z3K5K",
+      "erro": "FORMATO_INVALIDO",
+      "nota": "uma letra pulada: o resto desloca uma posição"
+    },
+    {
+      "entrada": "Q9N5S3F4V6F3M3K5",
+      "erro": "VERIFICADOR_INVALIDO",
+      "nota": "uma letra errada"
+    },
+    {
+      "entrada": "Q9N5S3F4F6V3Z3K5",
+      "erro": "VERIFICADOR_INVALIDO",
+      "nota": "duas letras trocadas de lugar"
+    },
+    {
+      "entrada": "Q9N5-V6F3-S3F4-Z3K5",
+      "erro": "VERIFICADOR_INVALIDO",
+      "nota": "grupos 2 e 3 trocados de lugar"
+    },
+    {
+      "entrada": "M9N5S3F4V6F3Z3K5",
+      "erro": "VERIFICADOR_INVALIDO",
+      "nota": "tipo alterado sem recalcular o verificador"
+    },
+    {
+      "entrada": "Q9Z9S3F4V6F3Z3K5",
+      "erro": "VERIFICADOR_INVALIDO",
+      "nota": "o par Z9 nunca é emitido como verificador"
+    },
+    {
+      "entrada": "Q9N5ſ3F4V6F3Z3K5",
+      "erro": "TAMANHO_INVALIDO",
+      "nota": "ſ (U+017F) não é a letra S: é removido, e não convertido"
+    },
+    {
+      "entrada": "Q9N5ß3F4V6F3Z3K5",
+      "erro": "TAMANHO_INVALIDO",
+      "nota": "ß (U+00DF) não vira SS: é removido"
+    }
+  ],
+  "normalizacao": [
+    {
+      "entrada": " q9n5 s3f4-v6f3-z3k5 ",
+      "canonico": "Q9N5S3F4V6F3Z3K5",
+      "nota": "minúsculas, espaços e hífens"
+    }
+  ],
+  "tipo_esperado": [
+    {
+      "entrada": "Q9N5S3F4V6F3Z3K5",
+      "tipo_esperado": "Q9",
+      "aviso": null
+    },
+    {
+      "entrada": "Q9N5S3F4V6F3Z3K5",
+      "tipo_esperado": [
+        "A2",
+        "Q9"
+      ],
+      "aviso": null
+    },
+    {
+      "entrada": "Q9N5S3F4V6F3Z3K5",
+      "tipo_esperado": "A2",
+      "aviso": "TIPO_DIFERENTE"
+    },
+    {
+      "entrada": "Q9N5S3F4V6F3Z3K5",
+      "tipo_esperado": [],
+      "aviso": "TIPO_DIFERENTE"
+    }
+  ],
+  "registros": [
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": []
+      },
+      "erros": []
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9"
+          },
+          {
+            "classe": "cliente",
+            "tipo": "A2"
+          }
+        ]
+      },
+      "erros": []
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9"
+          },
+          {
+            "classe": "cliente",
+            "tipo": "Q9"
+          }
+        ]
+      },
+      "erros": [
+        "TIPO_DUPLICADO"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9"
+          },
+          {
+            "classe": "pedido",
+            "tipo": "A2"
+          }
+        ]
+      },
+      "erros": [
+        "CLASSE_DUPLICADA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9"
+          },
+          {
+            "classe": "pedido",
+            "tipo": "Q9"
+          }
+        ]
+      },
+      "erros": [
+        "CLASSE_DUPLICADA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9"
+          },
+          {
+            "classe": "sistema",
+            "tipo": "Z9",
+            "reservado": true
+          }
+        ]
+      },
+      "erros": []
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Z6"
+          },
+          {
+            "classe": "cliente",
+            "tipo": "Z9"
+          }
+        ]
+      },
+      "erros": [
+        "TIPO_RESERVADO",
+        "TIPO_RESERVADO"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "reservado": true
+          }
+        ]
+      },
+      "erros": [
+        "TIPO_RESERVADO"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "reservado": false
+          }
+        ]
+      },
+      "erros": [
+        "ESTRUTURA_INVALIDA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "um",
+            "tipo": "Z9",
+            "reservado": true
+          },
+          {
+            "classe": "dois",
+            "tipo": "Z9",
+            "reservado": true
+          }
+        ]
+      },
+      "erros": []
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "um",
+            "tipo": "Z9",
+            "reservado": true
+          },
+          {
+            "classe": "um",
+            "tipo": "Z8",
+            "reservado": true
+          }
+        ]
+      },
+      "erros": [
+        "CLASSE_DUPLICADA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "A0"
+          },
+          {
+            "classe": "cliente",
+            "tipo": "1A"
+          }
+        ]
+      },
+      "erros": [
+        "TIPO_INVALIDO",
+        "TIPO_INVALIDO"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "Pedido",
+            "tipo": "Q9"
+          },
+          {
+            "classe": "",
+            "tipo": "A2"
+          }
+        ]
+      },
+      "erros": [
+        "CLASSE_INVALIDA",
+        "CLASSE_INVALIDA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido"
+          }
+        ]
+      },
+      "erros": [
+        "ESTRUTURA_INVALIDA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "hifen": false
+          },
+          {
+            "classe": "cliente",
+            "tipo": "A2"
+          }
+        ],
+        "hifen": true
+      },
+      "erros": []
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "hifen": "nao"
+          }
+        ]
+      },
+      "erros": [
+        "ESTRUTURA_INVALIDA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9"
+          }
+        ],
+        "hifen": null
+      },
+      "erros": [
+        "ESTRUTURA_INVALIDA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9"
+          }
+        ],
+        "outro": 1
+      },
+      "erros": [
+        "ESTRUTURA_INVALIDA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "anteriores": [
+              "B3",
+              "Z9"
+            ]
+          },
+          {
+            "classe": "cliente",
+            "tipo": "A2"
+          }
+        ]
+      },
+      "erros": []
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "anteriores": [
+              "B3"
+            ]
+          },
+          {
+            "classe": "cliente",
+            "tipo": "B3"
+          }
+        ]
+      },
+      "erros": [
+        "TIPO_DUPLICADO"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "anteriores": [
+              "Q9"
+            ]
+          }
+        ]
+      },
+      "erros": [
+        "ESTRUTURA_INVALIDA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "anteriores": []
+          }
+        ]
+      },
+      "erros": [
+        "ESTRUTURA_INVALIDA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "anteriores": [
+              "b3"
+            ]
+          }
+        ]
+      },
+      "erros": [
+        "TIPO_INVALIDO"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "um",
+            "tipo": "B3",
+            "compartilhado": true
+          },
+          {
+            "classe": "dois",
+            "tipo": "B3",
+            "compartilhado": true
+          }
+        ]
+      },
+      "erros": []
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "um",
+            "tipo": "B3",
+            "compartilhado": true
+          },
+          {
+            "classe": "dois",
+            "tipo": "B3"
+          }
+        ]
+      },
+      "erros": [
+        "TIPO_DUPLICADO"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "um",
+            "tipo": "B3",
+            "compartilhado": true
+          },
+          {
+            "classe": "dois",
+            "tipo": "B3",
+            "compartilhado": true
+          },
+          {
+            "classe": "tres",
+            "tipo": "B3"
+          }
+        ]
+      },
+      "erros": [
+        "TIPO_DUPLICADO"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "um",
+            "tipo": "B3",
+            "compartilhado": false
+          }
+        ]
+      },
+      "erros": [
+        "ESTRUTURA_INVALIDA"
+      ]
+    },
+    {
+      "registro": {
+        "versao": "1.0.1",
+        "tipos": []
+      },
+      "erros": [
+        "ESTRUTURA_INVALIDA"
+      ]
+    }
+  ],
+  "exibicao": [
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9"
+          }
+        ]
+      },
+      "entrada": "Q9N5S3F4V6F3Z3K5",
+      "classe": null,
+      "exibido": "Q9N5-S3F4-V6F3-Z3K5"
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9"
+          }
+        ],
+        "hifen": false
+      },
+      "entrada": "Q9N5-S3F4-V6F3-Z3K5",
+      "classe": null,
+      "exibido": "Q9N5S3F4V6F3Z3K5"
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "hifen": true
+          }
+        ],
+        "hifen": false
+      },
+      "entrada": "Q9N5S3F4V6F3Z3K5",
+      "classe": null,
+      "exibido": "Q9N5-S3F4-V6F3-Z3K5"
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "pedido",
+            "tipo": "Q9",
+            "hifen": false
+          }
+        ],
+        "hifen": true
+      },
+      "entrada": "Q9N5S3F4V6F3Z3K5",
+      "classe": "pedido",
+      "exibido": "Q9N5S3F4V6F3Z3K5"
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "um",
+            "tipo": "Z9",
+            "reservado": true,
+            "hifen": false
+          },
+          {
+            "classe": "dois",
+            "tipo": "Z9",
+            "reservado": true
+          }
+        ]
+      },
+      "entrada": "Z9H7S3F4V6F3Z3K5",
+      "classe": "um",
+      "exibido": "Z9H7S3F4V6F3Z3K5"
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "um",
+            "tipo": "Z9",
+            "reservado": true,
+            "hifen": false
+          },
+          {
+            "classe": "dois",
+            "tipo": "Z9",
+            "reservado": true
+          }
+        ]
+      },
+      "entrada": "Z9H7S3F4V6F3Z3K5",
+      "classe": "dois",
+      "exibido": "Z9H7-S3F4-V6F3-Z3K5"
+    },
+    {
+      "registro": {
+        "versao": "1.0.2",
+        "tipos": [
+          {
+            "classe": "um",
+            "tipo": "Z9",
+            "reservado": true,
+            "hifen": false
+          },
+          {
+            "classe": "dois",
+            "tipo": "Z9",
+            "reservado": true
+          }
+        ]
+      },
+      "entrada": "Z9H7S3F4V6F3Z3K5",
+      "classe": null,
+      "exibido": "Z9H7-S3F4-V6F3-Z3K5"
+    }
+  ]
+}

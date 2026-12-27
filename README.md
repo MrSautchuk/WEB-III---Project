@@ -7,7 +7,7 @@
 [![Python Version](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 [![Django Version](https://img.shields.io/badge/django-5.1-green.svg)](https://www.djangoproject.com/)
 [![Test Suite](https://img.shields.io/badge/tests-213%20passed-success.svg)](manage.py)
-[![Coverage](https://img.shields.io/badge/coverage-%3E%3D%2040%25-brightgreen.svg)](docs/decisoes.md)
+[![Coverage](https://img.shields.io/badge/coverage-%3E%3D%2040%25-brightgreen.svg)](idd_v3.4/projeto/decisoes.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Taiga Management](https://img.shields.io/badge/scrum-Taiga.io-orange.svg)](https://tree.taiga.io/project/mrsautchuk-http-418/)
 
@@ -131,12 +131,13 @@ pytest --cov=. --cov-report=html
 
 ## Documentação do Projeto
 
-Toda a documentação técnica, decisões de engenharia e manuais estão organizados na pasta `docs/` e na raiz:
+Toda a documentação técnica, decisões de engenharia e manuais estão organizados na pasta [`idd_v3.4/`](idd_v3.4/readme.md) (Instruções de Desenvolvimento e Documentação de Projeto em Django) e na raiz:
 
-- [Arquitetura do Sistema e Modelo C4](docs/arquitetura.md) — Diagramas de Contexto, Contêineres e Componentes.
-- [Catálogo de Requisitos e User Stories](docs/requisitos.md) — Requisitos funcionais, não funcionais e regras de negócio.
-- [Decisões Técnicas de Arquitetura (ADRs)](docs/decisoes.md) — Registro histórico das decisões arquiteturais e trade-offs.
-- [Manual de Operação e Guia do Usuário](docs/manual-usuario.md) — Instruções ilustradas de uso para o lojista final.
+- [Caderno de Design (ADRs)](idd_v3.4/projeto/design/readme.md) — Índice e texto completo de cada decisão; antes ficava em `docs/design/`.
+- [Arquitetura do Sistema e Modelo C4](idd_v3.4/projeto/arquitetura.md) — Diagramas de Contexto, Contêineres e Componentes.
+- [Regras de Negócio, Requisitos e User Stories](idd_v3.4/projeto/regras_de_negocio.md) — Regras de negócio (§8), requisitos funcionais, *user stories* e não funcionais (§9).
+- [Decisões Técnicas de Arquitetura (ADRs)](idd_v3.4/projeto/decisoes.md) — Registro histórico das decisões arquiteturais e trade-offs.
+- [Manual de Operação e Guia do Usuário](idd_v3.4/projeto/manuais/manual-usuario.md) — Instruções ilustradas de uso para o lojista final.
 - [Contrato de Colaboração e Contribuição](CONTRIBUTING.md) — Política de branches, regras de PR, matriz Scrum e política de IA.
 - [Política de Segurança](SECURITY.md) — Matriz de suporte, reporte responsável de falhas e plano de contenção de incidentes.
 - [Licença de Software Livre](LICENSE) — Licença MIT oficial.

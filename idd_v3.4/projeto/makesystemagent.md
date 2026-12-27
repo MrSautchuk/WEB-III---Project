@@ -1,0 +1,553 @@
+# makesystemagent.md — Registro Consolidado de Alterações por Agentes
+
+**Projeto:** Hub Central de Gestão e Integração de Marketplaces — painel multi-tenant de catálogo, preços, estoque e pedidos
+**Versão do modelo:** 3.4 (Documento ④, alinhado ao `agent_instructions_django.md` v3.4)
+**Papel deste documento:** registro único, contínuo e obrigatório das alterações feitas no projeto por agentes de IA ou por pessoas. É o **ponto de partida** de cada nova sessão: o próximo agente continua de onde o anterior parou.
+**Posição na hierarquia:** complementa o `agent_instructions_django.md` (Doc ①) e seu Anexo ①-A (`cabeçalho de segurança.md`), o `project_spec.md` (Doc ②), o `regras_de_negocio.md` e o caderno de decisões `projeto/design/`. Não os substitui nem afrouxa nenhuma regra deles: **este documento não cria regras**, aplica as do Doc ① (§7.8 e §7.9).
+**Criado em:** 2026-12-27
+
+---
+
+## 1. Regra RA-001 — Registro obrigatório e fechamento de ciclo
+
+> **Toda alteração feita por qualquer agente DEVE ser registrada neste arquivo ao término do trabalho, e o ciclo Git DEVE ser fechado quando o responsável pedir. Assim, todo agente começa do ponto de partida do outro.**
+
+### 1.1. Ao iniciar uma sessão
+
+1. Ler, nesta ordem:
+   - `agent_instructions_django.md` e `cabeçalho de segurança.md` (em `padrao/`);
+   - `project_spec.md` e `regras_de_negocio.md`;
+   - `projeto/design/readme.md` (índice de ADRs);
+   - os `README.md` das apps afetadas;
+   - **este arquivo**.
+2. Partir do **§2 Ponto de Partida Atual** e da **entrada mais recente do §6**.
+3. Não reabrir decisões sem motivo explícito do responsável. Elas estão no **§3** e em `projeto/design/`.
+4. Conferir com o repositório (`git status`, `git log --oneline -5`, branch atual). Se houver divergência, **prevalece o repositório**: registrar a divergência numa entrada nova antes de seguir.
+5. Responder sempre em **português do Brasil**, de forma direta.
+
+### 1.2. Ao terminar qualquer alteração
+
+1. Registrar uma **entrada nova no §6** (modelo no §5) e atualizar o **§2**. Código, documentação, configuração, dependências, migrações, estáticos, templates e testes: tudo conta como alteração.
+2. A entrada vai **no mesmo commit/PR** da alteração. Hash, PR e merge que só existem depois vão na entrada seguinte.
+3. **Decisão estruturante ou gatilho obrigatório** (Doc ① §7.9): o ADR em `projeto/design/` e o índice vão no mesmo commit/PR. O ADR registra o que se decidiu, **o que foi ajustado e como foi programado**, e a entrada aqui cita o ADR.
+4. **Git** (Doc ① §6 e §7):
+   - Trabalho sempre em branch `tipo/descricao-kebab-case`. **Nunca commitar nem dar push direto no `main`**: o `main` só recebe merge.
+   - Commit, push, PR e merge **só quando o responsável pedir**.
+   - Mensagem em Conventional Commits, em português, **sem `Co-Authored-By`, sem "Generated with …" e sem menção ao agente**, em commits e PRs. Autor: a identidade Git já configurada; não alterar `git config`.
+   - Passo não executado: `N/A — motivo` ou `Pendente — motivo`.
+
+### 1.3. Restrições permanentes
+
+- Operações destrutivas (`push --force`, `reset --hard`, `rebase`, `commit --amend`, `branch -D`, apagar `.env`, `db.sqlite3` ou `.venv`) exigem confirmação explícita (Doc ① §7.2).
+- **O registro só cresce:** correção vira entrada nova que cita a anterior.
+- **Nunca registrar** segredos, senhas (inclusive **temporárias**), tokens, chaves, códigos de 2FA ou de recuperação, dados pessoais ou dados reais de cliente.
+- Nunca commitar `.env`, `db.sqlite3`, `media/`, logs ou cópias de banco com usuários.
+- **Uma sessão por vez nesta pasta.** Para trabalho paralelo, usar um `git worktree` separado.
+- Download de arquivos (fontes, bibliotecas) e dependência nova só com autorização (Doc ① §7.7).
+- **Produção ou desenvolvimento:** o agente inspeciona e sugere; só o usuário decide se o pacote entra no `requirements.txt` ou apenas no `requirements.dev.txt` (Doc ① §3.2 e §7.7).
+- Restrições próprias do projeto:
+  - **Repositório público:** não detalhar aqui falha ainda aberta.
+  - Todo arquivo de código traz o cabeçalho de IA exigido pela disciplina (`scripts/check_ai_header.py`, ADR-014).
+  - ADR mantém a seção **Alternativa Descartada**.
+
+---
+
+## 2. Ponto de Partida Atual
+
+> Atualizar a cada entrada nova. É a primeira coisa que o próximo agente lê.
+
+| Item | Valor |
+| :--- | :--- |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #005 |
+| Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
+| Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
+| Branch atual / PR aberto | `chore/padrao-django-v3-4-e-lnln` / nenhum |
+| Ambiente | WSL 2, Django 6.1.2, `.venv` e `.env` locais; SQLite local |
+| Testes (linha de base) | `pytest`: 203 testes, 200 passaram e 3 falharam (`ProxyReverseAndNgrokHttpsUrlTestCase`), porque o `ALLOWED_HOSTS` do `.env` local não inclui o host do ngrok; com ele, passam. `check` sem erros. `makemigrations --check` acusa mudanças anteriores em `catalogo` e `marketplaces` |
+| Segurança externa | Não medida |
+| Decisões pendentes do responsável | Aprovar as propostas DT-01 e DT-04 a DT-06; destino de cada dependência; remoção da pasta duplicada na raiz; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
+| Próximo passo recomendado | Revisar esta entrega; depois, aplicar o padrão no código |
+
+### 2.1. Marcos (`project_spec.md` §1.8)
+
+| Marco | Entrega | Status |
+| :-: | :--- | :--- |
+| Sprints 1 a 3 | Ver o `project_spec.md` §1.8 | Ver o `README.md` |
+| Padrão v3.4 | Documentação | Concluída, em revisão |
+| Padrão v3.4 | Código (§4) | A iniciar |
+
+### 2.2. Onde está o quê
+
+| Caminho | Conteúdo |
+| :--- | :--- |
+| `apps/` | `core`, `accounts`, `site`, `tenancy`, `marketplaces`, `catalogo`, `anuncios`, `pedidos`, `financeiro` e `mockar_dados` |
+| `projeto/design/` | Caderno de decisões: índice e ADRs |
+| §7 deste arquivo | Os commits anteriores, um a um, com o ADR relacionado |
+| `projeto/project_spec.md` · `projeto/regras_de_negocio.md` | Especificação (Doc ②) e regras de negócio |
+| `padrao/` | Docs ①, ①-A e ③, LNLN e temas; não editar no projeto |
+| `projeto/manuais/` · `projeto/planos/` · `projeto/referencias/` | Manual do lojista, planos e material da API do Mercado Livre |
+
+---
+
+## 3. Decisões compiladas
+
+### 3.1. Baseline herdado do Doc ① v3.4 (não é ADR; não reabrir)
+
+Valem sem registro próprio:
+
+- UUIDv4 nas rotas. LNLN só para as pessoas lerem e digitarem, nunca na rota; busca pelo corpo da requisição, com limite e alerta (Doc ① §10.4 e §19.4).
+- Argon2id com salt e pepper: `.env` no desenvolvimento, KMS em homologação e produção. Demais segredos em cofre fora do desenvolvimento.
+- `django-ratelimit` com falha fechada; login por conta + rede, contando só as falhas; IP por uma única função (`core/rede.py`).
+- 2FA TOTP obrigatória para **todos os usuários**, com módulo próprio (segredo cifrado e códigos só em hash). Desligável só em desenvolvimento local (`MFA_OBRIGATORIA=False` com `DEBUG=True`).
+- Recuperação de senha:
+  - **Modo A**, por e-mail, via `django-anymail`;
+  - **Modo B**, por usuário com privilégio, com **senha temporária gerada na troca** e válida por 24 h;
+  - link de redefinir senha válido por 15 min.
+- Troca obrigatória no primeiro acesso.
+- Expiração do login 480/60 min, com retomada só pela senha após inatividade. Com API: token de acesso de 15 min e refresh token conforme o Doc ① §18.2.
+- Kit de erros 400/401/403/404/429/500 com destinos configurados.
+- Ordem **401 → 403 → 404** (autenticação ≠ autorização).
+- Bateria de segregação IDOR/BOLA com sentinelas.
+- Validação no Front e no Back com teste de paridade.
+- Todo campo limitado, com **teto padrão de até 5 MiB**, e rate limit contra ZipBomb.
+- Cookies `HttpOnly` com prefixo `__Host-`.
+- Cabeçalhos com meta A+, CSP com nonce e CORS fechado.
+- Tenancy `single` (neste projeto: `row`, ADR-003).
+- Dependências separadas: `requirements.txt` (produção) e `requirements.dev.txt` (desenvolvimento).
+
+Desvio só por exceção no Doc ② §10.2 ou por ADR.
+
+### 3.2. Decisões arquiteturais (ADRs em `projeto/design/`)
+
+Resumo do estado de cada ADR. O texto completo (contexto, decisão, implementação, consequência e commit) fica no próprio ADR, e o índice `projeto/design/readme.md` é a fonte única da lista.
+
+| ADR | Decisão | Padrão / tema | Commits que a implementam | Status atual |
+| :-: | :--- | :--- | :--- | :--- |
+| [ADR-001](design/adr-001-decisao-de-projeto.md) | Definição da Arquitetura do Sistema e Escopo de Domínio [Hub Inteligente de Marketplaces] | Bounded Contexts / Modular Monolith | `04d3422`, `5823a34` | Em vigor |
+| [ADR-002](design/adr-002-validacao-regras-de-negocio.md) | Localização e Estratégia de Validação de Invariantes de Domínio no Model (Preço e Estoque Físico) | Model Validation (`clean`) vs @property vs Forms | `4a4bbda`, `c2ae6bf` | Em vigor |
+| [ADR-003](design/adr-003-isolamento-multi-tenant-e-rbac.md) | Arquitetura de Isolamento Multi-tenant e Controle de Acesso Baseado em Funções (RBAC Granular) | Multi-tenancy Lógico e Controle de Acesso | `f49ce26`, `c2ae6bf` | Em vigor |
+| [ADR-004](design/adr-004-seguranca-e-criptografia-de-credenciais-oauth.md) | Proteção Criptográfica de Tokens OAuth 2.0 e Segredos em Repouso | Criptografia Simétrica Fernet vs Hashing | `ec569dc`, `476a938` | Em vigor |
+| [ADR-005](design/adr-005-padrao-strategy-para-conectores-de-marketplaces.md) | Adoção do Padrão de Projeto Strategy e Factory para Conectores de Marketplaces | Strategy Pattern + Factory Method | `2ec1349`, `8284bc8` | Em vigor |
+| [ADR-006](design/adr-006-padrao-observer-signals-sincronizacao-estoque.md) | Padrão Comportamental Observer via Django Signals para Propagação Reativa de Estoque | Observer Pattern (Publish-Subscribe) | `06d7a33`, `8284bc8`, `fe29593` | Em vigor |
+| [ADR-007 (trava de limite)](design/adr-007-padrao-trava-de-limite-guardrail-sincronizacao.md) | Padrão de Trava de Limite (*Guardrail*) na Sincronização de Preços e Prevenção de Zeramento em Lote | — | `8284bc8`, `e792dbb` | Em vigor |
+| [ADR-007 (circuit breaker)](design/substituidos/adr-007-padrao-circuit-breaker-resiliencia-api.md) | Padrão de Resiliência Circuit Breaker na Sincronização de Preços e Prevenção de Zeramento em Lote | Circuit Breaker Pattern | `8284bc8`, `e792dbb` | Substituído pela revisão (Trava de Limite) |
+| [ADR-008](design/adr-008-idempotencia-transacoes-atomicas-webhooks.md) | Idempotência Estrita, Transações Atômicas (Unit of Work) e Lock Pessimista na Ingestão de Webhooks de Vendas | Idempotency Key + Pessimistic Locking | `2ec1349`, `63d516f`, `60179f5`, `9faf0ac` | Em vigor |
+| [ADR-009 (N:M)](design/adr-009-tabela-n-m-anuncio-composicao-nao-composite-gof-recursivo.md) | Modelagem de Kits e Anúncios Comerciais: Relacionamento N:M com Entidade Associativa (Lista de Componentes de um Nível), e não Composite GoF Recursivo | — | `56d4a7f`, `259a925`, `acb7f7f`, `c5981a0` | Em vigor |
+| [ADR-009 (composite)](design/substituidos/adr-009-padrao-composite-anuncios-e-kits-produtos.md) | Padrão Estrutural Composite e Modelagem de Kits de Produtos vs. Anúncios Comerciais Desacoplados | Composite Pattern (Composições N:M) | `56d4a7f`, `259a925`, `acb7f7f`, `c5981a0` | Substituído pela revisão (N:M) |
+| [ADR-010](design/adr-010-motor-inteligencia-financeira-precificacao.md) | Motor de Inteligência Financeira e Simulação de Margens Desacoplado do Catálogo Físico | Domain Service / Separação de Custos | `c2ae6bf`, `86a17d2` | Em vigor |
+| [ADR-011 (estado derivado)](design/adr-011-padrao-estado-derivado-status-consolidado-anuncios.md) | Padrão de Estado Derivado (*Derived State*) com Agregação de Status para Ciclo de Vida e Sincronização Dinâmica de Anúncios | — | `34f5b3f`, `a7463b4`, `fe29593` | Em vigor |
+| [ADR-011 (state)](design/substituidos/adr-011-padrao-state-maquina-estados-ciclo-anuncios.md) | Padrão Comportamental State (Máquina de Estados) para Ciclo de Vida e Sincronização Dinâmica de Anúncios | State Pattern (Finite State Machine) | `34f5b3f`, `a7463b4`, `fe29593` | Substituído pela revisão (Estado Derivado) |
+| [ADR-012](design/adr-012-mocking-modo-hibrido-feature-flags.md) | Camada de Mocking, Modo Híbrido e Feature Flags para Simulação de Ambiente e Alternância OAuth | Feature Toggle Pattern / Mocking | `1baa5b9`, `bee4786`, `745f074` | Em vigor |
+| [ADR-013 (segurança)](design/adr-013-seguranca-defensiva-apresentacao-governanca.md) | Segurança Defensiva na Camada de Apresentação, Prevenção de Information Leakage e Governança de Código | Hardening Anti-Leakage / AI Governance | `d58cc2e`, `7aa267f`, `5dedfaa`, `2a6a90a`, `a4b7c89` | Em vigor |
+| [ADR-014 (ergonomia)](design/adr-014-ergonomia-operacional-e-acessibilidade.md) | Ergonomia Operacional e Acessibilidade | Design System Acessível (WCAG 2.1) | Não citado no ADR | Em vigor |
+| [ADR-015 (service)](design/adr-015-extrair-service-da-view-anuncio-toggle-ignorar.md) | Extrair um Service da view AnuncioToggleIgnorarView | Domain Service Pattern / Separação de Camadas | `5511bdd` | Planejado: o service ainda não existe |
+| [ADR-016](design/adr-016-nao-adocao-padrao-mvvm-django-mvt.md) | Decisão de Não Adoção do Padrão MVVM (Uso Nativo de Django MVT) | MVVM (Não aplicado — MVT/HTMX) | Não citado no ADR | Em vigor |
+| [ADR-017](design/adr-017-adocao-padrao-adapter-conectores-e-mongodb.md) | Formalização do Padrão Adapter nos Conectores Externos e MongoDB | Adapter Pattern (Semi-implantado) | Não citado no ADR | Em implantação |
+| [ADR-018](design/adr-018-adocao-padrao-facade-orquestracao-servicos.md) | Formalização do Padrão Facade sobre a Camada de Serviços | Facade Pattern (Semi-implantado) | Não citado no ADR | Em implantação |
+| [ADR-019](design/adr-019-nao-adocao-padrao-decorator-gof-python.md) | Decisão de Não Adoção do Padrão Decorator (GoF) e Delimitação em Python | Decorator GoF (Não aplicado — Python/Django) | Não citado no ADR | Em vigor |
+| [ADR-020 (antigo 013b)](design/adr-020-blindagem-erros-camada-apresentacao.md) | Blindagem de Erros | Hardening Defensivo / Sanitização HTTP | `d58cc2e` | Em vigor |
+| [ADR-021 (antigo 014b)](design/adr-021-governanca-codigo-e-conformidade-ia.md) | Conformidade Acadêmica e Governança de Código (Uso Nível 2 de IA) | Diretrizes FATEC / Autoria Híbrida | `7aa267f` | Em vigor |
+| [ADR-022 (antigo 015b)](design/adr-022-ergonomia-operacional-temas-e-grid.md) | Arquitetura de Apresentação, Temas Visuais e Ergonomia Operacional | Client-Side Storage / Grid Responsivo | `5dedfaa`, `2a6a90a`, `a4b7c89` | Em vigor |
+
+**Numeração (27/12/2026):** cada número tem um só arquivo. As versões anteriores de 007, 009 e 011 estão em `design/substituidos/`, e os antigos 013b, 014b e 015b são os ADRs 020, 021 e 022 (DT-01). O teste do caderno (Doc ① §7.9) ainda não foi ativado: exige `IDD_DIR` no `settings.py` e a seção "3. Implementação", que os ADRs desta equipe não têm (usam "3. Alternativa Descartada", exigida pela disciplina).
+
+#### Conferência dos ADRs com os commits (27/12/2026)
+
+Comparados: os commits citados em cada ADR, o que eles alteraram e o código no `7d35b3a`. Todos os commits citados existem. O texto dos ADRs ainda **não foi corrigido** (DT-06, §3.4).
+
+| ADR | Divergência encontrada | Correção sugerida |
+| :--- | :--- | :--- |
+| ADR-004 | Cita a variável `FERNET_KEY`; o código usa `FIELD_ENCRYPTION_KEY` | Trocar o nome no texto |
+| ADR-005 | Atribui a criação de `BaseMarketplaceConnector` ao `2ec1349`; a classe nasceu no `f3d40a3` | Citar também o `f3d40a3` |
+| ADR-006 | O commit principal `06d7a33` faz a propagação, mas sem *signals*; eles entraram no `8284bc8` | Tornar o `8284bc8` o principal |
+| ADR-007 (trava de limite) | Hash da revisão ficou como `<hash>` | `ef0e726` |
+| ADR-009 (N:M) | Hash da revisão ficou como `<hash>`; `AnuncioComposicao` nasceu no `259a925`, não no `56d4a7f` | `4ba4f38` para a revisão |
+| ADR-010 | Atribui os campos de custo ao `c2ae6bf`; eles entraram no `86a17d2` | Citar só o `86a17d2` |
+| ADR-011 (estado derivado) | Hash da revisão ficou como `<hash>` | `06fb0f7` |
+| ADR-012 | Cita `apps/core/mockar_dados.py`, que nunca existiu | `apps/mockar_dados/` |
+| ADR-013 e ADR-020 | Citam `templates/500.html`, que nunca foi criado, e `core/tests.py`, hoje em `apps/core/tests.py` | Criar a página na etapa de código e corrigir o caminho |
+| ADR-014 (ergonomia) | Campo Commit em branco; o índice cita o `6313d49`, que só criou o `decisoes.md` | Candidatos: `5dedfaa`, `2a6a90a` e `a4b7c89` (os do ADR-022) |
+| ADR-015 (service) | Decisão planejada; a view ainda concentra a regra | Implementar ou manter como planejado |
+| ADR-016 a ADR-019 | Não citam hash | O texto entrou no `7d35b3a` |
+
+Nos demais (001, 002, 003 e 008), não apareceu divergência. A conferência cobre arquivos, nomes e origem do código; não substitui a revisão da regra de cada decisão.
+
+### 3.3. Decisões de produto (do responsável)
+
+Decisões menores, sem gatilho de ADR.
+
+| ID | Decisão | Data | Onde |
+| :-: | :--- | :-: | :--- |
+| DP-01 | Toda a documentação, inclusive `docs/` e os ADRs, fica em `idd_v3.4/projeto/` | 2026-12-27 | Doc ② §0.4 |
+| DP-02 | Nomes de documentos em minúsculas **só dentro da pasta IDD**. `AGENTS.md`, `README.md` (raiz e apps), `CONTRIBUTING.md`, `SECURITY.md` e `LICENSE` não fazem parte dela e mantêm o nome convencional (revisa a primeira versão desta decisão) | 2026-12-27 | Doc ① §0.4 |
+| DP-03 | LNLN só com o motor em Python; aviso de erro de digitação pelo servidor | 2026-12-27 | Doc ① §10.4 e §19.4 |
+| DP-04 | O destino de cada dependência (produção ou desenvolvimento) é decisão do usuário | 2026-12-27 | Doc ① §7.7 |
+| DP-05 | Preço vazio significa "a definir" | 2026-12-27 | RN-06 |
+| DP-06 | Preço abaixo do custo de aquisição exige confirmação deliberada, não só registro na auditoria | 2026-12-27 | RN-10 |
+| DP-07 | A matriz RBAC vale de fato em todos os módulos | 2026-12-27 | Doc ② §6.3 |
+| DP-08 | O `USUARIO` não vê a auditoria; os logs de sincronização, sim | 2026-12-27 | `regras_de_negocio.md` §3.3 |
+| DP-09 | **Só o `DEV` altera a matriz RBAC; o `ADMIN` consulta.** Motivo: ela é única para todas as lojas. Para dar o controle ao `ADMIN`, é necessário antes desenvolver o RBAC por tenant. **Alternativa preferida:** criar um novo nível de usuário, configurado pelo `DEV` | 2026-12-27 | Doc ② §6.3 (exceção ao Doc ① §17.4) |
+
+### 3.4. Decisões técnicas propostas pelo agente
+
+Propostas em 27/12/2026. **A DT-02 e a DT-03 estão no código; a DT-01 e a DT-05, na documentação. A DT-04 e a DT-06 são só propostas.** Cada uma só passa a regra vigente depois de aprovada pelo responsável, codificada e testada. Até lá, vale a coluna "Situação no código" do `regras_de_negocio.md` (§8).
+
+| ID | Decisão | Motivo | Falta fazer |
+| :-: | :--- | :--- | :--- |
+| DT-01 | **Aplicada (entrada #005).** Um número por ADR: revisões de 007, 009 e 011 ficam com o número, e as versões anteriores vão para `design/substituidos/`; 013b, 014b e 015b viram 020, 021 e 022 | O código já citava 007 e 011 com o sentido da revisão. Nenhum texto foi apagado | Ativar o teste do caderno |
+| DT-02 | **Aprovada e implementada (entrada #003), ampliada a todos os módulos.** `USUARIO` pode criar e editar produtos e categorias, só nos campos descritivos; as telas obedecem à matriz RBAC, dentro de um teto fixo | A tela da matriz salvava mudanças que o sistema ignorava | Nada no código |
+| DT-03 | **Aprovada e implementada (entrada #002).** Produto sem preço fica com o campo **vazio** ("a definir"), nunca zero, e não pode ser ativado, publicado nem sincronizado | Zero era ambíguo: servia de valor e de "não definido" | Nada. Preço irrisório é tratado pela RN-10 |
+| DT-04 | **Manter o usuário padrão do Django** (`auth.User`). Os campos de conta (2FA, senha temporária) ficam em um modelo ligado a ele | Já há migrações aplicadas e usuários gravados; trocar agora obrigaria toda a equipe a refazer o banco | Registrar em ADR, como exceção ao Doc ① §16.1 |
+| DT-05 | **Aplicada (entrada #005).** Numeração única de RF, RN e RNF no `regras_de_negocio.md`, que incorporou o `requisitos.md` | É a numeração citada no código | Atualizar os cartões do Taiga, se a equipe quiser |
+| DT-06 | **Divergências dos ADRs (§3.2):** corrigir só os fatos (hash, nome de variável, caminho), sem mudar a decisão | O ADR precisa apontar para o commit certo; a decisão é da equipe | Aplicar as correções da tabela |
+
+**Continua pendente, só o responsável decide:** o destino de cada dependência (DP-04) e os itens **[PREENCHER]** do `project_spec.md`.
+
+---
+
+## 4. Fundação técnica (marco M1)
+
+Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de domínio**. Marque com a entrada do §6 que concluiu cada um. **Neste projeto**, que já existia, cada item será conferido no código na próxima etapa; ☐ significa "ainda não conferido".
+
+| # | Item | Referência | Situação | Entrada |
+| :-: | :--- | :--- | :-: | :-: |
+| 1 | Usuário customizado (UUID e campos de conta) antes da primeira migração; Argon2id | Doc ① §10.4, §16.1 | ☐ | |
+| 2 | Baseline de settings; cookies `HttpOnly` (inclusive CSRF) e `__Host-` | Doc ① §12.3, §13.1 | ☐ | |
+| 3 | Cabeçalhos de segurança, CSP com nonce (Report-Only), ordem do `MIDDLEWARE`, CORS fechado | Anexo ①-A | ☐ | |
+| 4 | Kit de erros (400, 401, 403, 403 CSRF, 404, 429, 500) e `ERROS_DESTINO` | Doc ① §20.2, §20.5 | ☐ | |
+| 5 | `LoginObrigatorioMiddleware`; autorização declarada; ordem 401 → 403 → 404 | Doc ① §17.2, §17.7 | ☐ | |
+| 6 | `django-ratelimit` (falha fechada, helper de lockout, camadas do login e escopos da §19.4) e `core/rede.py` | Doc ① §19 | ☐ | |
+| 7 | Login → 2FA (todos os usuários) → troca obrigatória → home; expiração do login (`SessaoSeguraMiddleware`); helper `entrar()` para os testes | Doc ① §16.2, §16.5, §16.6, §16.8 | ☐ | |
+| 8 | Recuperação Modo A (`django-anymail`) e Modo B (senha temporária gerada na troca) | Doc ① §16.3, §16.7, §16.9 | ☐ | |
+| 9 | Validação Front × Back, `static/js/validacao.js` e helper de paridade | Doc ① §15.2, §15.8 | ☐ | |
+| 10 | Limites de entrada (`apps/core/limites.py`, *system check* `core.E002`) e `ler_zip_seguro` | Doc ① §15.4, §15.5 | ☐ | |
+| 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | ☐ | |
+| 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | ☐ | |
+| 13 | `TENANCY_MODE` declarado; ADR se não for `single` | Doc ① §10.6, §7.9 | ☐ | |
+| 14 | `projeto/design/` criado; teste do caderno passando | Doc ① §7.9 | ☐ | |
+| 15 | Antes do primeiro deploy público: CSP imposta, e-mail real (ou Modo A desabilitado), **A+** registrado no §2 | Anexo ①-A §8 | ☐ | |
+| 16 | LNLN: motor em `libs/lnln/`, `LNLN_CHAVE` própria, `tipos.json` versionado, `core/codigos.py` e `core/busca_codigo.py` | Doc ① §10.4, §19.4, §21.1 | ☐ | |
+
+---
+
+## 5. Modelo de entrada
+
+```markdown
+### [AAAA-MM-DD] #NNN — Título curto
+
+| Campo | Valor |
+| :--- | :--- |
+| Agente | Nome do agente e modelo / pessoa |
+| Solicitação | O que foi pedido, em uma ou duas linhas |
+| RF / RN | Ex.: RF-026 · RN-026.10 |
+| ADR | Criado, revisto ou citado (ex.: ADR-004, novo), ou "nenhum" |
+| Arquivos | Criados / alterados / removidos |
+| Migrações / Dependências | Nomes, ou "nenhuma". Para cada dependência: arquivo (`requirements.txt` ou `requirements.dev.txt`) e quem decidiu |
+| Segurança | Itens afetados (segregação, paridade, limites, cookies, cabeçalhos, erros), ou "nenhum" |
+| Testes | Comando e resultado |
+| Branch / Commit | `tipo/descricao` / hash curto, ou `Pendente — motivo` |
+| PR / Merge | Link e merge, ou `Pendente — motivo` |
+
+**Resumo:** ...
+
+**Pendências e próximo passo:** ...
+```
+
+---
+
+## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #005 — Requisitos e ADRs unificados; AGENTS.md e backlog
+
+| Campo | Conteúdo |
+| :--- | :--- |
+| Pedido | Unificar o que só tinha sido transferido; voltar o `AGENTS.md` para maiúsculas; levar o `backlog/` para a pasta IDD |
+| Arquivos | **Incorporado e removido:** `requisitos.md` → `regras_de_negocio.md` §8 e §9. **Movidos:** `backlog/` → `projeto/backlog/`; três ADRs → `design/substituidos/`. **Renomeados:** `agents.md` → `AGENTS.md`; ADRs 013b, 014b e 015b → 020, 021 e 022. **Removida:** a pasta `Demonstração do Fluxo da Branch…` da raiz, com os 8 arquivos idênticos aos de `projeto/backlog/`. **Alterados:** índice de ADRs, `decisoes.md`, `arquitetura.md`, `historico_git_marco1.md`, `project_spec.md`, `README.md` e, no padrão, Doc ① §0.4 e Doc ③ |
+| Decisões | DP-02 revista; DT-01 e DT-05 aplicadas |
+| Achados | A RN-05 não bloqueia saldo negativo, e os dois serviços de baixa tratam o caso de formas diferentes. A RN-11 não está implementada, e a RN-12 está parcial (`regras_de_negocio.md` §8) |
+| Código | Nenhuma alteração |
+
+### [2026-12-27] #004 — Só o DEV altera a matriz RBAC
+
+- **Pedido:** restringir a edição ao `DEV`, registrar o motivo e a condição para uma futura abertura ao `ADMIN`; manter a auditoria negada ao `USUARIO`.
+- **Feito:** o servidor recusa (403) qualquer alteração que não venha do `DEV`; a tela do `ADMIN` fica em modo de consulta, com aviso. Decisões DP-08 e DP-09.
+- **Se uma loja precisar de outras permissões:** criar um novo nível de usuário, configurado pelo `DEV`. O RBAC por tenant só é necessário se o `ADMIN` tiver de controlar a matriz (Doc ② §6.3).
+- **Arquivos:** `apps/accounts/{rbac,views}.py`, `templates/accounts/matriz_rbac.html`, testes de `accounts` e documentação.
+- **Banco local:** religados o cadastro de produtos (`USUARIO`), a atribuição de perfis e a redefinição de senha (`ADMIN`); sem diferença para o padrão.
+- **Registro:** estado de cada permissão por perfil no Doc ② §6.3.
+- **Migrações:** nenhuma.
+- **Testes:** suíte completa com 241 aprovados, nas mesmas condições da #003. Não conferido no navegador.
+- **Commit:** pendente, aguarda o responsável.
+
+### [2026-12-27] #003 — Matriz RBAC aplicada em todos os módulos
+
+- **Pedido:** listar as permissões gravadas e corrigir a matriz, que quase nenhuma tela consultava.
+- **Feito:**
+  - catálogo, anúncios, pedidos, marketplaces, financeiro, usuários e tema conferem a matriz no servidor; menus, cartões e botões seguem a mesma decisão;
+  - teto fixo por funcionalidade (Doc ② §6.3), aplicado na leitura e na gravação;
+  - padrões alinhados às regras: `USUARIO` cadastra e edita produtos e categorias e vê logs de integração; lojas, só DEV; auditoria também para `SUPERVISOR`, que já tinha esse acesso;
+  - troca de tema e vínculo de anúncio ao produto passaram a exigir permissão;
+  - falha ao ler a matriz nega o acesso.
+- **Arquivos:** `apps/accounts/{rbac,views,context_processors}.py`, `apps/tenancy/{permissions,views}.py`, views de `catalogo`, `anuncios`, `pedidos`, `marketplaces`, `financeiro` e `site`, forms de `catalogo` e `anuncios`, `hub/settings.py` e templates.
+- **Migrações:** nenhuma. Regras já gravadas em cada banco não foram alteradas e **passam a valer**: conferir a tela da matriz em cada ambiente.
+- **Testes:** `apps/accounts/test_matriz.py` (16) e suíte completa com 238 aprovados, com o host do ngrok liberado e hash de senha rápido só na execução local. `ruff`, cabeçalho de IA e `makemigrations --check` sem pendências. Não conferido no navegador.
+- **Pendente:** limites conhecidos do Doc ② §6.3.
+- **Commit:** pendente, aguarda o responsável.
+
+### [2026-12-27] #002 — Preço "a definir" e confirmação de preço abaixo do custo
+
+| Campo | Valor |
+| :--- | :--- |
+| Agente | Claude Code (Opus 5.6) |
+| Solicitação | Preço vazio no lugar do zero ambíguo, com bloqueios; advertência e confirmação deliberada para preço abaixo do custo de aquisição |
+| RF / RN | RF-03, RF-04, RF-05 · RN-06 (ajustada), RN-10 (nova) |
+| ADR | Nenhum novo; mantém o ADR-002 (validação no model) |
+| Arquivos | `apps/catalogo/` (models, forms, views, `test_preco.py`), `apps/marketplaces/` (enums e conectores), `apps/anuncios/` (services, signals, views), `apps/financeiro/views.py`, `apps/site/context_processors.py`, `templates/catalogo/` |
+| Migrações / Dependências | `catalogo` 0006 a 0008 e `marketplaces` 0011 (inclui eventos que estavam sem migração). Nenhuma dependência |
+| Segurança | Validação no servidor e no banco; os conectores deixaram de usar R$ 100,00 quando faltava preço |
+| Testes | `pytest`: 222 testes, todos passaram (com o host do ngrok no `ALLOWED_HOSTS`); 19 são novos |
+| Branch / Commit | `chore/padrao-django-v3-4-e-lnln` / Pendente — aguarda pedido do responsável |
+| PR / Merge | Pendente — aguarda pedido do responsável |
+
+**Resumo:** produto com preço zero ou negativo passa a ter preço vazio na migração, e o que estava ativo sem preço volta para rascunho.
+
+**Pendências e próximo passo:** aplicar as migrações em cada ambiente; decidir se a RN-10 deve valer também ao publicar um anúncio.
+
+### [2026-12-27] #001 — Adoção do padrão v3.4 na documentação
+
+| Campo | Valor |
+| :--- | :--- |
+| Agente | Claude Code (Opus 5.6) |
+| Solicitação | Mesclar os documentos da raiz com o padrão v3.4, mover toda a documentação para `idd_v3.4/` e deixar o código para a etapa seguinte |
+| RF / RN | — |
+| ADR | Nenhum novo; ADRs 001 a 019 movidos, sem mudança nas decisões |
+| Arquivos | **Criados:** `idd_v3.4/`, `AGENTS.md`. **Movidos:** `docs/`, regras de negócio, plano financeiro e material do Mercado Livre. **Removidos:** `AGENT_INSTRUCTIONS_DJANGO.md`, `DEV_ENVIRONMENT_GUIDELINES.txt` e `PROJECT_SPEC.md` (modelos v3.1, sem conteúdo do projeto) e a cópia duplicada do material do Mercado Livre. **Alterados:** `README.md`, `CONTRIBUTING.md`, `pyproject.toml`, `pytest.ini`, docstring de `apps/accounts/models.py` |
+| Migrações / Dependências | Nenhuma |
+| Segurança | Nenhum item alterado |
+| Testes | `pytest`: 203 testes, 200 passaram e 3 falharam (`ProxyReverseAndNgrokHttpsUrlTestCase`), porque o `ALLOWED_HOSTS` do `.env` local não inclui o host do ngrok; com ele, passam. `check` sem erros. `makemigrations --check` acusa mudanças anteriores em `catalogo` e `marketplaces` |
+| Branch / Commit | `chore/padrao-django-v3-4-e-lnln` / Pendente — aguarda revisão do responsável |
+| PR / Merge | Pendente — aguarda pedido do responsável |
+
+**Resumo:** a documentação passa a ter um lugar único. O `project_spec.md` foi preenchido a partir das regras, dos requisitos, dos ADRs e do código; o que depende da equipe continua como **[PREENCHER]**. Ruff, pytest e cobertura ignoram `idd_v*`, porque o motor do LNLN é copiado sem alteração.
+
+**Pendências e próximo passo:** aprovar e aplicar as propostas do §3.4; depois, dependências separadas, limites de tentativas, IP por função única, LNLN e migrações.
+
+---
+
+## 7. Histórico de commits anterior a este registro
+
+Todos os 199 commits do `main`, do início até o `7d35b3a` (22/11/2026): 139 de trabalho e 60 de merge. Depois do `7d35b3a`, cada alteração tem entrada própria no §6.
+
+- **Origem:** extraído do Git. A descrição é a mensagem original do commit.
+- **Áreas:** apps ou pastas alteradas.
+- **ADR:** decisões que citam o commit como implementação. "texto" indica que o commit criou ou alterou o arquivo do ADR.
+- **Autor e conteúdo:** `git show <commit>`.
+
+### 7.1. Commits de trabalho
+
+| Commit | Data | Descrição | Áreas | ADR |
+| :-: | :-: | :--- | :--- | :--- |
+| `bd95027` | 2026-08-15 | Initial commit | raiz | — |
+| `ada3056` | 2026-08-15 | Update README.md | raiz | — |
+| `0814f50` | 2026-08-16 | :books: docs ADR-001 | docs | texto: ADR-001 |
+| `04d3422` | 2026-08-16 | :books: Rename File | docs | ADR-001 |
+| `32488ad` | 2026-08-16 | :books: Adicionando codigo de commit ao doc | docs | texto: ADR-001 |
+| `4a4bbda` | 2026-08-25 | :books: ADR-002 | docs | ADR-002; texto: ADR-001 |
+| `687364b` | 2026-08-25 | :books: ADR-002 | docs | — |
+| `f555854` | 2026-08-25 | :books: ADR-002 | docs | — |
+| `5823a34` | 2026-08-31 | chore(core): configurar arquitetura inicial do django, ambiente e especificacoes | hub, raiz | ADR-001 |
+| `f49ce26` | 2026-08-31 | feat(core): implementar cadastro e gestao multi-tenant de lojas com rbac | core, hub, raiz, templates | ADR-003 |
+| `9eed224` | 2026-08-31 | feat(core): implementar gestao de usuarios com rbac e log de auditoria | core, templates | — |
+| `c2ae6bf` | 2026-08-31 | feat: implementacao do modulo de cadastro de produtos e categorias (RF-03) com isolamento multi-tenant e RBAC granular | core, templates | ADR-002, ADR-003, ADR-010 |
+| `eb07bba` | 2026-08-31 | feat(integracao): sincronizacao de precos com mercado livre, operacao em lote e gestao de credenciais (RF-05) | core, raiz, templates | — |
+| `9de4a56` | 2026-08-31 | feat: implementa webhook de vendas do Mercado Livre e baixa de estoque (RF-06 / RF-07) | core, templates | — |
+| `06d7a33` | 2026-08-31 | feat(estoque): implementa broadcast multi-canal com clamping e politica de canal de origem (RF-08) | core | ADR-006 |
+| `d58cc2e` | 2026-08-31 | feat(templates): adiciona template customizado templates/404.html e testes | core, hub, templates | ADR-013 (blindagem), ADR-013 (segurança) |
+| `7aa267f` | 2026-08-31 | fix(code-standard): introduz cabecalho obrigatorio de atribuicao de I.A. nos arquivos fontes | core, hub, raiz, scripts, templates | ADR-013 (segurança), ADR-014 (governança) |
+| `5dedfaa` | 2026-08-31 | feat(ui): adiciona suporte a 4 temas (padrao, claro, escuro e sistema) com persistencia local | templates | ADR-013 (segurança), ADR-015 (ergonomia) |
+| `86a17d2` | 2026-08-31 | feat(financial): implementa motor de inteligencia financeira e simulador de promocoes | core, raiz, templates | ADR-010 |
+| `f3d40a3` | 2026-09-02 | refactor(architecture): modulariza apps, adiciona modulo marketplaces expansivel e controle por tenant | apps, catalogo, core, financeiro, hub +5 | — |
+| `1baa5b9` | 2026-09-02 | feat(mockar_dados): adiciona modulo isolado de mock de dados e injecao de credenciais em modo debug | hub, mockar_dados, raiz, templates, tenancy | ADR-012 |
+| `56d4a7f` | 2026-09-02 | feat(anuncios): implementa publicacao de anuncios em marketplaces (RF-04) | catalogo, marketplaces, templates | ADR-009 (N:M), ADR-009 (composite) |
+| `ec569dc` | 2026-09-04 | feat(meli): implementar fluxo oauth2 real e criptografia fernet no banco | hub, marketplaces, raiz, templates | ADR-004 |
+| `bee4786` | 2026-09-04 | feat(mock): implementar flag de alternancia para simulacao oauth e regras de reconexao | hub, marketplaces, mockar_dados, raiz, templates | ADR-012 |
+| `745f074` | 2026-09-05 | fix(marketplaces): bloquear duplicidade de conexao, travar edicao de canal/loja e carregar credenciais dev via .env | hub, marketplaces, mockar_dados, raiz, templates +1 | ADR-012 |
+| `0102775` | 2026-09-06 | docs: atualiza modelo de variaveis no .env.example | raiz | — |
+| `2ec1349` | 2026-09-06 | feat(meli): implementa strategy/adapter oauth, auto-refresh com lock pessimista, csrf state e validacao ativa | hub, marketplaces, raiz | ADR-005, ADR-008 |
+| `3ffe72c` | 2026-09-06 | fix(meli): aprimora rastreamento de conta e tratamento de conflito na reconexao oauth | marketplaces | — |
+| `259a925` | 2026-09-06 | feat(anuncios): finaliza Fase 1 de importação de anúncios Mercado Livre com suporte a kits e correção no items/bulk | anuncios, hub, marketplaces, material, raiz +1 | ADR-009 (N:M), ADR-009 (composite) |
+| `8284bc8` | 2026-09-06 | feat(anuncios): implementa Fase 2 de sincronizacao segura de estoque e preco com circuit breaker e signals | anuncios, marketplaces | ADR-005, ADR-006, ADR-007 (circuit breaker), ADR-007 (trava de limite) |
+| `acb7f7f` | 2026-09-07 | fix(catalogo): corrige listagem de anuncios vinculados via composicao no detalhe do produto | anuncios, catalogo, templates | ADR-009 (N:M), ADR-009 (composite) |
+| `97eb1af` | 2026-09-07 | feat(estoque): implementa listagem de anuncios por composicao e baixa/ajuste manual de estoque interativo | anuncios | — |
+| `63d516f` | 2026-09-07 | feat(webhooks): implementa endpoint nativo Mercado Livre com idempotencia estrita e baixa atomica de estoque | marketplaces | ADR-008 |
+| `e792dbb` | 2026-09-07 | fix(catalogo): refina sincronizacao com confirmacao modal, controle de pendencias e historico unificado | anuncios, catalogo, templates | ADR-007 (circuit breaker), ADR-007 (trava de limite) |
+| `ada84d3` | 2026-09-07 | docs: adiciona demonstracao do fluxo da branch e evidencias de testes manuais | material | — |
+| `34f5b3f` | 2026-09-07 | feat(anuncios): ciclo formal de sincronizacao com selecao dinamica, consistencia no produto e historico | anuncios, catalogo, raiz, templates | ADR-011 (estado derivado), ADR-011 (state) |
+| `a7463b4` | 2026-09-07 | fix(catalogo,anuncios): centraliza sincronizacao global, duplo historico com sku e correcao nos modais de estoque | anuncios, catalogo, templates | ADR-011 (estado derivado), ADR-011 (state) |
+| `fe29593` | 2026-09-07 | fix(catalogo,anuncios): reabre pendencia de sync sob alteracao fisica, badge acumulativo e decisao estrita em lote | anuncios, catalogo, templates | ADR-006, ADR-011 (estado derivado), ADR-011 (state) |
+| `c5981a0` | 2026-09-10 | fix(anuncios): blindagem de delecao incorreta de composicao, auditoria com snapshots e alerta de produto sem vinculo | anuncios, catalogo, templates | ADR-009 (N:M), ADR-009 (composite) |
+| `9599406` | 2026-09-11 | fix/webhook-vendas-quantidade-e-auto-sync | anuncios, marketplaces, pedidos | — |
+| `60179f5` | 2026-09-12 | fix(marketplaces): blinda resolucao de tenant no webhook, corrige idempotencia por PedidoVenda e persiste vendas com vinculo pendente | marketplaces, pedidos, templates | ADR-008 |
+| `37c8a66` | 2026-09-12 | fix(marketplaces): trata campos nulos com safe_decimal e safe_int na ingestao do webhook meli | marketplaces, pedidos | — |
+| `9faf0ac` | 2026-09-12 | fix(pedidos): registra historico de alteracao de estoque na baixa de venda e remove tags tecnicas rn05 da ui | catalogo, marketplaces, pedidos, templates | ADR-008 |
+| `2a6a90a` | 2026-09-13 | fix(ui): ajusta responsividade da navbar e elimina overflow horizontal | templates | ADR-013 (segurança), ADR-015 (ergonomia) |
+| `a4b7c89` | 2026-09-13 | feat(ui): ordenar navbar sequencial pós-logs e reestruturar layout da home em grid 4x2 | templates | ADR-013 (segurança), ADR-015 (ergonomia) |
+| `476a938` | 2026-09-13 | feat(security): implementar criptografia fernet, modo hibrido e webhook segmentado por uuid | core, marketplaces, templates | ADR-004 |
+| `9801a56` | 2026-09-13 | fix(security): reconhecer https sob proxy reverso ngrok e forcar https em redirect uri e webhooks | hub, marketplaces, templates | — |
+| `bbba189` | 2026-09-13 | refactor(security): tornar resolucao de scheme estritamente dinamica via request.is_secure | marketplaces, templates | — |
+| `9ec45ff` | 2026-09-13 | refactor(security): remover bloqueio temporal anti-replay mantendo validacao estrita de hmac | marketplaces | — |
+| `f09fd98` | 2026-09-14 | refactor(ui): remover exibicao de topicos do bloco de webhooks no formulario de conexao | marketplaces, templates | — |
+| `16bf6fe` | 2026-09-14 | chore(config): consolidar ajustes de ambiente e templates de conexao | backlog, material, raiz | — |
+| `b67fb87` | 2026-09-17 | docs(design): consolidar caderno com ADRs 001 a 013, tabelas e historico de branches | docs | texto: 13 ADRs |
+| `9c51165` | 2026-09-19 | docs(env): atualizar placeholders no .env.example | raiz | — |
+| `3b8124f` | 2026-09-20 | feat(concorrencia): implementar testes praticos com interface grafica para lock pessimista e double-checked locking | core, hub, templates | — |
+| `f587e89` | 2026-09-20 | feat(concorrencia): expandir para 3 requisicoes simultaneas com medicao real de tempo de bloqueio e correcao de layout | core, templates | — |
+| `4a69f06` | 2026-09-20 | feat(testes): modularizar laboratório com hub intermediário, views dedicadas, trava de 0 a 10.000 ms, auditoria em HistoricoPreco e RBAC DEV-only | core, hub, templates | — |
+| `3adb74b` | 2026-09-20 | fix(catalogo): permitir criacao manual de anuncios e composicoes multiproduto | anuncios, marketplaces, pedidos, templates | — |
+| `d94d357` | 2026-09-20 | fix(anuncios): restringir composicao estritamente a produtos da loja mesmo para DEV | anuncios, templates | — |
+| `c05e97c` | 2026-09-20 | docs(adr): adicionar documento de defesa da arquitetura e justificativa dos adrs | docs | — |
+| `30900ca` | 2026-09-22 | docs(marketplace): adiciona comentarios de codigo para conclusao do marco 1 | anuncios, catalogo, core, financeiro, hub +5 | — |
+| `4305dad` | 2026-10-02 | docs(specs): atualizar agent_instructions_django v3.1 e project_spec v2.1 | raiz | — |
+| `7e5b69f` | 2026-10-02 | refactor(tenancy): implementar contrato neutro get_tenant no core e suporte tenancy_mode | core | — |
+| `200068f` | 2026-10-02 | feat(accounts): registrar permissoes reservadas do rbac e ajustar ordem do dom no login | accounts, templates | — |
+| `f79818a` | 2026-10-02 | feat(site): implementar app site com motor de temas wcag, endpoint tema.css e visibilidade publica | hub, site, templates | — |
+| `8f8895c` | 2026-10-02 | refactor(templates): transformar base.html em casca fina e desacoplar base.css com integridade sri | static, templates | — |
+| `f657537` | 2026-10-02 | docs(apps): adicionar readme individual para todos os modulos sob apps | anuncios, catalogo, core, financeiro, marketplaces +3 | — |
+| `6b9d790` | 2026-10-02 | fix(templates): restaurar marcador de texto (LoginDebug=True) para compatibilidade de testes | templates | — |
+| `738ce5a` | 2026-10-02 | fix(navbar): restaurar navegacao completa operacional e desativar bloqueios de contraste | site, static, templates | — |
+| `d52a9e6` | 2026-10-02 | fix(theme): restaurar estaticos do admin, opacidade da navbar e integrar os 10 modelos de tema | hub, site, static, templates | — |
+| `472eeb7` | 2026-10-02 | fix(theme): sincronizar paletas e pickers no T10 e implementar inversao clara/escura dinamica | site, static, templates | — |
+| `e295761` | 2026-10-02 | feat(rbac): adicionar dropdown gestao de identidade e matriz rbac com toggles | accounts, hub, marketplaces, site, templates +1 | — |
+| `a70f918` | 2026-10-03 | refactor(rbac): simplificar nomenclatura dos papeis rbac na matriz e usuarios | accounts, templates, tenancy | — |
+| `68e718f` | 2026-10-03 | refactor(security): migrar rotas de recursos para uuid mitigando idor e bola | anuncios, catalogo, core, marketplaces, pedidos +2 | — |
+| `7daeb5f` | 2026-10-03 | fix(tenancy): blindar template de listagem contra usuarios sem perfil ou public_id | templates, tenancy | — |
+| `f27834c` | 2026-10-04 | feat(navigation): expandir menus precificacao e logs com gestao de taxas e auditoria | accounts, financeiro, marketplaces, raiz, site +1 | — |
+| `4ba4f38` | 2026-10-12 | docs(adr-009): reclassifica composicao de anuncios como relacionamento N:M (BOM de um nivel), nao Composite GoF recursivo | docs | texto: ADR-009 |
+| `8855188` | 2026-10-12 | chore: remover arquivos residuais Zone.Identifier incompativeis com Windows | material | — |
+| `b940869` | 2026-10-13 | fix(sprint-2): correcao de vulnerabilidades de seguranca, rotas RTM e interface financeira | catalogo, docs, financeiro, hub, marketplaces +4 | texto: 5 ADRs |
+| `ef0e726` | 2026-10-13 | docs(adr-007): documenta ADR-007 e adequa comentarios de Circuit Breaker para Trava de Limite (Guardrail) | anuncios, docs | texto: ADR-007 |
+| `06fb0f7` | 2026-10-13 | docs(adr-011): documenta ADR-011 e adequa comentarios de State para Estado Derivado (Derived State) | anuncios, catalogo, docs, marketplaces | texto: ADR-011 |
+| `061ce82` | 2026-10-14 | test(hub): adiciona suite de testes do modulo raiz hub com validacao de settings e rotas | hub | — |
+| `b1fb32c` | 2026-10-25 | chore(cleanup): remove arquivos de metadata zone identifier | material | — |
+| `5fddb2c` | 2026-10-25 | chore(compliance): aplica cabecalhos de atribuicao de IA e adequa live audit | accounts, anuncios, core, pedidos, scripts +2 | — |
+| `cc78e86` | 2026-10-25 | docs(audit): adiciona relatorio em PDF de conformidade com o template web3 | docs, raiz, scripts | — |
+| `5511bdd` | 2026-10-25 | docs(adr-014): documentar decisao de extracao de service da view AnuncioToggleIgnorarView | docs | ADR-015 (service); texto: ADR-014 |
+| `e2ec6d7` | 2026-10-25 | chore(config): alinhar .gitignore ao template oficial da FATEC e reforcar blindagem [US-36] | raiz | — |
+| `bd692f1` | 2026-10-25 | docs(config): padronizar .env.example conforme template oficial da FATEC e sanitizar variaveis [US-35] | raiz | — |
+| `0926350` | 2026-10-25 | docs(governance): adicionar arquivo LICENSE no formato MIT institucional FATEC [US-19] | raiz | — |
+| `42b1435` | 2026-10-25 | docs(license): preencher nome do projeto e integrantes da equipe no LICENSE | raiz | — |
+| `6073a39` | 2026-10-25 | docs(security): adicionar politica formal de seguranca e resposta a incidentes [US-18] | raiz | — |
+| `f036c3e` | 2026-10-25 | docs(security): preencher contatos institucionais de seguranca da equipe e docente | raiz | — |
+| `106c44d` | 2026-10-25 | docs(governance): criar contrato de colaboracao e regras de PR em CONTRIBUTING.md [US-17] | raiz | — |
+| `faa065f` | 2026-10-25 | docs(scrum): preencher matriz de papeis rotativos da equipe por sprint | raiz | — |
+| `56aa96c` | 2026-10-25 | ci(dependabot): configurar varredura automatica semanal de dependencias [US-22] | CI | — |
+| `4473ce9` | 2026-10-25 | ci(dependabot): adicionar MrSautchuk como reviewer e atualizar papeis scrum | CI, raiz | — |
+| `091894b` | 2026-10-25 | ci(security): configurar workflow de deteccao de segredos via Gitleaks [US-21] | CI | — |
+| `5ef64b6` | 2026-10-25 | ci(workflow): configurar pipeline automatizada de integracao continua ci.yml [US-20] | CI | — |
+| `7c5f913` | 2026-10-25 | docs(readme): reestruturar README.md conforme padrao oficial da FATEC Web III [US-23] | raiz | — |
+| `f276dbd` | 2026-10-25 | docs(arquitetura): documentar arquitetura C4 e bounded contexts do Hub Central [US-24] | docs | — |
+| `44d45cd` | 2026-10-25 | docs(requisitos): catalogar requisitos funcionais, regras de negocio e RNFs [US-25] | docs | — |
+| `6313d49` | 2026-10-25 | docs(decisoes): consolidar indice de decisoes de arquitetura ADR-001 a ADR-014 [US-26] | docs | — |
+| `afb0d40` | 2026-10-25 | docs(manual): criar manual de operacao e guia do usuario do Hub Central [US-27] | docs | — |
+| `962a897` | 2026-10-25 | feat(api): configurar Django REST Framework, SimpleJWT e CORS [US-28] | hub, raiz | — |
+| `25b3e52` | 2026-10-25 | feat(api): configurar documentacao interativa Swagger e OpenAPI via drf-spectacular [US-29] | hub, raiz | — |
+| `c743f70` | 2026-10-25 | feat(nosql): integrar driver pymongo e helper gracioso para MongoDB Atlas [US-30] | core, hub, raiz | — |
+| `6459abc` | 2026-10-25 | feat(deploy): configurar dependencias de producao gunicorn, whitenoise e dj-database-url [US-31] | hub, raiz | — |
+| `3062451` | 2026-10-25 | chore(linter): configurar Ruff linter e formatador via pyproject.toml [US-32] | raiz | — |
+| `fcc626b` | 2026-10-25 | test(pytest): configurar runner pytest e arquivo pytest.ini [US-33] | raiz | — |
+| `1d39116` | 2026-10-25 | test(coverage): adicionar pytest-cov e configurar trava de cobertura minima de 40% [US-34] | raiz | — |
+| `7181162` | 2026-10-25 | docs(gov): alinhar organizacao parceira no README e harmonizar matriz scrum no CONTRIBUTING | raiz | — |
+| `37088d3` | 2026-10-25 | docs(scrum): ajustar matriz de papeis scrum conforme designacoes exatas da equipe [US-17] | raiz | — |
+| `33d1052` | 2026-10-25 | docs(scrum): consolidar papeis rotativos da equipe e agradecimentos finais | raiz | — |
+| `6ea5157` | 2026-10-25 | fix(ci): ignorar falsos positivos no gitleaks e ajustar staticfiles storage nos testes | CI, hub, raiz | — |
+| `0893e33` | 2026-10-26 | ci: bump actions/setup-python from 5 to 7 | CI | — |
+| `439edd5` | 2026-10-26 | ci: bump actions/checkout from 4 to 7 | CI | — |
+| `5ba1f67` | 2026-10-26 | deps(deps): bump urllib3 from 2.7.0 to 2.8.0 | raiz | — |
+| `bfb34bc` | 2026-10-26 | deps(deps): update django-cors-headers requirement | raiz | — |
+| `3b39fe8` | 2026-10-26 | deps(deps): update pytest-cov requirement from >=5.0.0 to >=7.1.0 | raiz | — |
+| `690e124` | 2026-10-26 | deps(deps): update whitenoise requirement from >=6.6.0 to >=6.12.0 | raiz | — |
+| `5705377` | 2026-10-26 | deps(deps): update dj-database-url requirement from >=2.1.0 to >=3.1.2 | raiz | — |
+| `187c978` | 2026-10-25 | fix(security): executar binario open-source do gitleaks compativel com organizacao | CI, raiz | — |
+| `e5e3d7e` | 2026-10-25 | chore(docs): remover PDFs de especificacoes de conformidade do template e scripts associados | docs, raiz, scripts | — |
+| `190a227` | 2026-10-26 | deps(deps): bump cryptography from 50.0.1 to 50.0.2 | raiz | — |
+| `406990d` | 2026-10-28 | docs(design): restaurar ADR-013 na tabela do README | docs | — |
+| `0d9fa46` | 2026-10-28 | deps(deps): bump django from 6.1 to 6.1.2 | raiz | — |
+| `3cad4d3` | 2026-10-28 | docs(adr): desmembrar e adicionar ADR-013, ADR-014 e ADR-015 | docs | texto: ADR-013, ADR-014, ADR-015 |
+| `2c3fc2a` | 2026-11-02 | deps(deps): update ruff requirement from >=0.5.0 to >=0.17.3 | raiz | — |
+| `67d67e6` | 2026-11-02 | deps(deps): update pytest requirement from >=8.0.0 to >=9.2.0 | raiz | — |
+| `a344aab` | 2026-11-02 | deps(deps): bump pycparser from 3.0 to 3.12 | raiz | — |
+| `8b51154` | 2026-11-02 | deps(deps): bump pycparser from 3.0 to 3.12 | raiz | — |
+| `b541744` | 2026-11-02 | deps(deps): update drf-spectacular requirement from >=0.27.0 to >=0.30.0 | raiz | — |
+| `5c06df8` | 2026-11-02 | deps(deps): update gunicorn requirement from >=21.2.0 to >=26.2.0 | raiz | — |
+| `72c9c1d` | 2026-11-02 | deps(deps): bump idna from 3.19 to 3.20 | raiz | — |
+| `a715b92` | 2026-11-02 | deps(deps): bump markupsafe from 3.0.3 to 3.0.4 | raiz | — |
+| `ac846f5` | 2026-11-02 | deps(deps): update django-filter requirement from >=24.0 to >=26.2 | raiz | — |
+| `23cef30` | 2026-11-02 | deps(deps): bump idna from 3.19 to 3.20 | raiz | — |
+| `56a7d82` | 2026-11-05 | feat(ui): atualizar templates HTML, dashboard administrativo FOKUS, login e navegacao SPA | catalogo, site, static, templates, tenancy | — |
+| `6bd6c05` | 2026-11-22 | fix(merge): corrigir regressões de UI/RBAC e RaizView após merge da branch davidson | site, templates | — |
+| `7d35b3a` | 2026-11-22 | docs(adr): adicionar ADRs 016 a 019 para MVVM, Adapter, Facade e Decorator | docs | texto: ADR-016, ADR-017, ADR-018, ADR-019 |
+
+### 7.2. Commits de merge
+
+| Commit | Data | Descrição |
+| :-: | :-: | :--- |
+| `930e8b4` | 2026-08-16 | Merge branch 'main' into docs/adr-001 |
+| `a4eec7d` | 2026-08-16 | Merge pull request #1 from MrSautchuk/docs/adr-001 |
+| `a5a817f` | 2026-09-24 | Merge pull request #1 from web3-fatec-olimpia-2026-2/docs/hub-central-marketplace-codigo-comentado-conclusao-marco1 |
+| `038713b` | 2026-09-26 | Merge pull request #1 from osnrjr/docs/hub-central-marketplace-codigo-comentado-conclusao-marco1 |
+| `75e592f` | 2026-09-26 | Merge pull request #5 from MrSautchuk/docs/hub-central-marketplace-codigo-comentado-conclusao-marco1 |
+| `ef233e1` | 2026-10-02 | Merge pull request #2 from osnrjr/refactor/arquitetura-expandida |
+| `f43c410` | 2026-10-02 | Merge pull request #6 from MrSautchuk/refactor/arquitetura-expandida |
+| `3166631` | 2026-10-02 | Merge pull request #2 from web3-fatec-olimpia-2026-2/refactor/arquitetura-expandida |
+| `ab7a967` | 2026-10-03 | Merge pull request #3 from osnrjr/refactor/arquitetura-expandida |
+| `2463279` | 2026-10-03 | Merge pull request #7 from MrSautchuk/refactor/arquitetura-expandida |
+| `7623981` | 2026-10-03 | Merge pull request #3 from web3-fatec-olimpia-2026-2/refactor/arquitetura-expandida |
+| `f74f954` | 2026-10-03 | Merge pull request #4 from osnrjr/refactor/arquitetura-expandida |
+| `793bdf8` | 2026-10-03 | Merge pull request #8 from MrSautchuk/refactor/arquitetura-expandida |
+| `231ee49` | 2026-10-03 | Merge pull request #4 from web3-fatec-olimpia-2026-2/refactor/arquitetura-expandida |
+| `cffe850` | 2026-10-03 | Merge pull request #5 from osnrjr/refactor/rotas-uuid-mitigacao-idor-bola |
+| `1a357f5` | 2026-10-03 | Merge pull request #9 from MrSautchuk/refactor/rotas-uuid-mitigacao-idor-bola |
+| `160b8d0` | 2026-10-03 | Merge pull request #5 from web3-fatec-olimpia-2026-2/refactor/rotas-uuid-mitigacao-idor-bola |
+| `3731782` | 2026-10-03 | Merge pull request #6 from osnrjr/refactor/rotas-uuid-mitigacao-idor-bola |
+| `95f8e6e` | 2026-10-03 | Merge pull request #10 from MrSautchuk/refactor/rotas-uuid-mitigacao-idor-bola |
+| `31b0d43` | 2026-10-03 | Merge pull request #6 from web3-fatec-olimpia-2026-2/refactor/rotas-uuid-mitigacao-idor-bola |
+| `c748310` | 2026-10-04 | Merge pull request #7 from osnrjr/refactor/configuracoes-log-e-parametros-de-precificacao |
+| `afef65d` | 2026-10-04 | Merge pull request #11 from MrSautchuk/refactor/configuracoes-log-e-parametros-de-precificacao |
+| `b6b7550` | 2026-10-04 | Merge pull request #7 from web3-fatec-olimpia-2026-2/refactor/configuracoes-log-e-parametros-de-precificacao |
+| `38fed7a` | 2026-10-12 | Merge pull request #12 from MrSautchuk/fix-docs-adr-009-tabela-n-m-nao-composite-gof-recursivo |
+| `317d088` | 2026-10-12 | Merge pull request #8 from web3-fatec-olimpia-2026-2/fix-docs-adr-009-tabela-n-m-nao-composite-gof-recursivo |
+| `cac7507` | 2026-10-12 | Merge pull request #8 from osnrjr/fix-docs-adr-009-tabela-n-m-nao-composite-gof-recursivo |
+| `b806137` | 2026-10-12 | Merge pull request #13 from MrSautchuk/fix-docs-adr-009-tabela-n-m-nao-composite-gof-recursivo |
+| `a0d7a16` | 2026-10-12 | Merge pull request #9 from web3-fatec-olimpia-2026-2/fix-docs-adr-009-tabela-n-m-nao-composite-gof-recursivo |
+| `e972133` | 2026-10-13 | Merge pull request #14 from MrSautchuk/fix-docs-adr-007-padrao-trava-de-limite-guardrail-sincronizacao |
+| `de7d23a` | 2026-10-13 | Merge pull request #10 from web3-fatec-olimpia-2026-2/fix-docs-adr-007-padrao-trava-de-limite-guardrail-sincronizacao |
+| `bf5e314` | 2026-10-13 | Merge pull request #15 from MrSautchuk/fix-docs-adr-011-padrao-estado-derivado-status-consolidado-anuncios |
+| `72b9795` | 2026-10-13 | Merge pull request #11 from web3-fatec-olimpia-2026-2/fix-docs-adr-011-padrao-estado-derivado-status-consolidado-anuncios |
+| `a26e823` | 2026-10-14 | chore(integracao): unifica hardening sprint2 com main, rotas UUID e suite de testes 100% verde |
+| `7e2306c` | 2026-10-25 | chore(sync): sincroniza main local com upstream/main |
+| `6a50e69` | 2026-10-25 | chore(merge): integra sprint 2 na main |
+| `2fa3c05` | 2026-10-25 | Merge pull request #16 from MrSautchuk/feature/adequacao-template-web3 |
+| `81d05d2` | 2026-10-25 | Merge pull request #12 from web3-fatec-olimpia-2026-2/feature/adequacao-template-web3 |
+| `35e30b6` | 2026-10-25 | Merge pull request #24 from MrSautchuk/feature/adequacao-template-web3 |
+| `82a144e` | 2026-10-27 | Merge pull request #23 from MrSautchuk/dependabot/pip/dj-database-url-gte-3.1.2 |
+| `dcc5886` | 2026-10-27 | Merge pull request #22 from MrSautchuk/dependabot/pip/whitenoise-gte-6.12.0 |
+| `3fbb645` | 2026-10-27 | Merge pull request #21 from MrSautchuk/dependabot/pip/pytest-cov-gte-7.1.0 |
+| `159c29c` | 2026-10-27 | Merge pull request #20 from MrSautchuk/dependabot/pip/django-cors-headers-gte-4.9.0 |
+| `a1bb1e0` | 2026-10-27 | Merge pull request #19 from MrSautchuk/dependabot/pip/urllib3-2.8.0 |
+| `890fd27` | 2026-10-27 | Merge pull request #18 from MrSautchuk/dependabot/github_actions/actions/checkout-7 |
+| `1e24785` | 2026-10-27 | Merge pull request #17 from MrSautchuk/dependabot/github_actions/actions/setup-python-7 |
+| `7b358e2` | 2026-10-28 | Merge branch 'upstream/rafael' - integrar ADR-015 e limpeza de Zone.Identifier |
+| `5c9851c` | 2026-10-28 | Merge remote-tracking branch 'upstream/main' |
+| `b1c6a99` | 2026-10-28 | Merge pull request #18 from web3-fatec-olimpia-2026-2/dependabot/pip/cryptography-50.0.2 |
+| `28c2f97` | 2026-10-28 | Merge pull request #16 from web3-fatec-olimpia-2026-2/dependabot/pip/django-6.1.2 |
+| `8d2367e` | 2026-11-22 | Merge remote-tracking branch 'origin/davidson' |
+| `fab8cb9` | 2026-11-22 | Merge remote-tracking branch 'upstream/dependabot/pip/drf-spectacular-gte-0.30.0' |
+| `44d462e` | 2026-11-22 | Merge remote-tracking branch 'upstream/dependabot/pip/idna-3.20' |
+| `e90a03f` | 2026-11-22 | Merge remote-tracking branch 'upstream/dependabot/pip/pycparser-3.12' |
+| `0cdfeff` | 2026-11-22 | Merge remote-tracking branch 'upstream/dependabot/pip/pytest-gte-9.2.0' |
+| `0c42f84` | 2026-11-22 | Merge remote-tracking branch 'upstream/dependabot/pip/ruff-gte-0.17.3' |
+| `eb6ffbe` | 2026-11-22 | Merge remote-tracking branch 'origin/dependabot/pip/django-filter-gte-26.2' |
+| `c453154` | 2026-11-22 | Merge remote-tracking branch 'origin/dependabot/pip/gunicorn-gte-26.2.0' |
+| `80d8d43` | 2026-11-22 | Merge remote-tracking branch 'origin/dependabot/pip/markupsafe-3.0.4' |
+| `4887ccf` | 2026-11-22 | Merge remote-tracking branch 'origin/dependabot/pip/idna-3.20' |
+| `6a0f9b8` | 2026-11-22 | Merge remote-tracking branch 'origin/dependabot/pip/pycparser-3.12' |
