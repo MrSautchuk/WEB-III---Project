@@ -571,13 +571,16 @@ Rota sem permissão na matriz, por valer para qualquer perfil (conta própria, p
 
 | Entrada (`name`) | Entidade | Escopo permitido | Testes 39 e 40? |
 | :--- | :--- | :--- | :-: |
-| **[PREENCHER ou "nenhuma"]** | | | ☐ |
+| `buscar_codigo` (`/codigos/buscar/`) | Todas as do §8.2; o código informa qual | O da página de destino: permissão da matriz, módulo ativo e loja da pessoa (`ENTRADAS`, em `apps/core/views_codigo.py`) | ☑ |
 
 **Rotas com parâmetro de texto que não é LNLN** (`ROTAS_DE_TEXTO`, ex.: slug de página, token de recuperação de senha):
 
 | Rota | O que o texto é |
 | :--- | :--- |
-| **[PREENCHER ou "nenhuma"]** | |
+| `loja_detail`, `loja_update`, `loja_modulos` | Nome da loja no endereço (`slug`), só para o `DEV` |
+| `password_reset_confirm` | Usuário e token do link de recuperação de senha |
+| `webhook_global`, `webhook_individual`, `webhook_mercadolivre_slug` | Canal do marketplace |
+| Arquivos estáticos | Caminho do arquivo |
 
 ---
 
@@ -670,13 +673,16 @@ Mecanismo no Doc ① §10.4. Entidades que expõem identificador (todas, por pad
 
 | Entidade | Exposta em | UUID como PK? | LNLN? (classe no `tipos.json`) |
 | :--- | :--- | :-: | :--- |
-| Usuário (`PerfilUsuario`) | URLs, APIs | Não: PK inteira com `public_id` | Não **[PADRÃO]** |
-| Loja, Produto, Categoria, Anúncio, Conta de marketplace, Taxas, Parâmetros | URLs, APIs | Não: PK inteira com `public_id` | **[PREENCHER]** |
-| Pedido de venda | URLs, APIs | Não: PK inteira com `public_id` | **[PREENCHER]** (candidato: pessoas consultam o número do pedido) |
+| Loja, usuário (`PerfilUsuario`), conta de marketplace, categoria, produto, anúncio, pedido, taxas da loja, parâmetros do canal | URLs | Não: PK inteira com `public_id` | Sim (ADR 026) |
+| Composição do anúncio, vínculo do cadastro legado, item do pedido, log de auditoria, evento de webhook | Dentro da página do registro principal ou da lista de logs | Não: PK inteira com `public_id` | Sim (ADR 026) |
+| Log de sincronização, histórico de preço e histórico do anúncio | Lista de logs ou ficha do registro principal | Não: PK inteira com `public_id` | Sim (ADR 026) |
+| Módulo da loja, tema, regra da matriz RBAC, política de acesso, segurança da conta | Tela da própria configuração | Não: PK inteira, fora das URLs | Sim (ADR 026) |
+| Visibilidade do site e contador de buscas por código | Ficha da busca, só para o `DEV` | Não: PK inteira, fora das URLs | Sim (ADR 026) |
+| Tabelas do Django e de bibliotecas | Não são do projeto | Não | Não |
 
 As rotas usam o `public_id` (UUIDv4). As de loja também aceitam `slug`.
 
-**LNLN** é obrigatório quando pessoas leem, ditam ou digitam o código da entidade (Doc ① §10.4). O tipo de cada classe não se copia aqui: a fonte é o `tipos.json`.
+**LNLN** é obrigatório em toda entidade que tenha ID (Doc ① §10.4). O tipo de cada classe não se copia aqui: a fonte é o `tipos.json`.
 
 ### 8.3. Usuário customizado
 
@@ -852,9 +858,9 @@ Preencha apenas o que **diferir** do baseline; o restante é **[PADRÃO]**.
 | Rate limit: rota pública com código próprio | 20/hora por código + rede; 200/hora por rede | **[PADRÃO]** |
 | Rate limit: cadastro / convite | 5/hora por e-mail ou código + rede; 50/hora por rede | **[PADRÃO]** |
 | Rate limit: busca por LNLN (por usuário) | Inválido: 20/min. Não encontrado: 5/min. Rede: 100 em 15 min | **[PADRÃO]** |
-| Busca por LNLN: alertas | Sem permissão: 3 em 10 min. Total: `LNLN_ALERTA_TOTAL`, 10 vezes a média normal | **[PREENCHER]** depois de calibrar |
+| Busca por LNLN: alertas | Sem permissão: 3 em 10 min. Total: `LNLN_ALERTA_TOTAL`, 10 vezes a média normal | 100 por minuto, até calibrar com o uso real |
 | Busca por LNLN: modo (`LNLN_BUSCA_MODO`) | `bloquear`; `observar` só na calibração | **[PADRÃO]** |
-| Prazo para apagar os contadores de busca por LNLN (LGPD) | Definido por projeto (Doc ① §21.1) | **[PREENCHER]** |
+| Prazo para apagar os contadores de busca por LNLN (LGPD) | Definido por projeto (Doc ① §21.1) | 90 dias (`LNLN_EVENTOS_DIAS`), proposta a confirmar |
 | Rate limit: callback OAuth | 20/min por IP | **[PADRÃO]** |
 | Rate limit: chamadas à API do marketplace (sincronizar, publicar) | Não definido | 30/min por usuário |
 | Rate limit: webhook | 60/min por origem | 300/min por rede: cada canal avisa todas as lojas pelos mesmos IPs |
@@ -937,7 +943,7 @@ Todo token e toda chave sensível em cookie é **`HttpOnly`**, `Secure` (fora do
     - kit e destinos de erro;
     - ciclo da conta: 2FA, recuperação A/B, senha temporária, troca obrigatória e expiração;
     - rate limit;
-    - LNLN: autorização, limites e banco (39 a 41), se houver;
+    - LNLN: autorização, limites e banco (39 a 41);
     - tema e login;
     - caderno de decisões.
 - **Específicos do produto:**
@@ -962,7 +968,7 @@ Para considerar qualquer funcionalidade finalizada antes de abrir Pull Request (
 - [ ] Lógica de negócio conforme `regras_de_negocio.md`; regras em `forms.py`/`services.py`, views enxutas.
 - [ ] Identificadores UUIDv4; objeto buscado por queryset escopado; verificações na ordem `401` → `403` → `404` (Doc ① §17.2) e resposta conforme §6.5.
 - [ ] Rota nova com UUID no **catálogo de segregação** e coberta pela bateria IDOR/BOLA (§6.6; entre tenants, se não for `single`); view com autorização declarada.
-- [ ] Código que pessoas leem ou digitam é LNLN, fora da rota, e a entrada que o recebe está na §6.6 com os testes 39 e 40 do Doc ① §22.1.
+- [ ] Entidade nova com ID tem LNLN, fora da rota, e a entrada que o recebe está na §6.6 com os testes 39 e 40 do Doc ① §22.1.
 - [ ] Funcionalidade registrada na matriz RBAC (§6.3) e no menu da NAVBAR (§5).
 - [ ] Interface herda de `templates/base.html` e preenche apenas blocos e componentes do tema (sem estilo, cor fixa nem estrutura de casca), respeita o padrão de botões (§4.4) e **não usa JS/CSS inline** (CSP).
 - [ ] Formulário de login, se criado ou alterado, segue a ordem do Doc ① §16.2.
@@ -1389,6 +1395,7 @@ JWT_SIGNING_KEY=
 LNLN_CHAVE=
 LNLN_BUSCA_MODO=bloquear              # observar, só durante a calibração
 # LNLN_ALERTA_TOTAL=100                # falhas por minuto, somando todos
+# LNLN_EVENTOS_DIAS=90                 # guarda das buscas que falharam (LGPD)
 
 # Pepper das senhas (Doc ① §16.1): em produção, função do KMS sempre que possível; sem KMS, v1=<chave de 32 ou mais caracteres>
 PASSWORD_PEPPERS=

@@ -58,15 +58,15 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #014 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #015 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 349 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 375 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Não medida |
 | Decisões pendentes do responsável | Aprovar a proposta DT-06; incluir ou não o `segno` (QR code da 2FA); provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
-| Próximo passo recomendado | LNLN e verificações da CI que reprovem o PR |
+| Próximo passo recomendado | Verificações da CI que reprovem o PR |
 
 ### 2.1. Marcos (`project_spec.md` §1.8)
 
@@ -95,7 +95,7 @@
 
 Valem sem registro próprio:
 
-- UUIDv4 nas rotas. LNLN só para as pessoas lerem e digitarem, nunca na rota; busca pelo corpo da requisição, com limite e alerta (Doc ① §10.4 e §19.4).
+- UUIDv4 nas rotas. LNLN em toda entidade com ID, para as pessoas lerem e digitarem, nunca na rota; busca pelo corpo da requisição, com limite e alerta (Doc ① §10.4 e §19.4).
 - Argon2id com salt e pepper: `.env` no desenvolvimento, KMS em homologação e produção. Demais segredos em cofre fora do desenvolvimento.
 - `django-ratelimit` com falha fechada; login por conta + rede, contando só as falhas; IP por uma única função (`core/rede.py`).
 - 2FA TOTP obrigatória para **todos os usuários**, com módulo próprio (segredo cifrado e códigos só em hash). Desligável só em desenvolvimento local (`MFA_OBRIGATORIA=False` com `DEBUG=True`).
@@ -221,12 +221,12 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | 8 | Recuperação Modo A (`django-anymail`) e Modo B (senha temporária gerada na troca) | Doc ① §16.3, §16.7, §16.9 | ☑ Falta escolher o provedor de e-mail | #008 |
 | 9 | Validação Front × Back, `static/js/validacao.js` e helper de paridade | Doc ① §15.2, §15.8 | ☐ | |
 | 10 | Limites de entrada (`apps/core/limites.py`, *system check* `core.E002`) e `ler_zip_seguro` | Doc ① §15.4, §15.5 | ☑ Sem envio de arquivos, `ler_zip_seguro` não se aplica | #011 |
-| 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | Parcial: falta a do LNLN | #010 |
+| 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | ☑ | #010, #015 |
 | 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | Parcial: três cores; faltam Barras e os 6 tons | |
 | 13 | `TENANCY_MODE` declarado; ADR se não for `single`; **nível da matriz RBAC** declarado (de sistema, só o Desenvolvedor altera) | Doc ① §10.6, §17.6, §7.9 | ☐ | |
 | 14 | `projeto/design/` criado; teste do caderno passando | Doc ① §7.9 | ☐ | |
 | 15 | Antes do primeiro deploy público: CSP imposta, e-mail real (ou Modo A desabilitado), **A+** registrado no §2 | Anexo ①-A §8 | ☐ | |
-| 16 | LNLN: motor em `libs/lnln/`, `LNLN_CHAVE` própria, `tipos.json` versionado, `core/codigos.py` e `core/busca_codigo.py` | Doc ① §10.4, §19.4, §21.1 | ☐ | |
+| 16 | LNLN: motor em `libs/lnln/`, `LNLN_CHAVE` própria, `tipos.json` versionado, `core/codigos.py` e `core/busca_codigo.py` | Doc ① §10.4, §19.4, §21.1 | ☑ | #015 |
 
 ---
 
@@ -256,6 +256,17 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #015 — Código LNLN em todas as entidades
+
+- **Pedido:** toda entidade que tenha ID recebe LNLN. Decisão no ADR 026.
+- **Entregue:** código nas 24 tabelas do projeto, exibido nas listas e fichas, e busca única no topo, com limite de tentativas e contagem das falhas.
+- **Corrigido junto:** os endereços da loja por UUID nunca abriam, porque a rota por `slug` os capturava antes.
+- **Ambiente:** `LNLN_CHAVE` passa a ser obrigatória; cada pessoa gera a sua (`README.md`).
+- **Migrações:** 27, em `accounts`, `anuncios`, `catalogo`, `core`, `financeiro`, `marketplaces`, `pedidos`, `site` e `tenancy`. Ensaiadas em cópia do banco local.
+- **Testes:** suíte completa, 375 aprovados; telas vistas no Chrome em 700, 1000 e 1300 pixels.
+- **Pendente:** calibrar os alertas com uso real; números internos ainda presentes no HTML de filtros e formulários.
+- **Commit:** `bf3d408`.
 
 ### [2026-12-27] #014 — Coluna Ações e cartões do painel
 
