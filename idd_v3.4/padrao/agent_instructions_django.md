@@ -2578,12 +2578,15 @@ Campos com widget próprio (máscara, seletor de cores, editor rico) entram em `
 
 | Ambiente | Onde fica o pepper | Quem calcula o HMAC |
 | :--- | :--- | :--- |
-| Desenvolvimento e testes | `.env` local, com valor próprio (`PASSWORD_PEPPERS`) | o Django |
-| Homologação e produção | **KMS**, que faz a conta e não entrega a chave (Seção 18.4) | o KMS |
+| Desenvolvimento e testes | `.env` local, com valor próprio (`PASSWORD_PEPPERS`). Usar um KMS também aqui, se houver, é incentivado | o Django |
+| Homologação e produção, **recomendado** | **KMS**, que faz a conta e não entrega a chave (Seção 18.4) | o KMS |
+| Homologação e produção **sem KMS** | `.env` do servidor, com valor próprio e a justificativa no Doc ② §9.2 | o Django |
 
-- **Em produção, o KMS é obrigatório, e o pepper nunca fica no `.env`.** Cada projeto **DEVE** definir qual provedor usa, no Doc ② §9.2. A escolha pode ficar para depois, mas é obrigatória antes da primeira publicação.
+- **Em produção, usar KMS sempre que possível.** Quem invade o servidor lê o `.env` e o banco juntos; com o KMS, a chave não sai do serviço. O agente **DEVE** explicar isso ao usuário e propor o KMS.
+- **Sem KMS, o pepper PODE ficar no `.env`**, também em produção. Ele continua protegendo o caso mais comum, o vazamento só do banco (cópia, *SQL injection*). Condições: chave própria de cada ambiente, arquivo legível só pelo usuário do serviço, cópia guardada **separada da do banco** e o motivo registrado no Doc ② §9.2. O *check* `accounts.W003` lembra da pendência a cada `manage.py check`.
+- **Passar do `.env` para o KMS** não exige redefinir senhas: criar a versão nova no KMS e seguir a "Troca do pepper", abaixo. A função do provedor atende às duas versões até a antiga sair de uso.
 - **O banco guarda** identificador do hasher, versão do pepper, parâmetros do Argon2id, salt e hash final. **Nunca** vão para banco, log ou auditoria: a senha, o pepper e o **resultado do Argon2id antes do HMAC**, com o qual as senhas poderiam ser testadas sem o pepper.
-- **Sem pepper, o sistema não inicia** (`validar_configuracao()` no `ready()` do `AppConfig` de `accounts`). Testes e integração contínua usam `DEBUG=True` no ambiente e um pepper próprio, sem valor real.
+- **Sem pepper, o sistema não inicia** (`validar_configuracao()` no `ready()` do `AppConfig` de `accounts`). Testes e integração contínua usam um pepper próprio, sem valor real.
 - **KMS fora do ar:** o login responde `503` com mensagem neutra e tempo máximo de espera (sugestão: 3 s), e não conta como senha errada. Quem já está logado continua. A queda momentânea é risco aceito.
 - O provedor do KMS é escolha de cada projeto (Doc ② §9.2). Ele entra no código como uma função `(versao, dados) -> bytes` com HMAC-SHA256, indicada em `PEPPER_PROVEDOR`; ela converte erro ou demora em `PepperIndisponivel`.
 - Códigos de recuperação da 2FA: preferir o HMAC com `HMAC_KEY` (Seção 16.5, item 5). Com o hasher do Django, cada conferência faria uma chamada ao KMS por código.
@@ -2596,9 +2599,9 @@ PASSWORD_HASHERS = [
     'django.contrib.auth.hashers.PBKDF2PasswordHasher',
     'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
 ]
-PEPPER_PROVEDOR = env('PEPPER_PROVEDOR', default='apps.accounts.pepper.local')   # homologação e produção: função do KMS
+PEPPER_PROVEDOR = env('PEPPER_PROVEDOR', default='apps.accounts.pepper.local')   # recomendado em produção: função do KMS
 PEPPER_VERSAO = env('PEPPER_VERSAO', default='v1')                    # curta: o hash precisa caber em 128 caracteres
-PASSWORD_PEPPERS = env.dict('PASSWORD_PEPPERS', default={})           # só no local: v1=chave,v2=chave
+PASSWORD_PEPPERS = env.dict('PASSWORD_PEPPERS', default={})           # sem KMS: v1=chave,v2=chave
 ```
 
 ```python
@@ -2607,6 +2610,7 @@ import hashlib
 import hmac
 
 from django.conf import settings
+from django.core.checks import Tags, Warning, register
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.module_loading import import_string
 
@@ -2632,12 +2636,18 @@ def calcular(versao: str, dados: bytes) -> bytes:
 
 def validar_configuracao():
     """Chamada no ready() do AppConfig: sem pepper, o sistema não inicia."""
-    if settings.PEPPER_PROVEDOR != LOCAL:
-        return
-    if not settings.DEBUG:
-        raise ImproperlyConfigured('Fora do desenvolvimento, o pepper fica em KMS: defina PEPPER_PROVEDOR.')
-    if len(settings.PASSWORD_PEPPERS.get(settings.PEPPER_VERSAO, '')) < 32:
+    if settings.PEPPER_PROVEDOR == LOCAL and len(settings.PASSWORD_PEPPERS.get(settings.PEPPER_VERSAO, '')) < 32:
         raise ImproperlyConfigured('PASSWORD_PEPPERS sem chave de 32 ou mais caracteres para a versão atual.')
+
+
+@register(Tags.security)
+def checar_pepper(app_configs, **kwargs):
+    """Não impede o início: lembra que, fora do desenvolvimento, o KMS é o recomendado."""
+    if settings.DEBUG or settings.PEPPER_PROVEDOR != LOCAL:
+        return []
+    return [Warning('O pepper das senhas está no .env. Quem invadir o servidor lê o .env e o banco juntos.',
+                    hint='Sempre que possível, use um KMS e indique a função dele em PEPPER_PROVEDOR.',
+                    id='accounts.W003')]
 ```
 
 ```python
@@ -3520,7 +3530,7 @@ EMAIL_HOST_PASSWORD=
 
 | Segredo | Desenvolvimento | Homologação e produção |
 | :--- | :--- | :--- |
-| Pepper das senhas (Seção 16.1) | `.env` local | **KMS** |
+| Pepper das senhas (Seção 16.1) | `.env` local | **KMS** (recomendado); sem KMS, `.env` do servidor com justificativa |
 | `SECRET_KEY`, senha do banco, chaves de cifragem, de e-mail e de APIs | `.env` local | **cofre de segredos**, lido uma vez, ao iniciar |
 
 - **KMS e cofre são serviços diferentes.** O KMS faz a conta e não entrega a chave. O cofre entrega o segredo, que fica na memória do sistema. Se o sistema precisa do segredo em si, cofre; se só precisa de uma conta feita com ele, KMS.
@@ -4134,7 +4144,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | 34 | **Link de redefinir senha:** aceito dentro de 15 min e recusado depois, inclusive no envio da senha nova (relógio simulado). |
 | 35 | **Tokens de API (se houver):** acesso recusado após 15 min; refresh recusado após o prazo sem uso e após o máximo; cada uso invalida o anterior; reuso revoga todos os do login; troca de senha revoga. |
 | 36 | **IP real:** cabeçalho forjado é ignorado sem proxy e fora do proxy; com proxy, vale o endereço que ele acrescentou; porta, `::ffff:` e socket local tratados; auditoria e rate limit registram o mesmo IP. |
-| 37 | **Pepper:** hash com outro pepper não confere; o resultado do Argon2id não aparece no banco; versão antiga confere e é atualizada no login; `envolver()` mantém a senha válida; sem pepper, o sistema não inicia; provedor fora do ar responde `503` sem contar falha. |
+| 37 | **Pepper:** hash com outro pepper não confere; o resultado do Argon2id não aparece no banco; versão antiga confere e é atualizada no login; `envolver()` mantém a senha válida; sem pepper, o sistema não inicia; pepper no `.env` com `DEBUG=False` inicia e gera o aviso `accounts.W003`; provedor fora do ar responde `503` sem contar falha. |
 | 38 | **Troca da `SECRET_KEY`:** com a antiga em `SECRET_KEY_FALLBACKS`, a sessão continua; sem ela, termina, e a mesma senha entra. |
 | 39 | **LNLN, autorização:** código verdadeiro de outra pessoa e código inexistente dão a mesma resposta (`404`) em toda entrada; erro de digitação recebe `400` com o aviso, igual para código existente ou não; o dono encontra o registro; nenhuma rota aceita LNLN; toda entrada está em `LNLN_ENTRADAS` e no catálogo (Seção 17.7). |
 | 40 | **LNLN, limites:** acima do limite, `429` com `Retry-After`, igual para inexistente e sem permissão; em `observar`, só registro; um alerta por período; colega na mesma rede não é bloqueado; código inválido não consulta a tabela; o código não aparece em contador nem em log (Seção 19.4). |
@@ -4150,7 +4160,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | `Django` **6.1.4 ou superior**, com versão exata fixada | Sempre | Regra abaixo. CSP nativo a partir da 6.0. |
 | `django-environ` | Sempre | Padrão de leitura do `.env`. |
 | `argon2-cffi` | Sempre | Hasher Argon2id (com pepper, Seção 16.1). |
-| Cliente do KMS escolhido | Homologação e produção | Pepper das senhas (Seções 16.1 e 18.4). |
+| Cliente do KMS escolhido | Quando houver KMS (recomendado em produção) | Pepper das senhas (Seções 16.1 e 18.4). |
 | `cryptography` | **Sempre** | Fernet: segredo da 2FA (Seção 16.5), senha temporária na sessão do operador, dados sensíveis e tokens. |
 | `django-ratelimit` | **Sempre** | Rate limit e lockout (Seção 19.2). `django-axes` ou implementação própria só por plano. |
 | `django-anymail` | **Sempre** | E-mails de conta e recuperação de senha do Modo A (Seção 16.9). Sem provedor configurado, o Modo A fica desabilitado. |
@@ -4292,7 +4302,7 @@ Antes de merge:
 ### 23.4. Baseline de segurança (antes da primeira migração e do primeiro deploy)
 
 - [ ] Usuário customizado (`AUTH_USER_MODEL`) com chave UUID **e campos de conta** (Seção 16.1: troca obrigatória, senha temporária, `sessao_versao`, 2FA) criado **antes** da primeira migração.
-- [ ] `PASSWORD_HASHERS` com Argon2id e pepper em primeiro lugar (`PASSWORD_PEPPERS` no `.env` local; KMS em homologação e produção); `argon2-cffi` no `requirements.txt`; validadores com mínimo de 10 caracteres.
+- [ ] `PASSWORD_HASHERS` com Argon2id e pepper em primeiro lugar (KMS recomendado em produção; sem KMS, `PASSWORD_PEPPERS` no `.env`, com o motivo no Doc ② §9.2); `argon2-cffi` no `requirements.txt`; validadores com mínimo de 10 caracteres.
 - [ ] Baseline de settings da Seção 12.3 aplicado; `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS` via `.env`; `CSRF_COOKIE_HTTPONLY = True` e prefixo `__Host-` em produção.
 - [ ] Middlewares de segurança do Django preservados; lista `MIDDLEWARE` na ordem do Anexo ①-A §4.2.
 - [ ] CSP **com nonce** em Report-Only desde o início (Anexo ①-A §3), endpoint de relatórios ativo e templates sem `style=`/`onclick=` inline.
@@ -4304,7 +4314,7 @@ Antes de merge:
 - [ ] **Kit de erros pronto antes da primeira funcionalidade de domínio:** templates 400, 401, 403, 403 (CSRF), 404, 429 e 500; handlers; `ERROS_DESTINO` declarado e validado pelo *system check*; `LoginObrigatorioMiddleware` (nega por padrão); `DEBUG=False` validado (Seção 20).
 - [ ] `django-ratelimit` com `RATELIMIT_FAIL_OPEN = False`, helper `core/ratelimit.py`, camadas do login, `core/rede.py` com `PROXIES_CONFIAVEIS` ou `CONEXAO_DIRETA`, e Redis instalado no ambiente local e previsto para produção (Seção 19).
 - [ ] Trava do `DEBUG` no `settings.py`, com teste; `.env.example` com `DEBUG=False` (Seção 4.5).
-- [ ] Provedor do KMS e do cofre de segredos definido antes da primeira publicação (Seção 18.4).
+- [ ] Provedor do cofre de segredos definido e KMS proposto ao usuário antes da primeira publicação; sem KMS, motivo registrado (Seções 16.1 e 18.4).
 - [ ] Fluxo de conta completo: login → 2FA (obrigatória para todos; `MFA_OBRIGATORIA` só desliga com `DEBUG=True`) → troca obrigatória → home; recuperação nos Modos A (`django-anymail`) e B (senha temporária); política de acesso 480/60 (Seção 16).
 - [ ] Fixture de segregação (A1, A2, A3, B1, S), teste sentinela de rotas com UUID e sentinela de autorização ativos (Seção 17.7).
 - [ ] Landing/apresentação conforme a visibilidade pública (Seção 11.1); login local funcionando com a ordem do formulário da Seção 16.2.
@@ -4503,7 +4513,7 @@ Revisão de 25 e 26/12/2026, com base na decisão do responsável.
 - **Refresh token:** prazos por tipo de uso, rotação, detecção de reuso e revogação; token de acesso fixado em 15 min; regra para tokens recebidos de outro sistema (18.2).
 - **Pedido de redefinição:** de 3 para **20 por hora por IP**; 3 por hora por e-mail continua (19.4).
 - **Ordem dos middlewares:** `SessaoSeguraMiddleware` depois do `MessageMiddleware`; antes, a sessão expirada causava erro 500 (16.8 e Anexo ①-A).
-- **Senhas com pepper:** Argon2id com salt e HMAC-SHA256 com pepper, em KMS fora do desenvolvimento; hasher de referência, migração e troca (16.1).
+- **Senhas com pepper:** Argon2id com salt e HMAC-SHA256 com pepper, em KMS sempre que possível e, sem ele, no `.env` com o motivo registrado; hasher de referência, migração e troca (16.1).
 - **Segredos:** onde ficam por ambiente, diferença entre KMS e cofre, proteção do banco e troca com `SECRET_KEY_FALLBACKS` (18.4).
 - **Rate limit do login:** sai "5/min por IP"; entram camadas por conta + rede, que contam só as falhas (19.3 e 19.4). Cadastro, rotas públicas e páginas anônimas deixam de depender só de um teto baixo por IP.
 - **IP real:** função única em `apps/core/rede.py`, proxies declarados e check `core.W010` (19.3).

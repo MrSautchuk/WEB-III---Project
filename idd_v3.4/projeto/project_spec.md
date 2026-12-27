@@ -448,6 +448,7 @@ Parâmetros globais: valem para **todas as lojas**. Estado em 27/12/2026, gerado
 | Governança & Identidade | Matriz RBAC | `accounts.matriz` | Bloqueado | Bloqueado | Ligado | Ligado |
 | Governança & Identidade | Atribuir Perfis Hierárquicos | `accounts.atribuir_perfis` | Bloqueado | Bloqueado | Ligado | Ligado |
 | Governança & Identidade | Redefinir Credenciais de Acesso | `accounts.alterar_senha` | Bloqueado | Bloqueado | Ligado | Ligado |
+| Governança & Identidade | Segurança do Acesso | `accounts.politica_acesso` | Bloqueado | Bloqueado | Bloqueado | Ligado |
 | Tenancy (Lojas) | Consultar Lojas | `tenancy.loja_ver` | Bloqueado | Bloqueado | Bloqueado | Ligado |
 | Tenancy (Lojas) | Cadastrar Novas Lojas | `tenancy.loja_criar` | Bloqueado | Bloqueado | Bloqueado | Ligado |
 | Tenancy (Lojas) | Configurar Parâmetros de Lojas | `tenancy.loja_editar` | Bloqueado | Bloqueado | Bloqueado | Ligado |
@@ -472,7 +473,7 @@ Parâmetros globais: valem para **todas as lojas**. Estado em 27/12/2026, gerado
 | Telemetria, Logs e Ferramentas | Gerador de Dados Mock | `core.mockar_dados` | Bloqueado | Bloqueado | Bloqueado | Ligado |
 | Telemetria, Logs e Ferramentas | Painel e Execução de Testes | `core.testes_executar` | Bloqueado | Bloqueado | Bloqueado | Ligado |
 
-Total de 28 permissões. Ligadas: `USUARIO` 8, `SUPERVISOR` 15, `ADMIN` 23, `DEV` 28.
+Total de 29 permissões. Ligadas: `USUARIO` 8, `SUPERVISOR` 15, `ADMIN` 23, `DEV` 29.
 
 **Regras fixas, sem chave na matriz:**
 
@@ -486,7 +487,7 @@ Total de 28 permissões. Ligadas: `USUARIO` 8, `SUPERVISOR` 15, `ADMIN` 23, `DEV
 | Criar ou editar `ADMIN` e atribuir o papel `DEV` | Não | Não | Não | Sim |
 | Acessar dados de outra loja | Não | Não | Não | Sim |
 
-**Previstas no Doc ①, ainda sem código:** `accounts.politica_acesso` e `site.paginas_erro`. A `accounts.redefinir_senha` do padrão corresponde hoje à `accounts.alterar_senha`.
+**Prevista no Doc ①, ainda sem código:** `site.paginas_erro`. A `accounts.redefinir_senha` do padrão corresponde hoje à `accounts.alterar_senha`.
 
 **Manutenção:** o banco guarda os ajustes, e cada ambiente tem o seu. Toda mudança definitiva feita na matriz deve ser registrada aqui e em `apps/accounts/rbac.py`.
 
@@ -662,7 +663,7 @@ As rotas usam o `public_id` (UUIDv4). As de loja também aceitam `slug`.
 
 ### 8.3. Usuário customizado
 
-Modelo de usuário customizado, com PK UUID e os **campos de conta** do Doc ① §16.1 (`deve_trocar_senha`, `senha_temporaria_expira_em`, `senha_alterada_em`, `sessao_versao`, `mfa_*`), criado **antes da primeira migração** (Doc ① §10.4 e §23.4), com `AUTH_USER_MODEL` apontando para ele (padrão sugerido: `accounts.User`): ☐ feito. **Neste projeto:** usa `auth.User`, com dados já gravados, e o perfil fica em `tenancy.PerfilUsuario`. A DT-04 do `makesystemagent.md` propõe mantê-lo, com ADR a registrar (§13). A ordem de bootstrap está no `dev_environment_guidelines.txt` (PARTE 4 e PARTE 6, Fluxo 2).
+Modelo de usuário customizado, com PK UUID e os **campos de conta** do Doc ① §16.1 (`deve_trocar_senha`, `senha_temporaria_expira_em`, `senha_alterada_em`, `sessao_versao`, `mfa_*`), criado **antes da primeira migração** (Doc ① §10.4 e §23.4), com `AUTH_USER_MODEL` apontando para ele (padrão sugerido: `accounts.User`): não se aplica. **Neste projeto:** mantém o `auth.User`, com dados já gravados; os campos de conta ficam em `accounts.ContaSeguranca` (um para um) e o perfil, em `tenancy.PerfilUsuario` (ADR-023). A ordem de bootstrap está no `dev_environment_guidelines.txt` (PARTE 4 e PARTE 6, Fluxo 2).
 
 ### 8.4. Transações e invariantes críticas
 
@@ -765,33 +766,34 @@ Dois modos (Doc ① §16.3): **A** por e-mail, quando houver e-mail e provedor; 
 
 | Item | Valor |
 | :--- | :--- |
-| Modo A (`ACCOUNTS_RECUPERACAO_EMAIL`) | Habilitado **[PADRÃO]** quando houver provedor / desabilitado: **[PREENCHER]** |
+| Modo A (`ACCOUNTS_RECUPERACAO_EMAIL`) | Habilitado **[PADRÃO]**. Com `DEBUG=False` e sem provedor, a tela mostra as instruções do Modo B |
 | Provedor de e-mail (`EMAIL_PROVEDOR`, `django-anymail`) | **[PREENCHER]** (ex.: `brevo`, `mailgun`, `amazon_ses`; `console` em desenvolvimento) |
 | Remetente (`DEFAULT_FROM_EMAIL`) | **[PREENCHER]** |
 | Domínio dos links (`SITE_DOMINIO`) | **[PREENCHER]** |
 | `PASSWORD_RESET_TIMEOUT` | 900 s (15 min) **[PADRÃO]** |
-| Modo B: quem redefine | `accounts.redefinir_senha`: grupos 3 e 4 **[PADRÃO]**; delegar também a: **[PREENCHER]** |
-| Validade da senha temporária | 24 h **[PADRÃO]** / outro: **[PREENCHER]** |
+| Modo B: quem redefine | `accounts.alterar_senha`: `ADMIN` (própria loja) e `DEV`; nunca a própria conta; 10 por hora por operador |
+| Validade da senha temporária | 24 h **[PADRÃO]** |
 | A quem recorrer (instruções do Modo B) | **[PREENCHER]** (setor, ramal ou e-mail de suporte) |
-| Primeira senha de contas novas | Senha temporária (Modo B) / convite assinado de 72 h: **[PREENCHER]** |
-| Provedor do KMS (pepper das senhas) e do cofre de segredos | **[PREENCHER]** antes da primeira publicação; de preferência, o da hospedagem (Doc ① §16.1 e §18.4) |
-| Política de senha (validadores) | Doc ① §16.1, mínimo de 10 caracteres **[PADRÃO]**; endurecer: **[PREENCHER]** |
+| Primeira senha de contas novas | Senha temporária gerada pelo sistema, exibida uma vez |
+| KMS (pepper das senhas) | Sem KMS por enquanto: o pepper fica no `.env` de cada ambiente, com chave própria e cópia separada da do banco. **Motivo:** o projeto ainda não tem hospedagem definida. O aviso `accounts.W003` lembra da pendência; a passagem para o KMS não redefine senhas (Doc ① §16.1) |
+| Cofre de segredos | **[PREENCHER]** antes da primeira publicação; de preferência, o da hospedagem (Doc ① §18.4) |
+| Política de senha (validadores) | Doc ① §16.1, mínimo de 10 caracteres **[PADRÃO]** |
 
 ### 9.3. Sessão, 2FA e expiração do login
 
 | Item | Valor |
 | :--- | :--- |
-| Tempo máximo de login | 480 min **[PADRÃO]** (faixa 1–7200) / outro: **[PREENCHER]** |
-| Expiração por inatividade | 60 min **[PADRÃO]**; 30 min recomendados em computador compartilhado (faixa 1–7200, até o tempo máximo) / outro: **[PREENCHER]** |
+| Tempo máximo de login | 480 min **[PADRÃO]** (faixa 1–7200) |
+| Expiração por inatividade | 60 min **[PADRÃO]**; 30 min recomendados em computador compartilhado (até o tempo máximo; 0 desliga) |
 | Retomada após inatividade | Só com a senha, dentro do tempo máximo **[PADRÃO]** (Doc ① §16.8) |
-| Quem altera (tela Segurança do acesso) | `accounts.politica_acesso`: grupos 3 e 4 **[PADRÃO]** |
-| "Lembrar-me" no login | Usado / não usado: **[PREENCHER]** (Doc ① §16.2) |
+| Quem altera (tela Segurança do acesso) | `accounts.politica_acesso`: só o `DEV`, porque o valor é único para todas as lojas |
+| "Lembrar-me" no login | Usado; desmarcado, a sessão some ao fechar o navegador (Doc ① §16.2) |
 | `SESSION_COOKIE_AGE` | Teto técnico de 7200 min **[PADRÃO]** (Doc ① §12.3) |
 | 2FA obrigatória para | **Todos os usuários** (grupos 0 a 4 e externos) **[PADRÃO]** |
-| Isenção de 2FA | Nenhuma **[PADRÃO]**. Grupo ou perfil isento (nunca 3 e 4), só por exceção no §10.2 e ADR (§13): **[PREENCHER ou "nenhuma"]** |
+| Isenção de 2FA | Nenhuma **[PADRÃO]**. Nenhum grupo isento neste projeto |
 | Desligamento temporário | `MFA_OBRIGATORIA=False` no `.env` local, só com `DEBUG=True`; homologação e produção sempre com 2FA **[PADRÃO]** (Doc ① §16.5, item 2) |
 | Implementação da 2FA | Módulo próprio `accounts/totp.py` (TOTP, RFC 6238) **[PADRÃO]**. Outra só por ADR, cumprindo segredo cifrado e códigos só em hash (teste 24 com varredura do banco); `django-two-factor-auth` não é aceito como vem (Doc ① §16.5, item 9) |
-| QR code da 2FA | `segno` (SVG) / só a chave em texto: **[PREENCHER]** |
+| QR code da 2FA | Por enquanto, só a chave em texto e o link para o aplicativo; o `segno` depende de decisão do responsável |
 
 ### 9.4. Integrações e webhooks
 
@@ -1366,7 +1368,7 @@ LNLN_CHAVE=
 LNLN_BUSCA_MODO=bloquear              # observar, só durante a calibração
 # LNLN_ALERTA_TOTAL=100                # falhas por minuto, somando todos
 
-# Pepper das senhas (Doc ① §16.1): no local, v1=<chave de 32 ou mais caracteres>; fora dele, função do KMS
+# Pepper das senhas (Doc ① §16.1): em produção, função do KMS sempre que possível; sem KMS, v1=<chave de 32 ou mais caracteres>
 PASSWORD_PEPPERS=
 PEPPER_VERSAO=v1
 PEPPER_PROVEDOR=apps.accounts.pepper.local

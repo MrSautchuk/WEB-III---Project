@@ -58,15 +58,15 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #007 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #008 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `chore/padrao-django-v3-4-e-lnln` / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 259 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 288 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Não medida |
-| Decisões pendentes do responsável | Aprovar as propostas DT-04 e DT-06; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
-| Próximo passo recomendado | Revisar esta entrega; depois, aplicar o padrão no código |
+| Decisões pendentes do responsável | Aprovar a proposta DT-06; incluir ou não o `segno` (QR code da 2FA); provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
+| Próximo passo recomendado | Revisar esta entrega; depois, segurança do navegador e da API |
 
 ### 2.1. Marcos (`project_spec.md` §1.8)
 
@@ -190,14 +190,14 @@ Decisões menores, sem gatilho de ADR.
 
 ### 3.4. Decisões técnicas propostas pelo agente
 
-Propostas em 27/12/2026. **A DT-02 e a DT-03 estão no código; a DT-01 e a DT-05, na documentação. A DT-04 e a DT-06 são só propostas.** Cada uma só passa a regra vigente depois de aprovada pelo responsável, codificada e testada. Até lá, vale a coluna "Situação no código" do `regras_de_negocio.md` (§8).
+Propostas em 27/12/2026. **A DT-02 e a DT-03 estão no código; a DT-01 e a DT-05, na documentação. A DT-04 está no código (ADR-023). A DT-06 é só proposta.** Cada uma só passa a regra vigente depois de aprovada pelo responsável, codificada e testada. Até lá, vale a coluna "Situação no código" do `regras_de_negocio.md` (§8).
 
 | ID | Decisão | Motivo | Falta fazer |
 | :-: | :--- | :--- | :--- |
 | DT-01 | **Aplicada (entrada #005).** Um número por ADR: revisões de 007, 009 e 011 ficam com o número, e as versões anteriores vão para `design/substituidos/`; 013b, 014b e 015b viram 020, 021 e 022 | O código já citava 007 e 011 com o sentido da revisão. Nenhum texto foi apagado | Ativar o teste do caderno |
 | DT-02 | **Aprovada e implementada (entrada #003), ampliada a todos os módulos.** `USUARIO` pode criar e editar produtos e categorias, só nos campos descritivos; as telas obedecem à matriz RBAC, dentro de um teto fixo | A tela da matriz salvava mudanças que o sistema ignorava | Nada no código |
 | DT-03 | **Aprovada e implementada (entrada #002).** Produto sem preço fica com o campo **vazio** ("a definir"), nunca zero, e não pode ser ativado, publicado nem sincronizado | Zero era ambíguo: servia de valor e de "não definido" | Nada. Preço irrisório é tratado pela RN-10 |
-| DT-04 | **Manter o usuário padrão do Django** (`auth.User`). Os campos de conta (2FA, senha temporária) ficam em um modelo ligado a ele | Já há migrações aplicadas e usuários gravados; trocar agora obrigaria toda a equipe a refazer o banco | Registrar em ADR, como exceção ao Doc ① §16.1 |
+| DT-04 | **Aplicada (entrada #008).** Manter o usuário padrão do Django (`auth.User`). Os campos de conta (2FA, senha temporária) ficam em um modelo ligado a ele | Já há migrações aplicadas e usuários gravados; trocar agora obrigaria toda a equipe a refazer o banco | Nada: registrada no ADR-023 |
 | DT-05 | **Aplicada (entrada #005).** Numeração única de RF, RN e RNF no `regras_de_negocio.md`, que incorporou o `requisitos.md` | É a numeração citada no código | Atualizar os cartões do Taiga, se a equipe quiser |
 | DT-06 | **Divergências dos ADRs (§3.2):** corrigir só os fatos (hash, nome de variável, caminho), sem mudar a decisão | O ADR precisa apontar para o commit certo; a decisão é da equipe | Aplicar as correções da tabela |
 
@@ -211,14 +211,14 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 
 | # | Item | Referência | Situação | Entrada |
 | :-: | :--- | :--- | :-: | :-: |
-| 1 | Usuário customizado (UUID e campos de conta) antes da primeira migração; Argon2id | Doc ① §10.4, §16.1 | ☐ | |
+| 1 | Usuário customizado (UUID e campos de conta) antes da primeira migração; Argon2id | Doc ① §10.4, §16.1 | ☑ com exceção (ADR-023) | #008 |
 | 2 | Baseline de settings; cookies `HttpOnly` (inclusive CSRF) e `__Host-` | Doc ① §12.3, §13.1 | ☐ | |
 | 3 | Cabeçalhos de segurança, CSP com nonce (Report-Only), ordem do `MIDDLEWARE`, CORS fechado | Anexo ①-A | ☐ | |
 | 4 | Kit de erros (400, 401, 403, 403 CSRF, 404, 429, 500) e `ERROS_DESTINO` | Doc ① §20.2, §20.5 | ☐ | |
 | 5 | `LoginObrigatorioMiddleware`; autorização declarada; ordem 401 → 403 → 404 | Doc ① §17.2, §17.7 | ☐ | |
 | 6 | `django-ratelimit` (falha fechada, helper de lockout, camadas do login e escopos da §19.4) e `core/rede.py` | Doc ① §19 | Parcial: login e IP feitos; faltam os demais escopos | #006 |
-| 7 | Login → 2FA (todos os usuários) → troca obrigatória → home; expiração do login (`SessaoSeguraMiddleware`); helper `entrar()` para os testes | Doc ① §16.2, §16.5, §16.6, §16.8 | ☐ | |
-| 8 | Recuperação Modo A (`django-anymail`) e Modo B (senha temporária gerada na troca) | Doc ① §16.3, §16.7, §16.9 | ☐ | |
+| 7 | Login → 2FA (todos os usuários) → troca obrigatória → home; expiração do login (`SessaoSeguraMiddleware`); helper `entrar()` para os testes | Doc ① §16.2, §16.5, §16.6, §16.8 | ☑ | #008 |
+| 8 | Recuperação Modo A (`django-anymail`) e Modo B (senha temporária gerada na troca) | Doc ① §16.3, §16.7, §16.9 | ☑ Falta escolher o provedor de e-mail | #008 |
 | 9 | Validação Front × Back, `static/js/validacao.js` e helper de paridade | Doc ① §15.2, §15.8 | ☐ | |
 | 10 | Limites de entrada (`apps/core/limites.py`, *system check* `core.E002`) e `ler_zip_seguro` | Doc ① §15.4, §15.5 | ☐ | |
 | 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | ☐ | |
@@ -257,6 +257,25 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 
 ## 6. Registro de alterações (mais recente no topo)
 
+### [2026-12-27] #008 — Contas: Argon2id com pepper, 2FA, senha temporária e recuperação
+
+- **Pedido:** etapa de contas do padrão v3.4. Pepper em KMS sempre que possível; sem KMS, no `.env`, com a explicação.
+- **Feito no código:**
+  - senhas com Argon2id, salt e pepper; as antigas são convertidas no próximo login;
+  - 2FA (TOTP) obrigatória para todos, inclusive no Admin, com 10 códigos de recuperação de uso único;
+  - senha temporária gerada pelo sistema, exibida uma vez, com troca obrigatória; revogação da 2FA por quem tem `accounts.alterar_senha`;
+  - expiração do login (8 h) e bloqueio por inatividade (60 min), configuráveis só pelo `DEV` (`accounts.politica_acesso`);
+  - mudança de senha, papel ou situação encerra as sessões da pessoa;
+  - recuperação por e-mail com resposta neutra; sem provedor, a tela orienta a procurar o responsável;
+  - `BasicAuthentication` retirada da API, porque contornava a 2FA; eventos de conta na auditoria.
+- **Feito no padrão, a pedido do responsável:** regra do pepper (KMS × `.env`) no Doc ① §16.1, §18.4, §22.1, §22.2 e §23.4, no Doc ③ e no modelo do Doc ②.
+- **Decisão:** ADR-023 (manter o `auth.User`).
+- **Dependências:** `argon2-cffi` e `django-anymail`, obrigatórias pelo Doc ① §22.2.
+- **Migrações:** `accounts.0002` e `marketplaces.0012`, testadas em cópia do banco.
+- **Configuração:** `PASSWORD_PEPPERS` e `HMAC_KEY` obrigatórias no `.env`; sem elas, o sistema não inicia. Cada pessoa e ambiente gera as suas (`README.md`).
+- **Testes:** 288 aprovados, 29 deles novos (`apps/accounts/test_conta.py`); fluxo completo também percorrido com `DEBUG=False` e Redis real.
+- **Commit:** `499f355` (código).
+
 ### [2026-12-27] #007 — Versões congeladas e confirmação para Python e Django
 
 - **Pedido:** Django 6.1.4 ou superior no padrão; confirmação antes de mudar a versão do Python ou do Django; congelar as dependências na versão testada.
@@ -264,7 +283,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 - **Feito no padrão, a pedido do responsável:** Doc ① §7.2, §7.7, §22.2 e §23.1, Doc ③ e modelo do `AGENTS.md`. O `AGENTS.md` da raiz recebeu o mesmo lembrete.
 - **Migrações:** nenhuma.
 - **Testes:** suíte completa, 259 aprovados; `pip-audit` sem vulnerabilidade conhecida; versões também resolvem no Python 3.12 da CI.
-- **Commit:** pendente, aguarda o responsável.
+- **Commit:** `276aca5`.
 
 ### [2026-12-27] #006 — Primeiras correções de segurança e nível da matriz RBAC
 

@@ -49,6 +49,7 @@ Nosso Caderno de Design reúne as decisões estruturantes implementadas ao longo
 | **ADR 020** | Blindagem de Erros e Prevenção de Information Leakage | Hardening Defensivo / Sanitização HTTP | `d58cc2e` | [adr-020-blindagem-erros-camada-apresentacao.md](adr-020-blindagem-erros-camada-apresentacao.md) |
 | **ADR 021** | Governança de Código e Integridade Acadêmica (IA Nível 2) | Diretrizes FATEC / Autoria Híbrida | `7aa267f` | [adr-021-governanca-codigo-e-conformidade-ia.md](adr-021-governanca-codigo-e-conformidade-ia.md) |
 | **ADR 022** | Arquitetura de Apresentação, Temas e Ergonomia Operacional | Client-Side Storage / Grid Responsivo | `5dedfaa` | [adr-022-ergonomia-operacional-temas-e-grid.md](adr-022-ergonomia-operacional-temas-e-grid.md) |
+| **ADR 023** | Conta de segurança ligada ao usuário padrão do Django | Extensão um para um / 2FA | `499f355` | [adr-023-conta-de-seguranca-ligada-ao-usuario-do-django.md](adr-023-conta-de-seguranca-ligada-ao-usuario-do-django.md) |
 
 **Versões substituídas** (texto do Marco 1, só para histórico; sem valor de decisão):
 

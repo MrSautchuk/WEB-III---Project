@@ -312,7 +312,7 @@ EOF
 #     mkdir -p libs/lnln && cp idd_v3.4/padrao/lnln/{referencia/python/{lnln,registro}.py,license} libs/lnln/
 #     python libs/lnln/registro.py chave
 #     python libs/lnln/registro.py novo tipos.json
-#   PASSWORD_PEPPERS (pepper das senhas, só no local; em produção fica em KMS, §16.1 e §18.4):
+#   PASSWORD_PEPPERS (pepper das senhas; em produção, prefira KMS; sem KMS, pode ficar no .env do servidor, com cópia separada da do banco, §16.1 e §18.4):
 #     python -c "import secrets; print('v1=' + secrets.token_urlsafe(48))"
 #   EMAIL_PROVEDOR=console no local: os e-mails de conta aparecem no terminal, sem envio real.
 #   JWT_SIGNING_KEY (≥ 32 bytes aleatórios; apenas se houver JWT):
@@ -519,9 +519,9 @@ PASSWORD_HASHERS = [
     'django.contrib.auth.hashers.PBKDF2PasswordHasher',
     'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
 ]
-PEPPER_PROVEDOR = env('PEPPER_PROVEDOR', default='apps.accounts.pepper.local')   # em produção: função do KMS
+PEPPER_PROVEDOR = env('PEPPER_PROVEDOR', default='apps.accounts.pepper.local')   # recomendado em produção: função do KMS
 PEPPER_VERSAO = env('PEPPER_VERSAO', default='v1')
-PASSWORD_PEPPERS = env.dict('PASSWORD_PEPPERS', default={})                       # só no local
+PASSWORD_PEPPERS = env.dict('PASSWORD_PEPPERS', default={})                       # quando não houver KMS
 
 ADMIN_URL = env('ADMIN_URL')               # URL do Admin não padrão (Doc ① §11.3)
 ---
@@ -1173,7 +1173,7 @@ Configuração de Variáveis de Ambiente:
 - [ ] .env criado localmente, com SECRET_KEY gerada exclusivamente para este projeto e DEBUG=True só com endereços locais (Doc ① §4.5).
 - [ ] .env.example criado, versionado e sem valores reais.
 - [ ] FIELD_ENCRYPTION_KEY e HMAC_KEY geradas localmente, distintas entre si e da SECRET_KEY, só no .env.
-- [ ] PASSWORD_PEPPERS com pepper próprio, só no .env local; em produção, o pepper fica em KMS, nunca no .env (§16.1).
+- [ ] PASSWORD_PEPPERS com pepper próprio no .env; em produção, KMS sempre que possível e, sem ele, .env com o motivo registrado (§16.1).
 - [ ] LNLN_CHAVE própria no .env, motor em libs/lnln/ e tipos.json versionado (§10.4).
 - [ ] Nenhuma string hardcoded de senhas ou tokens no settings.py.
 
@@ -1243,7 +1243,7 @@ Antes de merge:
 
 - [ ] Usuário customizado (AUTH_USER_MODEL) com chave UUID e campos de conta criado ANTES da primeira migração (§16.1).
 - [ ] PASSWORD_HASHERS com Argon2id e pepper em primeiro lugar; argon2-cffi no requirements.txt (§16.1).
-- [ ] Provedor do KMS (pepper) e do cofre (demais segredos) definidos antes da primeira publicação; em produção, o KMS é obrigatório (§16.1 e §18.4).
+- [ ] Cofre (demais segredos) definido e KMS (pepper) avaliado antes da primeira publicação; sem KMS, pepper no .env com o motivo registrado (§16.1 e §18.4).
 - [ ] Baseline de settings (Doc ① §12.3) aplicado; ALLOWED_HOSTS e CSRF_TRUSTED_ORIGINS via .env.
 - [ ] Middlewares de segurança do Django preservados, na ordem do Anexo ①-A §4.2.
 - [ ] CSP em Report-Only configurada (Doc ① §14) e templates sem style=/onclick= inline.

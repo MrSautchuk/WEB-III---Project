@@ -16,7 +16,7 @@ Os documentos detalhados individuais encontram-se salvos no diretório [`idd_v3.
 
 ---
 
-## 2. Matriz Consolidada de Decisões (ADR-001 a ADR-022)
+## 2. Matriz Consolidada de Decisões (ADR-001 a ADR-023)
 
 | Código | Título da Decisão | Padrão / Princípio Envolvido | Problema / Motivação | Decisão Adotada | Documento Completo |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -42,6 +42,7 @@ Os documentos detalhados individuais encontram-se salvos no diretório [`idd_v3.
 | **ADR-020** | Blindagem de Erros (antigo 013b) | Hardening / Sanitização HTTP | — | Páginas de erro sem detalhes internos. | [Ver ADR-020](design/adr-020-blindagem-erros-camada-apresentacao.md) |
 | **ADR-021** | Governança de Código e IA (antigo 014b) | Diretrizes FATEC | — | Cabeçalho de atribuição de IA em cada arquivo de código. | [Ver ADR-021](design/adr-021-governanca-codigo-e-conformidade-ia.md) |
 | **ADR-022** | Temas Visuais e Grid (antigo 015b) | Client-Side Storage / Grid | — | Grid na página inicial, menu responsivo e temas. | [Ver ADR-022](design/adr-022-ergonomia-operacional-temas-e-grid.md) |
+| **ADR-023** | Conta de Segurança Ligada ao Usuário do Django | Extensão um para um / 2FA | — | Mantém o `auth.User`; 2FA e senha temporária em `ContaSeguranca`. | [Ver ADR-023](design/adr-023-conta-de-seguranca-ligada-ao-usuario-do-django.md) |
 
 ---
 
