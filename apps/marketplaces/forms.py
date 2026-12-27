@@ -50,6 +50,7 @@ class ContaMarketplaceForm(forms.ModelForm):
     # Campo para entrada pública da chave da aplicação externa (App ID / Client ID / Partner ID)
     app_key_or_id = forms.CharField(
         label="App ID (Client ID) / Partner ID",
+        max_length=100,
         required=False,
         widget=forms.TextInput(attrs={
             'class': 'form-control font-monospace',
@@ -61,6 +62,7 @@ class ContaMarketplaceForm(forms.ModelForm):
     # Campo protegido para inserção do segredo de cliente (Client Secret), mascarado na interface
     app_secret = forms.CharField(
         label="Client Secret / Partner Key",
+        max_length=4096,
         required=False,
         widget=forms.PasswordInput(render_value=True, attrs={
             'class': 'form-control font-monospace',
@@ -72,6 +74,7 @@ class ContaMarketplaceForm(forms.ModelForm):
     # Campo protegido para entrada do segredo de validação de assinatura criptográfica de webhooks
     webhook_secret = forms.CharField(
         label="Webhook Secret (Validação de Assinatura)",
+        max_length=4096,
         required=False,
         widget=forms.PasswordInput(render_value=True, attrs={
             'class': 'form-control font-monospace',

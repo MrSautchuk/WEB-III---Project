@@ -2,14 +2,28 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, PasswordResetForm
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxLengthValidator, MaxValueValidator
 
 from .models import TEMPO_MAXIMO, PoliticaAcesso
 from .servicos import conta_de, enviar_email
 
 SENHA = {'class': 'form-control'}
+SENHA_MAXIMA = 128          # calcular o Argon2id de um texto enorme derrubaria o servidor
+
+
+def limitar_senhas(form):
+    for campo in form.fields.values():
+        if isinstance(campo.widget, forms.PasswordInput):
+            campo.max_length = SENHA_MAXIMA
+            campo.validators.append(MaxLengthValidator(SENHA_MAXIMA))
+            campo.widget.attrs['maxlength'] = SENHA_MAXIMA
 
 
 class EntrarForm(AuthenticationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        limitar_senhas(self)
+
     def confirm_login_allowed(self, user):
         """Só chega aqui com a senha certa: por isso pode dizer que a temporária venceu."""
         super().confirm_login_allowed(user)
@@ -23,6 +37,7 @@ class TrocarSenhaForm(PasswordChangeForm):
         super().__init__(*args, **kwargs)
         for campo in self.fields.values():
             campo.widget.attrs.update(SENHA)
+        limitar_senhas(self)
 
     def clean(self):
         dados = super().clean()
@@ -61,6 +76,11 @@ class PoliticaAcessoForm(forms.ModelForm):
             'tempo_login_minutos': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': TEMPO_MAXIMO}),
             'inatividade_minutos': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'max': TEMPO_MAXIMO}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in self.fields.values():
+            campo.validators.append(MaxValueValidator(TEMPO_MAXIMO))
 
     def clean(self):
         dados = super().clean()

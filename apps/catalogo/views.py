@@ -4,6 +4,7 @@
 from decimal import Decimal
 
 # Importa funções utilitárias do Django para renderizar templates, redirecionar e buscar instâncias com 404
+from apps.core.limites import ITENS_POR_LOTE
 from django.utils.functional import cached_property
 from django.http import Http404
 from django.shortcuts import render, redirect, get_object_or_404
@@ -909,7 +910,7 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
             return redirect('produto_detail', public_id=produto.public_id)
 
         # Converte em lista de inteiros seguros
-        selecionados_ids = [int(x) for x in selecionados_raw if str(x).isdigit()]
+        selecionados_ids = [int(x) for x in selecionados_raw[:ITENS_POR_LOTE] if x.isdecimal() and len(x) < 19]
         if not selecionados_ids:
             messages.info(request, "Nenhum anúncio foi selecionado para envio.")
             return redirect('produto_detail', public_id=produto.public_id)

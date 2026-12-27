@@ -103,6 +103,9 @@ pip install -r requirements.dev.txt   # em produção: requirements.txt
 # 4. Configure as variáveis de ambiente a partir do exemplo oficial
 cp .env.example .env
 # Edite o arquivo .env preenchendo as chaves conforme necessário
+# FIELD_ENCRYPTION_KEY é obrigatória. Gere com:
+#   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+#   Já tinha banco e usava a chave de exemplo? Depois do migrate: python manage.py recifrar_segredos
 # PASSWORD_PEPPERS e HMAC_KEY são obrigatórias. Gere um valor para cada uma:
 #   python -c "import secrets; print(secrets.token_hex(32))"
 #   PASSWORD_PEPPERS=v1=<primeiro valor>    HMAC_KEY=<segundo valor>

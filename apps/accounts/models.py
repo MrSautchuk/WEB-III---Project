@@ -9,6 +9,7 @@ MULTI-TENANCY: Matriz com escopo global por padrão (§17.6).
 
 import logging
 
+from apps.core.limites import JSONLimitado
 from django.conf import settings
 from django.core.cache import cache
 from django.db import DatabaseError, models
@@ -71,7 +72,7 @@ class ContaSeguranca(models.Model):
     mfa_ativa = models.BooleanField(default=False, editable=False)
     mfa_segredo_cifrado = models.CharField(max_length=255, blank=True, default='', editable=False)
     mfa_ultimo_passo = models.BigIntegerField(default=0, editable=False)
-    mfa_codigos = models.JSONField(default=list, blank=True, editable=False)
+    mfa_codigos = JSONLimitado(default=list, blank=True, editable=False)
 
     class Meta:
         verbose_name = "Segurança da Conta"

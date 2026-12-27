@@ -2025,9 +2025,9 @@ class MarketplaceSecurityFernetAndWebhookUUIDTestCase(TestCase):
     # --------------------------------------------------------------------------
     # 1. TESTES DA CAMADA CRIPTOGRÁFICA FERNET (apps/core/security.py)
     # --------------------------------------------------------------------------
-    # Valida determinismo da derivação de chaves Fernet baseada no SECRET_KEY
-    def test_fernet_key_derivation_deterministic(self):
-        """Valida que get_fernet_instance deriva chave válida determinística a partir de SECRET_KEY."""
+    # Valida que duas instâncias usam a mesma chave do .env
+    def test_fernet_usa_a_chave_configurada(self):
+        """O que uma instância cifra, outra decifra: a chave vem só de FIELD_ENCRYPTION_KEY."""
         f1 = get_fernet_instance()
         f2 = get_fernet_instance()
         texto = "TokenUltraSecreto123"

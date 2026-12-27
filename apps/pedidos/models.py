@@ -6,6 +6,7 @@ import uuid
 from decimal import Decimal
 
 # Importa o módulo models do Django para declaração de modelos e campos ORM
+from apps.core.limites import JSON_PEDIDO, JSONLimitado
 from django.db import models
 
 # Importa o modelo Loja para estabelecer a chave estrangeira obrigatória de isolamento multi-tenant
@@ -114,7 +115,7 @@ class PedidoVenda(models.Model):
     )
 
     # Armazena na íntegra o JSON bruto recebido do webhook ou consulta de conciliação para auditoria técnica
-    payload_original = models.JSONField(
+    payload_original = JSONLimitado(max_bytes=JSON_PEDIDO,
         default=dict, blank=True, verbose_name="Payload Original do Webhook"
     )
 

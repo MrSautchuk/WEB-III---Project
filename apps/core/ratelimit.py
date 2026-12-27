@@ -9,13 +9,14 @@ import hashlib
 import logging
 import uuid
 
+from django.conf import settings
 from django.contrib.auth.signals import user_logged_in, user_login_failed
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.dispatch import receiver
-from django.shortcuts import render
 from django_ratelimit.core import get_usage
 
+from .erros import responder_erro
 from .rede import rede_cliente
 
 logger = logging.getLogger(__name__)
@@ -73,9 +74,63 @@ def limpar_falhas(escopo, identificador, janela):
 
 
 def resposta_429(request, segundos):
-    resposta = render(request, '429.html', {'minutos': max(1, -(-segundos // 60))}, status=429)
+    resposta = responder_erro(request, 429, {'minutos': max(1, -(-segundos // 60))})
     resposta['Retry-After'] = str(segundos)
     return resposta
+
+
+def contar_uso(request, escopo, identificador, maximo, janela) -> int:
+    """Conta um uso e devolve os segundos de espera (0 = liberado). Sem cache, libera e registra: é rota de trabalho."""
+    try:
+        uso = _uso(request, escopo, identificador, maximo, janela, contar=True)
+    except Exception:
+        logger.exception('Rate limit sem cache no escopo %s', escopo)
+        return 0
+    return max(1, uso['time_left']) if uso and uso['count'] > maximo else 0
+
+
+WEBHOOKS = {'webhook_global', 'webhook_individual', 'mercadolivre_webhook', 'webhook_mercadolivre',
+            'webhook_mercadolivre_slug', 'webhook_shopee', 'webhook_magalu'}
+ESCOPO_DA_ROTA = {
+    **dict.fromkeys(WEBHOOKS, 'webhook'),
+    **dict.fromkeys(('mercadolivre_callback', 'mercadolivre_callback_v1', 'mercadolivre_callback_pstmn'), 'oauth'),
+    **dict.fromkeys(('schema', 'swagger-ui', 'redoc', 'calcular_margem', 'simulador_promocional'), 'api'),
+    **dict.fromkeys(('produto_sincronizar_preco', 'produto_sincronizar_preco_meli', 'anuncio_sincronizar',
+                     'anuncio_marketplace_publicar', 'conta_marketplace_testar', 'mercadolivre_autorizar',
+                     'webhook_event_replay'), 'integracao'),
+    **dict.fromkeys(('produto_sincronizar_lote', 'anuncio_importar', 'mockar_dados_dashboard',
+                     'teste_concorrencia_estoque', 'teste_concorrencia_oauth'), 'pesada'),
+}
+SO_ENVIO = {'integracao', 'pesada'}              # abrir a tela não conta; enviar, sim
+SEM_LIMITE = {'relatorio_csp'}                   # tem limite próprio
+
+
+class LimiteRotasMiddleware:
+    """Limite de requisições por rota. O login e as telas de conta têm os seus, que contam só as falhas."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view, args, kwargs):
+        rota = request.resolver_match.view_name.removeprefix('core:')
+        escopo = ESCOPO_DA_ROTA.get(rota)
+        if escopo in SO_ENVIO and request.method != 'POST' and rota != 'mercadolivre_autorizar':
+            return None
+        if escopo is None and not request.user.is_authenticated and rota not in SEM_LIMITE \
+                and not request.path.startswith(settings.STATIC_URL):
+            escopo = 'publica'
+        if escopo not in settings.LIMITES_ROTAS:
+            return None
+        chave, camadas = settings.LIMITES_ROTAS[escopo]
+        quem = str(request.user.pk) if chave == 'usuario' and request.user.is_authenticated else rede_cliente(request)
+        espera = max(contar_uso(request, f'rota_{escopo}_{janela}', quem, maximo, janela) for maximo, janela in camadas)
+        if not espera:
+            return None
+        logger.warning('Limite do escopo %s atingido na rota %s', escopo, rota)
+        return resposta_429(request, espera)
 
 
 def _conta_normalizada(conta) -> str:

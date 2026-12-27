@@ -21,7 +21,7 @@ Este repositório adota múltiplos mecanismos automáticos de prevenção e conf
 - **GitHub Secret Scanning** — nativo para repositórios públicos, detecta chaves de API, credenciais e tokens vazados.
 - **Gitleaks CI** — camada extra de varredura estática de segredos que executa a cada push ou PR (ver `.github/workflows/secret-scan.yml`).
 - **pip-audit** — auditoria de segurança das dependências Python contra a base de dados do PyPA/OSV a cada commit na pipeline de CI (ver `.github/workflows/ci.yml`).
-- **Criptografia Fernet em Repouso** — tokens OAuth e credenciais sensíveis gravadas em banco são criptografados com chave AES de 32 bytes (`FIELD_ENCRYPTION_KEY`).
+- **Criptografia Fernet em Repouso** — tokens OAuth e credenciais sensíveis gravadas em banco são criptografados com chave AES de 32 bytes (`FIELD_ENCRYPTION_KEY`). Sem chave válida, o sistema não inicia.
 
 ---
 

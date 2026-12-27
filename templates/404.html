@@ -1,5 +1,5 @@
 <!-- Os códigos foram gerados com auxilio de I.A. -->
-﻿{% extends 'base.html' %}
+{% extends 'base.html' %}
 
 {% block title %}Página não encontrada — Hub{% endblock %}
 
@@ -10,6 +10,6 @@
     <p class="text-muted mb-4">
         O endereço solicitado não existe ou você não possui permissão para acessá-lo.
     </p>
-    <a href="{% url 'home' %}" class="btn btn-primary px-4">Voltar ao Início</a>
+    <a href="{{ acao_url }}" class="btn btn-primary px-4">Voltar ao Início</a>
 </div>
 {% endblock %}

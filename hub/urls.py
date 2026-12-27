@@ -131,4 +131,8 @@ if not settings.DEBUG:
         re_path(r'^static/(?P<path>.*)$', login_not_required(static_serve), {'insecure': True}),
     ]
 
-
+# Páginas de erro (Doc ① §20)
+handler400 = 'apps.core.erros.erro_400'
+handler403 = 'apps.core.erros.erro_403'
+handler404 = 'apps.core.erros.erro_404'
+handler500 = 'apps.core.erros.erro_500'

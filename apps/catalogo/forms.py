@@ -7,6 +7,8 @@ from decimal import Decimal
 from django import forms
 
 # Importa a função utilitária slugify para converter títulos e nomes em slugs normalizados para URLs
+from django.core.validators import MaxValueValidator
+from apps.core.limites import ITENS_POR_LOTE, QUANTIDADE_MAXIMA
 from django.utils.text import slugify
 
 # Importa a exceção de validação padrão utilizada para interceptar e disparar erros de formulário
@@ -161,7 +163,7 @@ class ProdutoForm(forms.ModelForm):
 
     # Metadados relacionando o formulário à entidade Produto e declarando os campos manipuláveis
     # Confirmação deliberada de preço abaixo do custo; guarda os valores exibidos no aviso
-    confirmar_preco_abaixo_custo = forms.CharField(required=False, widget=forms.HiddenInput())
+    confirmar_preco_abaixo_custo = forms.CharField(required=False, max_length=100, widget=forms.HiddenInput())
 
     # Indica à view que houve confirmação válida nesta gravação
     confirmou_preco_abaixo_custo = False
@@ -227,6 +229,8 @@ class ProdutoForm(forms.ModelForm):
     def __init__(self, *args, autor=None, **kwargs):
         self.autor = autor
         super().__init__(*args, **kwargs)
+        self.fields['estoque'].validators.append(MaxValueValidator(QUANTIDADE_MAXIMA))
+        self.fields['estoque'].widget.attrs['max'] = QUANTIDADE_MAXIMA
 
         # Identifica a loja efetiva da operação com base na instância ou no perfil do usuário logado
         if self.instance.pk:
@@ -433,6 +437,7 @@ class ProdutoBaixaAvariaForm(forms.Form):
     quantidade = forms.IntegerField(
         label="Quantidade da Baixa",
         min_value=1,
+        max_value=QUANTIDADE_MAXIMA,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
             'min': '1',
@@ -493,6 +498,7 @@ class ProdutoAjusteEstoqueForm(forms.Form):
     novo_estoque = forms.IntegerField(
         label="Novo Saldo de Estoque",
         min_value=0,
+        max_value=QUANTIDADE_MAXIMA,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
             'min': '0',
@@ -527,7 +533,7 @@ class ProdutoSincronizacaoLoteForm(forms.Form):
     """
 
     # Campo oculto contendo a lista de IDs separados por vírgula
-    produtos_ids = forms.CharField(widget=forms.HiddenInput())
+    produtos_ids = forms.CharField(max_length=2000, widget=forms.HiddenInput())
 
     # Converte e valida a string de IDs em uma lista segura de inteiros
     def clean_produtos_ids(self):
@@ -540,6 +546,8 @@ class ProdutoSincronizacaoLoteForm(forms.Form):
             raise ValidationError("Lista de IDs inválida.")
         if not ids:
             raise ValidationError("Nenhum produto válido selecionado.")
+        if len(ids) > ITENS_POR_LOTE:
+            raise ValidationError(f"Selecione no máximo {ITENS_POR_LOTE} produtos por vez.")
         return ids
 
 
@@ -591,6 +599,7 @@ class PublicarAnuncioForm(forms.Form):
         label="ID da Categoria Externa (Opcional)",
         required=False,
         initial="MLB3530",
+        max_length=50,
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: MLB3530'}),
         help_text="Identificador da folha de categoria no canal de destino (fallback: MLB3530)."
     )

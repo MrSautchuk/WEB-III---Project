@@ -14,7 +14,8 @@ from decimal import Decimal
 from django import forms
 
 # Importa o validador nativo que rejeita entradas numéricas inferiores ao patamar mínimo estipulado
-from django.core.validators import MinValueValidator
+from apps.core.limites import QUANTIDADE_MAXIMA
+from django.core.validators import MaxValueValidator, MinValueValidator
 
 # Importa a função utilitária do app tenancy que verifica se o usuário possui papel/perfil de desenvolvedor (DEV)
 from apps.tenancy.permissions import usuario_is_dev
@@ -162,6 +163,7 @@ class AnuncioComposicaoItemForm(forms.ModelForm):
     quantidade = forms.IntegerField(
         # Validação a nível de formulário que impede números menores que 1
         min_value=1,
+        max_value=QUANTIDADE_MAXIMA,
         # Validador de modelo redundante garantindo que a quantidade nunca seja zero ou negativa
         validators=[MinValueValidator(1)],
         # Define 1 como valor pré-preenchido por padrão
@@ -374,6 +376,8 @@ class AnuncioComposicaoForm(forms.ModelForm):
     def __init__(self, *args, anuncio=None, **kwargs):
         # Executa a inicialização padrão do formulário
         super().__init__(*args, **kwargs)
+        self.fields['quantidade'].validators.append(MaxValueValidator(QUANTIDADE_MAXIMA))
+        self.fields['quantidade'].widget.attrs['max'] = QUANTIDADE_MAXIMA
         # Se a referência do anúncio for fornecida na chamada
         if anuncio:
             # Extrai a loja dona do anúncio através do relacionamento com a conta

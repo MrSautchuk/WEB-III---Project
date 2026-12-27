@@ -167,7 +167,7 @@
                     <label for="id_password" class="visually-hidden">Senha</label>
                     <div class="fokus-input-wrapper">
                         <i class="bi bi-lock"></i>
-                        <input type="password" name="password" autocomplete="current-password" required id="id_password"
+                        <input type="password" name="password" autocomplete="current-password" required maxlength="128" id="id_password"
                             placeholder="Senha" value="{% if login_debug %}{{ dev_debug_pass }}{% endif %}">
                         <button type="button" class="fokus-password-toggle" data-toggle-password="id_password"
                             aria-label="Mostrar ou ocultar senha">

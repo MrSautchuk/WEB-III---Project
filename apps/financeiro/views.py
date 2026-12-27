@@ -1,12 +1,12 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo nativo json para decodificação de requisições AJAX com payload estruturado
-import json
 
 # Importa a classe Decimal para manipulação de porcentagens e valores monetários com precisão exata
 from decimal import Decimal
 
 # Importa atalhos do Django para renderização de páginas HTML e recuperação de instâncias com disparo de 404
+from apps.core.limites import QUANTIDADE_MAXIMA, ler_json, numero
 from django.shortcuts import render, get_object_or_404
 
 # Importa as classes genéricas de visualização baseadas em classe (CBVs)
@@ -116,17 +116,7 @@ class SimuladorPromocionalView(LoginRequiredMixin, ModuloRequeridoMixin, Financi
         user = request.user
 
         # Bloco protegido para extração e decodificação dos dados enviados (JSON ou Form POST tradicional)
-        try:
-            # Se a requisição contiver cabeçalho indicando carga JSON (chamada AJAX moderna)
-            if request.content_type == 'application/json':
-                # Decodifica o corpo da requisição em UTF-8 e carrega no dicionário Python
-                data = json.loads(request.body.decode('utf-8'))
-            # Se for submissão via formulário convencional
-            else:
-                data = request.POST
-        # Em caso de falha na decodificação do corpo JSON, adota o request.POST como fallback
-        except Exception:
-            data = request.POST
+        data = (ler_json(request) or {}) if request.content_type == 'application/json' else request.POST
 
         # Extrai o identificador primário do produto selecionado
         produto_id = data.get('produto_id')
@@ -134,15 +124,16 @@ class SimuladorPromocionalView(LoginRequiredMixin, ModuloRequeridoMixin, Financi
         # Extrai o canal de marketplace selecionado, adotando 'mercadolivre_classico' como padrão
         canal_nome = data.get('canal', 'mercadolivre_classico')
 
-        # Converte o percentual de desconto informado para o tipo Decimal de alta precisão (padrão 10.0%)
-        desconto_pct = Decimal(str(data.get('desconto_pct', '10.0')))
-
-        # Converte o volume mensal base informado em número inteiro (padrão 100 unidades)
-        volume_mensal = int(data.get('volume_mensal', 100))
-
         # Validação defensiva: se nenhum produto foi informado no payload, rejeita com HTTP 400 Bad Request
         if not produto_id:
             return JsonResponse({'erro': 'Selecione um produto para simular.'}, status=400)
+
+        try:
+            produto_id = int(numero(produto_id, 1, 2**63 - 1))
+            desconto_pct = numero(data.get('desconto_pct', '10.0'), 0, 100)
+            volume_mensal = int(numero(data.get('volume_mensal', 100), 0, QUANTIDADE_MAXIMA))
+        except ValueError:
+            return JsonResponse({'erro': 'Produto, desconto ou volume inválido.'}, status=400)
 
         # Recupera o produto no catálogo pela chave primária ou interrompe com HTTP 404
         produto = get_object_or_404(Produto, pk=produto_id)
@@ -568,17 +559,18 @@ class CalcularMargemView(LoginRequiredMixin, ModuloRequeridoMixin, FinancialAcce
     modulo_requerido = 'financeiro'
 
     def post(self, request, *args, **kwargs):
-        try:
-            if request.content_type == 'application/json':
-                data = json.loads(request.body.decode('utf-8'))
-            else:
-                data = request.POST
-        except Exception:
-            data = request.POST
+        data = (ler_json(request) or {}) if request.content_type == 'application/json' else request.POST
 
         produto_id = data.get('produto_id')
         if not produto_id:
             return JsonResponse({'erro': 'Informe o produto_id'}, status=400)
+
+        try:
+            produto_id = int(numero(produto_id, 1, 2**63 - 1))
+            desconto_pct = numero(data.get('desconto_pct', '0.0'), 0, 100)
+            volume_mensal = int(numero(data.get('volume_mensal', 100), 0, QUANTIDADE_MAXIMA))
+        except ValueError:
+            return JsonResponse({'erro': 'Produto, desconto ou volume inválido.'}, status=400)
 
         produto = get_object_or_404(Produto, pk=produto_id)
         if not usuario_is_dev(request.user):
@@ -591,11 +583,10 @@ class CalcularMargemView(LoginRequiredMixin, ModuloRequeridoMixin, FinancialAcce
             return JsonResponse({'erro': 'Defina o preço de venda do produto antes de simular.'}, status=400)
 
         canal_nome = data.get('canal', 'mercadolivre_classico')
-        desconto = Decimal(str(data.get('desconto_pct', '0.0')))
         resultado = SimuladorPromocionalService.simular_impacto_promocional(
             produto=produto,
             canal_nome=canal_nome,
-            percentual_desconto=desconto,
-            volume_estimado_mensal=int(data.get('volume_mensal', 100))
+            percentual_desconto=desconto_pct,
+            volume_estimado_mensal=volume_mensal
         )
         return JsonResponse(resultado)

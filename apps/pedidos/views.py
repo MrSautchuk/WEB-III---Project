@@ -1,12 +1,12 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo nativo json para decodificação de payloads serializados recebidos via HTTP POST
-import json
 
 # Importa a classe Decimal para manipulação precisa de somatórios financeiros e valores monetários
 from decimal import Decimal
 
 # Importa atalhos fundamentais do Django para renderização de páginas, redirecionamento e busca de instâncias
+from apps.core.limites import JSON_PEDIDO, ler_json
 from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render, redirect, get_object_or_404
 
@@ -60,26 +60,13 @@ from .enums import StatusPedidoEnum
 from .services import ProcessamentoPedidoService
 
 
-# ==============================================================================
-# WEBHOOKS DE MARKETPLACES (RECEBIMENTO ASSÍNCRONO DE VENDAS — RF-06)
-# ==============================================================================
-
-def _ler_payload(request):
-    """Corpo da requisição como dicionário, ou None quando não é um objeto JSON."""
-    try:
-        payload = json.loads(request.body.decode('utf-8'))
-    except ValueError:
-        return None
-    return payload if isinstance(payload, dict) else None
-
-
 def _receber_pedido_assinado(request, canal, canal_enum, campos_pedido, campos_vendedor):
     """
     O QUE FAZ: Recebe a venda de canais que ainda não têm consulta de pedido na API (Shopee e Magalu).
     POR QUE FAZ: Sem ter como confirmar o pedido no canal, só aceita aviso com assinatura válida.
     MULTI-TENANCY: A loja vem da conta do vendedor informado, nunca de uma loja padrão.
     """
-    payload = _ler_payload(request)
+    payload = ler_json(request, JSON_PEDIDO)
     if payload is None:
         return JsonResponse({'status': 'error', 'reason': 'Payload JSON inválido.'}, status=400)
     vendedor = next((str(payload[c]) for c in campos_vendedor if payload.get(c)), '')
@@ -122,7 +109,7 @@ class WebhookMercadoLivreView(View):
                     'reason': f"Loja com slug '{slug}' não encontrada."
                 }, status=404)
 
-        payload = _ler_payload(request)
+        payload = ler_json(request, JSON_PEDIDO)
         if payload is None:
             return JsonResponse({'status': 'error', 'reason': 'Payload JSON inválido.'}, status=400)
 

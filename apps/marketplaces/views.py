@@ -1,10 +1,10 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo json da biblioteca padrão para serialização e desserialização de payloads
-import json
 import secrets
 
 # Importa funções atalhos do Django para renderização de templates, redirecionamento e recuperação com 404
+from apps.core.limites import JSON_PEDIDO, ler_json
 from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render, redirect, get_object_or_404
 
@@ -52,7 +52,7 @@ from apps.tenancy.models import Loja
 # Importa mixins de permissão e funções utilitárias do sistema de autorização RBAC
 from apps.tenancy.permissions import (
     ModuloRequeridoMixin, IntegracaoConfigPermissionMixin, usuario_is_dev,
-    usuario_is_admin, pode_configurar_integracao
+    pode_configurar_integracao
 )
 from apps.accounts.rbac import (
     RBACFuncionalidadeRequiredMixin,
@@ -235,7 +235,6 @@ class ContaMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
 
     # Enriquece o contexto com metadados de canais, segredos e URLs públicas dinâmicas
     def get_context_data(self, **kwargs):
-        import json
         from apps.marketplaces.constants import CANAL_REGISTRY
         context = super().get_context_data(**kwargs)
         context['modo_edicao'] = False
@@ -302,7 +301,6 @@ class ContaMarketplaceUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
 
     # Constrói o contexto com URLs específicas e verificação de pings de webhook anteriores
     def get_context_data(self, **kwargs):
-        import json
         from apps.marketplaces.constants import CANAL_REGISTRY, get_canal_config
         context = super().get_context_data(**kwargs)
         context['modo_edicao'] = True
@@ -795,12 +793,9 @@ class MercadoLivreWebhookView(View):
     # Método POST que recebe a notificação enviada pelo marketplace parceiro
     def post(self, request, *args, **kwargs):
         # Validação do corpo da requisição e desserialização do JSON
-        try:
-            if not request.body:
-                return JsonResponse({'error': 'Corpo da requisição vazio.'}, status=400)
-            payload = json.loads(request.body.decode('utf-8'))
-        except (ValueError, json.JSONDecodeError):
-            return JsonResponse({'error': 'Payload JSON malformado.'}, status=400)
+        payload = ler_json(request, JSON_PEDIDO)
+        if payload is None:
+            return JsonResponse({'error': 'Payload JSON vazio, malformado ou grande demais.'}, status=400)
 
         # Encaminha o payload para processamento atômico no serviço
         # O segredo é o da conta avisada; sem assinatura válida, o pedido é confirmado na API
@@ -888,12 +883,9 @@ class WebhookIngestionView(View):
 
             # 3. Parse seguro do corpo
             # Decodifica o payload JSON após confirmação de integridade criptográfica
-            try:
-                if not request.body:
-                    return JsonResponse({'error': 'Corpo da requisição vazio.'}, status=400)
-                payload = json.loads(request.body.decode('utf-8'))
-            except (ValueError, json.JSONDecodeError):
-                return JsonResponse({'error': 'Payload JSON malformado.'}, status=400)
+            payload = ler_json(request, JSON_PEDIDO)
+            if payload is None:
+                return JsonResponse({'error': 'Payload JSON vazio, malformado ou grande demais.'}, status=400)
 
             # 4. Despacha processamento para o respectivo canal
             # Encaminha para o processador específico do Mercado Livre informando a conta de contexto
@@ -931,12 +923,9 @@ class WebhookIngestionView(View):
 
             # 3. Parse do payload
             # Converte o corpo para dicionário Python
-            try:
-                if not request.body:
-                    return JsonResponse({'error': 'Corpo da requisição vazio.'}, status=400)
-                payload = json.loads(request.body.decode('utf-8'))
-            except (ValueError, json.JSONDecodeError):
-                return JsonResponse({'error': 'Payload JSON malformado.'}, status=400)
+            payload = ler_json(request, JSON_PEDIDO)
+            if payload is None:
+                return JsonResponse({'error': 'Payload JSON vazio, malformado ou grande demais.'}, status=400)
 
             # 4. Despacha processamento
             # Encaminha o webhook global para identificação do seller e baixa atômica

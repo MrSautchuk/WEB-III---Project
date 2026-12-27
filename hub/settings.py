@@ -21,7 +21,9 @@ import os
 import sys
 
 # Importa a biblioteca de terceiros 'environ' (django-environ) para realizar a leitura tipada de variáveis do arquivo .env
+import base64
 import environ
+from cryptography.fernet import Fernet
 
 # Importa a classe orientada a objetos 'Path' do módulo 'pathlib' para manipulação segura de caminhos de arquivos e pastas
 from pathlib import Path
@@ -220,6 +222,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Middleware do Whitenoise para entrega e compressão de arquivos estáticos em produção (US-31)
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    # Recusa endereço longo demais ou com caractere nulo
+    'apps.core.limites.LimiteEnderecoMiddleware',
     # Camada que recupera ou instancia o objeto de sessão vinculado ao cookie da requisição
     'django.contrib.sessions.middleware.SessionMiddleware',
     # Middleware de CORS (Cross-Origin Resource Sharing)
@@ -231,7 +235,9 @@ MIDDLEWARE = [
     # Camada que associa a instância de usuário logado ao objeto da requisição (request.user)
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Toda rota exige login; a pública declara @login_not_required e entra em apps/core/test_rotas.py
-    'django.contrib.auth.middleware.LoginRequiredMiddleware',
+    'apps.core.erros.LoginObrigatorioMiddleware',
+    # Limite de requisições por rota (LIMITES_ROTAS); depois do usuário, porque a chave pode ser ele
+    'apps.core.ratelimit.LimiteRotasMiddleware',
     # Camada que carrega mensagens de notificação salvas na sessão para a requisição atual
     'django.contrib.messages.middleware.MessageMiddleware',
     # Expiração do login, 2FA e troca obrigatória de senha; depois de sessão, usuário e mensagens
@@ -396,6 +402,18 @@ STORAGES = {
 # Define a rota de destino padrão caso uma página exija autenticação e o usuário seja anônimo
 LOGIN_URL = 'login'
 
+# Tamanho máximo do que o sistema recebe (Doc ① §15.4); acima, página 400
+DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 500
+DATA_UPLOAD_MAX_NUMBER_FILES = 10
+
+# Destino do botão de cada página de erro (Doc ① §20.5): só rota interna
+CSRF_FAILURE_VIEW = 'apps.core.erros.falha_csrf'
+ERROS_DESTINO = {
+    'anonimo': {401: 'redirecionar:login', 403: 'pagina:site:raiz', 404: 'pagina:site:raiz', 429: 'pagina:site:raiz'},
+    'autenticado': {403: 'pagina:home', 404: 'pagina:home', 429: 'pagina:home'},
+}
+
 # Define para qual rota o usuário autenticado deve ser direcionado após realizar login
 LOGIN_REDIRECT_URL = 'home'
 
@@ -479,7 +497,18 @@ MERCADOLIVRE_REDIRECT_URI = os.getenv(
 )
 
 # Chave criptográfica usada para cifrar tokens de acesso e dados sensíveis antes de salvar no banco de dados
-FIELD_ENCRYPTION_KEY = os.getenv("FIELD_ENCRYPTION_KEY", "")
+# Obrigatória, sem reserva. Para trocar: nova na frente, antiga depois da vírgula, e manage.py recifrar_segredos
+FIELD_ENCRYPTION_KEYS = [c.strip() for c in env.list('FIELD_ENCRYPTION_KEY', default=[]) if c.strip()]
+if IS_TESTING:      # valor sem uso real, para os testes não dependerem do .env
+    FIELD_ENCRYPTION_KEYS = [base64.urlsafe_b64encode(b'chave-fernet-so-para-os-testes!!').decode()]
+try:
+    if not [Fernet(c) for c in FIELD_ENCRYPTION_KEYS]:
+        raise ValueError
+except ValueError:
+    raise ImproperlyConfigured(
+        'FIELD_ENCRYPTION_KEY ausente ou inválida no .env. Gere uma: python -c "from cryptography.fernet import Fernet; '
+        'print(Fernet.generate_key().decode())". Se o banco já tem dados, rode depois: python manage.py recifrar_segredos.'
+    ) from None
 
 
 def _segredo_webhook(nome):
@@ -501,6 +530,16 @@ RATELIMIT_ENABLE = env.bool('RATELIMIT_ENABLE', default=True)
 RATELIMIT_USE_CACHE = 'default'
 RATELIMIT_FAIL_OPEN = False
 RATELIMIT_IP_META_KEY = 'apps.core.rede.ip_cliente'
+# (escopo): (chave, [(máximo, janela em segundos)]). Rotas de cada escopo em apps/core/ratelimit.py
+LIMITES_ROTAS_PADRAO = {
+    'publica': ('rede', [(120, 60)]),
+    'webhook': ('rede', [(300, 60)]),            # um canal avisa todas as lojas pelos mesmos IPs
+    'oauth': ('rede', [(20, 60)]),
+    'api': ('usuario', [(60, 60)]),
+    'integracao': ('usuario', [(30, 60)]),       # um pedido por vez à API do marketplace
+    'pesada': ('usuario', [(5, 60), (30, 3600)]),
+}
+LIMITES_ROTAS = {} if IS_TESTING else LIMITES_ROTAS_PADRAO          # a suíte faz milhares de pedidos por minuto
 PROXIES_CONFIAVEIS = env.list('PROXIES_CONFIAVEIS', default=[])
 CONEXAO_DIRETA = env.bool('CONEXAO_DIRETA', default=False)
 SILENCED_SYSTEM_CHECKS = []

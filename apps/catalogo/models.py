@@ -7,6 +7,7 @@ import uuid
 from decimal import Decimal
 
 # Importa o módulo central de modelos ORM do framework Django
+from apps.core.limites import texto_longo
 from django.db import models
 
 # Importa a entidade padrão User do Django para atrelar a autoria de mutações de cadastro e auditoria
@@ -64,7 +65,7 @@ class Categoria(models.Model):
     slug = models.SlugField(max_length=120, verbose_name="Identificador (Slug)")
 
     # Descrição opcional para contexto interno de catálogo
-    descricao = models.TextField(blank=True, null=True, verbose_name="Descrição da Categoria")
+    descricao = texto_longo(blank=True, null=True, verbose_name="Descrição da Categoria")
 
     # Flag lógica para ativação ou desativação de categorias em menus e selects
     ativo = models.BooleanField(default=True, verbose_name="Categoria Ativa")
@@ -146,7 +147,7 @@ class Produto(models.Model):
     nome = models.CharField(max_length=200, verbose_name="Nome do Produto")
 
     # Descrição completa de ficha técnica e especificações
-    descricao = models.TextField(
+    descricao = texto_longo(
         blank=True, null=True, verbose_name="Descrição Detalhada do Produto"
     )
 

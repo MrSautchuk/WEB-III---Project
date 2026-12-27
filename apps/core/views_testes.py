@@ -11,9 +11,9 @@ Acesso estritamente restrito a usuários com papel DEV via RBAC (DevRequiredMixi
 # Fim do bloco de documentação arquitetural do módulo de views de testes
 
 # Importa o módulo nativo json para decodificar corpos de requisições enviadas no formato application/json
-import json
 
 # Importa atalhos do Django para renderização de templates HTML e redirecionamento de rotas
+from apps.core.limites import ler_json
 from django.shortcuts import render, redirect
 
 # Importa a classe base genérica View do Django para criação de Class-Based Views
@@ -100,10 +100,8 @@ class ConcorrenciaEstoqueView(DevRequiredMixin, View):
         # Avalia se a requisição foi enviada com payload JSON via AJAX
         if request.content_type == 'application/json':
             # Bloco protegido para decodificação do corpo JSON
-            try:
-                dados = json.loads(request.body)
-            # Retorna erro HTTP 400 em caso de payload malformado
-            except Exception:
+            dados = ler_json(request)
+            if dados is None:
                 return JsonResponse({'sucesso': False, 'erro': 'JSON malformatado.'}, status=400)
         # Se for submissão padrão de formulário HTML (application/x-www-form-urlencoded)
         else:
@@ -182,9 +180,8 @@ class ConcorrenciaOAuthView(DevRequiredMixin, View):
         # Checa se o conteúdo é JSON
         if request.content_type == 'application/json':
             # Tenta decodificar o corpo JSON
-            try:
-                dados = json.loads(request.body)
-            except Exception:
+            dados = ler_json(request)
+            if dados is None:
                 return JsonResponse({'sucesso': False, 'erro': 'JSON malformatado.'}, status=400)
         # Processa dados submetidos via formulário convencional
         else:

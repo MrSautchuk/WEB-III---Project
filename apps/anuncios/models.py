@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import Optional
 
 # Importa o módulo de modelos ORM do Django para definição de entidades e campos de banco de dados
+from apps.core.limites import JSONLimitado
 from django.db import models
 
 # Importa a exceção padrão do Django utilizada para disparar erros de validação de modelo
@@ -504,14 +505,14 @@ class HistoricoSincronizacaoAnuncio(models.Model):
     )
 
     # Fotografia completa em formato JSON do anúncio antes do evento de modificação
-    snapshot_antes = models.JSONField(
+    snapshot_antes = JSONLimitado(
         default=dict,
         blank=True,
         verbose_name="Snapshot Antes da Operação"
     )
 
     # Fotografia completa em formato JSON do anúncio logo após o evento de modificação
-    snapshot_depois = models.JSONField(
+    snapshot_depois = JSONLimitado(
         default=dict,
         blank=True,
         verbose_name="Snapshot Depois da Operação"

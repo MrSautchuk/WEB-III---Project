@@ -7,7 +7,7 @@ PERMISSÕES RBAC: consulta via 'accounts.matriz' (ADMIN e DEV); alteração excl
 MULTI-TENANCY: Matriz com escopo global por padrão (§17.6).
 """
 
-import json
+from apps.core.limites import ler_json
 from django.shortcuts import redirect
 from django.views.generic import TemplateView, View
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -155,9 +155,8 @@ class MatrizRBACToggleView(LoginRequiredMixin, View):
 
         # Extração de parâmetros (suporte a payload JSON ou form-data)
         if request.content_type == 'application/json' and request.body:
-            try:
-                dados = json.loads(request.body)
-            except json.JSONDecodeError:
+            dados = ler_json(request)
+            if dados is None:
                 return JsonResponse({'sucesso': False, 'erro': 'Payload JSON inválido.'}, status=400)
         else:
             dados = request.POST

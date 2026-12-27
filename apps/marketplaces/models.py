@@ -4,6 +4,8 @@
 import uuid
 
 # Importa o módulo central de modelos ORM do framework Django
+from apps.core.limites import JSON_PEDIDO, JSONLimitado, TextoDeSistema
+from django.core.validators import MaxLengthValidator
 from django.db import models
 
 # Importa o modelo User padrão do Django para referências de autoria e usuários afetados nas auditorias
@@ -107,7 +109,7 @@ class ContaMarketplace(models.Model):
     )
 
     # Segredo privado da aplicação do lojista, gravado com criptografia Fernet em repouso
-    app_secret = EncryptedTextField(
+    app_secret = EncryptedTextField(validators=[MaxLengthValidator(4096)],
         blank=True,
         null=True,
         verbose_name="App Secret / Client Secret / Partner Key",
@@ -115,7 +117,7 @@ class ContaMarketplace(models.Model):
     )
 
     # Segredo compartilhado específico para conferência do HMAC da assinatura de webhook, protegido por Fernet
-    webhook_secret = EncryptedTextField(
+    webhook_secret = EncryptedTextField(validators=[MaxLengthValidator(4096)],
         blank=True,
         null=True,
         verbose_name="Webhook Secret",
@@ -124,12 +126,12 @@ class ContaMarketplace(models.Model):
 
     # Credenciais de Integração OAuth / API (Criptografadas em Repouso via Fernet)
     # Token de autorização para chamadas HTTP ativas, protegido em repouso
-    access_token = EncryptedTextField(
+    access_token = EncryptedTextField(validators=[MaxLengthValidator(4096)],
         blank=True, null=True, verbose_name="Access Token"
     )
 
     # Token de renovação utilizado para emitir novo access_token quando este expirar, cifrado com Fernet
-    refresh_token = EncryptedTextField(
+    refresh_token = EncryptedTextField(validators=[MaxLengthValidator(4096)],
         blank=True, null=True, verbose_name="Refresh Token"
     )
 
@@ -318,12 +320,12 @@ class LogSincronizacao(models.Model):
     )
 
     # Conteúdo estruturado enviado na requisição em formato JSON
-    payload_enviado = models.JSONField(
+    payload_enviado = JSONLimitado(
         default=dict, blank=True, verbose_name="Payload Enviado (JSON)"
     )
 
     # Corpo retornado pela API externa persistido em JSON
-    resposta_recebida = models.JSONField(
+    resposta_recebida = JSONLimitado(
         default=dict, blank=True, verbose_name="Resposta Recebida da API (JSON)"
     )
 
@@ -338,7 +340,7 @@ class LogSincronizacao(models.Model):
     )
 
     # Texto com a mensagem detalhada em caso de exceção de rede ou erro reportado pela API
-    mensagem_erro = models.TextField(
+    mensagem_erro = TextoDeSistema(
         blank=True, null=True, verbose_name="Mensagem de Erro / Diagnóstico"
     )
 
@@ -409,7 +411,7 @@ class LogAuditoria(models.Model):
     )
 
     # Descrição contextual com os detalhes das mutações ocorridas
-    detalhes = models.TextField(
+    detalhes = TextoDeSistema(
         verbose_name="Detalhes da Ação / Histórico de Alterações"
     )
 
@@ -476,7 +478,7 @@ class WebhookEventLog(models.Model):
     )
 
     # Cópia integral do JSON bruto recebido no webhook
-    payload_raw = models.JSONField(
+    payload_raw = JSONLimitado(max_bytes=JSON_PEDIDO,
         default=dict, verbose_name="Payload Bruto da Notificação"
     )
 
@@ -490,7 +492,7 @@ class WebhookEventLog(models.Model):
     )
 
     # Detalhamento de exceções caso o processamento falhe
-    error_log = models.TextField(
+    error_log = TextoDeSistema(
         null=True, blank=True, verbose_name="Log de Erro / Justificativa"
     )
 
