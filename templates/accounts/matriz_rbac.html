@@ -172,6 +172,7 @@
                                                            {% if col.concedido %}checked{% endif %}
                                                            {% if col.bloqueado %}disabled{% endif %}>
                                                 </div>
+                                                {% include 'includes/codigo.html' with de=col.regra %}
                                                 {% if col.bloqueado %}
                                                     <small class="e-font-size-0p72rem text-muted mt-1">
                                                         <i class="bi bi-lock-fill"></i> Bloqueado

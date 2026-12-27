@@ -41,6 +41,7 @@ SO_LOGIN = {                                                         # sem permi
     'accounts:seguranca', 'accounts:senha_trocar', 'accounts:sessoes_encerrar', 'accounts:retomar',
     'accounts:mfa_verificar', 'accounts:mfa_cadastrar', 'accounts:mfa_codigos', 'accounts:mfa_codigos_novos',
     'accounts:mfa_trocar',                                           # a própria conta
+    'buscar_codigo',                                                 # cada entidade confere a própria permissão (test_codigos.py)
     'usuario_senha_temporaria',                                      # só mostra o que a própria sessão gerou
     'mercadolivre_callback', 'mercadolivre_callback_v1', 'mercadolivre_callback_pstmn',  # exige o state da própria sessão
 }

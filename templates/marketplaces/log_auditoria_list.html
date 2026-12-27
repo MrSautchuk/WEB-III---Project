@@ -107,6 +107,7 @@
                     <tr>
                         <td class="font-monospace small text-muted text-nowrap">
                             <i class="bi bi-clock me-1"></i>{{ log.criado_em|date:"d/m/Y H:i:s" }}
+                            {% include 'includes/codigo.html' with de=log %}
                         </td>
                         <td>
                             {% if 'RBAC' in log.evento or 'PERFIL' in log.evento %}

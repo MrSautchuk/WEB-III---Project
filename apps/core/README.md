@@ -20,3 +20,4 @@ O módulo `core` centraliza utilitários transversais, serviços de integridade 
 - `get_tenant(request=None, explicit_tenant=None)`: Ponto único contratual para resolução de tenant (Doc ① §10.6).
 - `get_fernet_instance()`: Instância de cifrador simétrico Fernet.
 - `EncryptedTextField`: Campo de modelo para persistência cifrada.
+- `LNLNModel` e `restricao_lnln()` (`codigos.py`): código LNLN do registro. Entidade nova também entra em `ENTRADAS` (`views_codigo.py`).

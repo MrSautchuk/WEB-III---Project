@@ -1,0 +1,16 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "base.html" %}
+{% block title %}Registro — Hub Marketplaces{% endblock %}
+{% block page_title %}{{ tipo }}{% endblock %}
+{% block page_subtitle %}Registro sem tela própria{% endblock %}
+{% block codigo_registro %}{% include 'includes/codigo.html' with de=objeto %}{% endblock %}
+{% block content %}
+<div class="card shadow-sm"><div class="card-body">
+    <dl class="row mb-0">
+        {% for nome, valor in campos %}
+        <dt class="col-sm-4">{{ nome|capfirst }}</dt>
+        <dd class="col-sm-8">{% if valor is None %}Todas (geral){% elif valor is True %}Sim{% elif valor is False %}Não{% else %}{{ valor }}{% endif %}</dd>
+        {% endfor %}
+    </dl>
+</div></div>
+{% endblock %}

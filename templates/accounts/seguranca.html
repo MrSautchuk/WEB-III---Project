@@ -27,6 +27,7 @@
     <form method="post" action="{% url 'accounts:sessoes_encerrar' %}">{% csrf_token %}
         <button class="btn btn-outline-danger btn-sm" type="submit">Encerrar as outras sessões</button></form>
 </div></div>
+{% include 'includes/codigo.html' with de=conta %}
 {% if rbac.accounts_politica_acesso %}<a class="small" href="{% url 'accounts:politica_acesso' %}">Segurança do acesso (todas as lojas)</a>{% endif %}
 </div></div>
 {% endblock %}

@@ -26,6 +26,7 @@ from django.db.models import Q
 from django.core.exceptions import PermissionDenied
 
 # Importa a entidade Loja representativa da organização/tenant do lojista
+from apps.core.codigos import so_o_registro
 from apps.tenancy.models import Loja
 
 # Importa funções e mixins customizados de controle de acesso (RBAC) e verificação de contratos
@@ -208,7 +209,8 @@ class AnuncioDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
         # Calcula a cota física disponível a partir do inventário atual
         context['cota_calculada'] = self.object.calcular_cota_disponivel()
         # Carrega os últimos 30 registros da trilha de auditoria do ciclo de sincronização
-        context['historicos_ciclo'] = self.object.historico_ciclo.select_related('usuario').order_by('-criado_em')[:30]
+        context['historicos_ciclo'] = so_o_registro(
+            self.request, self.object.historico_ciclo.select_related('usuario').order_by('-criado_em'))[:30]
         return context
 
 

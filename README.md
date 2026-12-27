@@ -109,6 +109,8 @@ cp .env.example .env
 # PASSWORD_PEPPERS e HMAC_KEY são obrigatórias. Gere um valor para cada uma:
 #   python -c "import secrets; print(secrets.token_hex(32))"
 #   PASSWORD_PEPPERS=v1=<primeiro valor>    HMAC_KEY=<segundo valor>
+# LNLN_CHAVE é obrigatória (código dos registros). Gere com:
+#   python libs/lnln/registro.py chave
 
 # 5. Aplique as migrações do banco de dados relacional
 python manage.py migrate

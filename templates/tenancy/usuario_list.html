@@ -84,7 +84,7 @@
             <tbody>
                 {% for u in usuarios %}
                     <tr>
-                        <td><strong>{{ u.username }}</strong></td>
+                        <td><strong>{{ u.username }}</strong>{% include 'includes/codigo.html' with de=u.perfil %}</td>
                         <td>{{ u.get_full_name|default:"—" }}</td>
                         <td>{{ u.email|default:"—" }}</td>
                         <td><span class="badge badge-role-{{ u.perfil.papel|lower|default:'dev' }}">{{ u.perfil.get_papel_display|default:"Desenvolvedor (DEV)" }}</span></td>

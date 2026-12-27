@@ -13,6 +13,7 @@ from typing import Optional
 
 # Importa o módulo de modelos ORM do Django para definição de entidades e campos de banco de dados
 from apps.core.limites import JSONLimitado
+from apps.core.codigos import LNLNModel, restricao_lnln
 from django.db import models
 
 # Importa a exceção padrão do Django utilizada para disparar erros de validação de modelo
@@ -32,7 +33,7 @@ from apps.catalogo.models import Produto
 
 
 # Modelo representativo da publicação comercial exposta em uma conta de marketplace
-class Anuncio(models.Model):
+class Anuncio(LNLNModel):
     # Docstring descrevendo a responsabilidade arquitetural, segregação do estoque físico e multi-tenancy
     """
     O QUE FAZ: Representa o Anúncio/Listing publicado em um marketplace (ex.: Mercado Livre MLB123456).
@@ -41,6 +42,9 @@ class Anuncio(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR (gestão completa); USUARIO (leitura).
     MULTI-TENANCY: Vinculado à ContaMarketplace da Loja do lojista.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'anuncio'
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
     public_id = models.UUIDField(
@@ -181,6 +185,7 @@ class Anuncio(models.Model):
         unique_together = ('conta', 'item_id_externo')
         # Ordenação padrão decrescente pela data de última atualização
         ordering = ['-atualizado_em']
+        constraints = [restricao_lnln('anuncio')]
 
     # Representação amigável em string exibindo o canal, ID externo e início do título
     def __str__(self):
@@ -331,7 +336,7 @@ class Anuncio(models.Model):
 
 
 # Modelo que mapeia os produtos físicos que integram a composição/kit do anúncio (BOM)
-class AnuncioComposicao(models.Model):
+class AnuncioComposicao(LNLNModel):
     # Docstring descrevendo o propósito de desdobramento de kits e a restrição de tenant
     """
     O QUE FAZ: Mapeia os Produtos físicos que compõem o Anúncio (Ficha Técnica / Bill of Materials).
@@ -340,6 +345,9 @@ class AnuncioComposicao(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR.
     MULTI-TENANCY: Produto físico e Anúncio devem pertencer à mesma Loja.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'anuncio_composicao'
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
     public_id = models.UUIDField(
@@ -397,6 +405,7 @@ class AnuncioComposicao(models.Model):
         unique_together = ('anuncio', 'produto')
         # Ordenação padrão pelas chaves de anúncio e produto
         ordering = ['anuncio', 'produto']
+        constraints = [restricao_lnln('anuncio_composicao')]
 
     # Representação em string exibindo o fator multiplicador, SKU e ID externo do anúncio
     def __str__(self):
@@ -418,7 +427,7 @@ class AnuncioComposicao(models.Model):
 
 
 # Modelo para auditoria e rastreabilidade histórica do ciclo e estados de sincronização (ADR-011)
-class HistoricoSincronizacaoAnuncio(models.Model):
+class HistoricoSincronizacaoAnuncio(LNLNModel):
     # Docstring descrevendo a finalidade de conformidade, auditoria e rastreabilidade operacional
     """
     O QUE FAZ: Registra a trilha de auditoria do ciclo de sincronização do anúncio com snapshots antes/depois.
@@ -426,6 +435,12 @@ class HistoricoSincronizacaoAnuncio(models.Model):
                  registrando preço/cota propostos vs anteriores e identificação do responsável (snapshots).
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR (leitura); gravação automática.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'historico_anuncio'
+
+    # Identificador usado nos endereços; a busca por código abre o registro por ele
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name='ID Público (UUIDv4)')
 
     # Vínculo com o anúncio que sofreu a modificação ou sincronização
     anuncio = models.ForeignKey(
@@ -526,6 +541,7 @@ class HistoricoSincronizacaoAnuncio(models.Model):
         verbose_name_plural = "Históricos de Ciclos dos Anúncios"
         # Ordenação cronológica decrescente para priorizar os eventos mais recentes
         ordering = ['-criado_em']
+        constraints = [restricao_lnln('historico_anuncio')]
 
     # Representação em string exibindo o anúncio, o status gerado e o operador responsável
     def __str__(self):

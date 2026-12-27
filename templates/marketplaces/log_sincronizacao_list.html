@@ -88,7 +88,7 @@
             <tbody>
                 {% for log in logs %}
                     <tr>
-                        <td class="text-nowrap text-muted">{{ log.received_at|date:"d/m/Y H:i:s" }}</td>
+                        <td class="text-nowrap text-muted">{{ log.received_at|date:"d/m/Y H:i:s" }}{% include 'includes/codigo.html' with de=log %}</td>
                         <td>
                             <span class="badge {% if log.marketplace == 'mercadolivre' %}bg-warning text-dark{% elif log.marketplace == 'shopee' %}bg-danger{% elif log.marketplace == 'magalu' %}bg-primary{% else %}bg-dark{% endif %}">
                                 {{ log.marketplace|title }}
@@ -211,7 +211,7 @@
             <tbody>
                 {% for log in logs %}
                     <tr>
-                        <td class="text-nowrap text-muted">{{ log.criado_em|date:"d/m/Y H:i:s" }}</td>
+                        <td class="text-nowrap text-muted">{{ log.criado_em|date:"d/m/Y H:i:s" }}{% include 'includes/codigo.html' with de=log %}</td>
                         <td>
                             <span class="badge {% if log.canal == 'mercadolivre' %}bg-warning text-dark{% elif log.canal == 'shopee' %}bg-danger{% elif log.canal == 'magalu' %}bg-primary{% else %}bg-dark{% endif %}">
                                 {{ log.get_canal_display }}

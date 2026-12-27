@@ -21,6 +21,7 @@ exclude = [
     "htmlcov",
     "scratch",
     "scripts",
+    "libs",
     "idd_v*",
 ]
 

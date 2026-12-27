@@ -4,6 +4,7 @@
 import secrets
 
 # Importa funções atalhos do Django para renderização de templates, redirecionamento e recuperação com 404
+from apps.core.codigos import so_o_registro
 from apps.core.limites import JSON_PEDIDO, ler_json
 from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render, redirect, get_object_or_404
@@ -459,6 +460,8 @@ class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFun
                     )
                     queryset = queryset.filter(user_id__in=[s for s in seller_ids if s])
 
+            queryset = so_o_registro(self.request, queryset)
+
             # Filtra por status de processamento de webhook (RECEBIDO, PROCESSANDO, PROCESSADO, IGNORADO, ERRO)
             status_filtro = self.request.GET.get('status', '').strip()
             if status_filtro:
@@ -489,6 +492,8 @@ class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFun
             if not perfil or not perfil.loja:
                 return LogSincronizacao.objects.none()
             queryset = queryset.filter(loja=perfil.loja)
+
+        queryset = so_o_registro(self.request, queryset)
 
         # Filtro por marketplace
         canal_filtro = self.request.GET.get('canal', '').strip()
@@ -984,6 +989,7 @@ class LogAuditoriaListView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, 
             else:
                 return LogAuditoria.objects.none()
 
+        qs = so_o_registro(self.request, qs)
         evento = self.request.GET.get('evento', '').strip()
         if evento:
             qs = qs.filter(evento=evento)

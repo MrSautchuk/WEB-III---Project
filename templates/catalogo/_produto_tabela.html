@@ -23,6 +23,7 @@
                             class="text-decoration-none text-dark">{{ prod.nome }}</a>
                     </div>
                     <code class="small text-primary font-monospace">{{ prod.sku }}</code>
+                    {% include 'includes/codigo.html' with de=prod %}
                 </td>
                 <td><span class="badge bg-light text-dark border text-wrap text-start">{{ prod.categoria.nome }}</span></td>
                 {% if is_dev %}<td><small class="text-muted">{{ prod.loja.nome }}</small></td>{% endif %}

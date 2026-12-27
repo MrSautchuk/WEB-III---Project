@@ -12,6 +12,8 @@
     </a>
 {% endblock %}
 
+{% block codigo_registro %}{% include 'includes/codigo.html' with de=pedido %}{% endblock %}
+
 {% block content %}
 {% if pedido.teve_ruptura_estoque %}
     <div class="alert alert-danger d-flex align-items-center mb-4">
@@ -47,6 +49,7 @@
                             <tr>
                                 <td>
                                     <div class="fw-bold">{{ item.titulo_anuncio|default:"Item do Marketplace" }}</div>
+                                    {% include 'includes/codigo.html' with de=item %}
                                     {% if item.produto %}
                                         <small class="text-primary font-monospace"><a href="{% url 'produto_detail' public_id=item.produto.public_id %}" class="text-decoration-none">SKU: {{ item.produto.sku }} ({{ item.produto.nome }})</a></small>
                                     {% else %}

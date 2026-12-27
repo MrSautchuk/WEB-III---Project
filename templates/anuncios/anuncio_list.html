@@ -166,6 +166,7 @@
                                             </a>
                                         {% endif %}
                                     </small>
+                                    {% include 'includes/codigo.html' with de=a %}
                                 </td>
                                 <td>
                                     <span class="badge {% if a.conta.canal == 'mercadolivre' %}bg-warning text-dark{% elif a.conta.canal == 'shopee' %}bg-danger{% elif a.conta.canal == 'magalu' %}bg-primary{% else %}bg-dark{% endif %}">

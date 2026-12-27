@@ -5,6 +5,7 @@ import uuid
 from decimal import Decimal
 
 # Importa o módulo central de modelos ORM do framework Django
+from apps.core.codigos import LNLNModel, restricao_lnln
 from django.db import models
 
 # Importa o modelo Loja que representa a entidade do tenant para isolamento de dados
@@ -26,7 +27,7 @@ MARKETPLACE_CHOICES = [
 
 
 # Modelo representativo das diretrizes fiscais, operacionais e de margem de lucro exclusivas da loja
-class ConfiguracaoTaxasLoja(models.Model):
+class ConfiguracaoTaxasLoja(LNLNModel):
     # Início do bloco de docstring que documenta o objetivo, conformidade tributária e restrições RBAC do modelo
     """
     O QUE FAZ: Parâmetros fiscais, de custos fixos e margens de segurança específicos de cada Loja (Tenant).
@@ -34,6 +35,9 @@ class ConfiguracaoTaxasLoja(models.Model):
     PERMISSÕES RBAC: DEV e ADMIN (edição); SUPERVISOR (leitura).
     MULTI-TENANCY: Relação OneToOneField estrita com Loja.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'configuracao_taxas'
     # Fim do bloco de docstring explicativo do modelo
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
@@ -89,6 +93,7 @@ class ConfiguracaoTaxasLoja(models.Model):
     class Meta:
         verbose_name = "Configuração de Taxas da Loja"
         verbose_name_plural = "Configurações de Taxas das Lojas"
+        constraints = [restricao_lnln('configuracao_taxas')]
 
     # Representação textual legível exibindo o nome da loja dona da configuração fiscal
     def __str__(self):
@@ -96,7 +101,7 @@ class ConfiguracaoTaxasLoja(models.Model):
 
 
 # Modelo que parametriza as tarifas de comissão, frete subsidiado e taxas fixas específicas de cada marketplace
-class ParametroCanalMarketplace(models.Model):
+class ParametroCanalMarketplace(LNLNModel):
     # Início do bloco de docstring documentando a modelagem da precificação por partes (Piecewise Linear)
     """
     O QUE FAZ: Regras e taxas tarifárias por canal de marketplace (comissão %, piso de frete grátis e taxa fixa).
@@ -104,6 +109,9 @@ class ParametroCanalMarketplace(models.Model):
     PERMISSÕES RBAC: DEV e ADMIN (edição); SUPERVISOR (leitura).
     MULTI-TENANCY: FK para Loja e unicidade composta ('loja', 'marketplace').
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'parametro_canal'
     # Fim do bloco de docstring dos parâmetros de canais
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
@@ -166,6 +174,7 @@ class ParametroCanalMarketplace(models.Model):
         verbose_name_plural = "Parâmetros de Canais de Marketplaces"
         # Restrição de unicidade composta impedindo duplicação de regras do mesmo marketplace para a mesma Loja
         unique_together = ('loja', 'marketplace')
+        constraints = [restricao_lnln('parametro_canal')]
 
     # Representação em texto exibindo o nome comercial formatado do canal e a loja associada
     def __str__(self):

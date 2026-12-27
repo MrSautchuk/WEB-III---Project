@@ -6,6 +6,7 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/aparencia.css' %}?v=20261227">{% endblock %}
 {% block page_title %}Aparência{% endblock %}
 {% block page_subtitle %}Em uso: {{ atual.resumo }}. Nada muda até você aplicar.{% endblock %}
+{% block codigo_registro %}{% include 'includes/codigo.html' with de=atual %}{% endblock %}
 {% block toolbar_actions %}
 <button type="button" class="btn btn-outline-secondary" id="ap-cancelar">Cancelar</button>
 <form method="post" data-confirmar="Voltar ao tema padrão do sistema?">

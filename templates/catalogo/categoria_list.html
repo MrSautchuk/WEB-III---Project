@@ -78,7 +78,7 @@
             <tbody>
                 {% for cat in categorias %}
                     <tr>
-                        <td><strong>{{ cat.nome }}</strong></td>
+                        <td><strong>{{ cat.nome }}</strong>{% include 'includes/codigo.html' with de=cat %}</td>
                         <td><code>{{ cat.slug }}</code></td>
                         {% if is_dev %}<td>{{ cat.loja.nome }}</td>{% endif %}
                         <td class="text-center"><span class="badge bg-secondary rounded-pill">{{ cat.total_produtos }}</span></td>

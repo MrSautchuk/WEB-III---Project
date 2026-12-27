@@ -300,6 +300,17 @@
                         </ul>
                     </div>
 
+                    <!-- Busca única pelo código LNLN de qualquer registro -->
+                    <div class="dropdown">
+                        <button type="button" class="fokus-notif-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                                aria-expanded="false" title="Buscar por código" aria-label="Buscar por código">
+                            <i class="bi bi-upc-scan"></i>
+                        </button>
+                        <div class="e-min-width-280px dropdown-menu dropdown-menu-end shadow p-3">
+                            {% include 'includes/codigo_form.html' with campo='codigo-topo' digitado='' %}
+                        </div>
+                    </div>
+
                     <!-- Sino de Notificações (Dropdown do Sistema) -->
                     <div class="dropdown">
                         <button type="button" class="fokus-notif-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
@@ -395,6 +406,7 @@
                     <div>
                         <h1>{% block page_title %}Visão geral{% endblock %}</h1>
                         <small>{% block page_subtitle %}{% endblock %}</small>
+                        {% block codigo_registro %}{% endblock %}
                     </div>
                     <div class="d-flex gap-2">{% block toolbar_actions %}{% endblock %}</div>
                 </div>

@@ -1149,3 +1149,6 @@ code { color: var(--tema-link); }
     align-items: flex-start;
   }
 }
+
+/* Código LNLN do registro: um clique seleciona o código inteiro para copiar */
+.codigo-lnln { display: block; width: max-content; max-width: 100%; font-family: var(--bs-font-monospace); font-size: .72rem; font-weight: 400; letter-spacing: .02em; color: var(--tema-escrita-suave); white-space: nowrap; user-select: all; }

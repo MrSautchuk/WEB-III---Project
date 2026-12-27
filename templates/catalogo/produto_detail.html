@@ -37,6 +37,8 @@
     </a>
 {% endblock %}
 
+{% block codigo_registro %}{% include 'includes/codigo.html' with de=produto %}{% endblock %}
+
 {% block content %}
 <div class="row g-4">
     <!-- COLUNA ESQUERDA: ANÚNCIOS MULTICANAL E HISTÓRICO -->
@@ -152,7 +154,7 @@
         <!-- HISTÓRICO DE ALTERAÇÕES DE PREÇO E ESTOQUE -->
         <div class="card shadow-sm">
             <div class="card-header fw-bold">
-                <i class="bi bi-clock-history text-primary me-2"></i>Histórico de Alterações de Preço e Estoque
+                <i class="bi bi-clock-history text-primary me-2"></i>Histórico de Alterações de Preço e Estoque{% if request.GET.registro %}<a class="small fw-normal ms-2" href="{{ request.path }}">Mostrando só o registro buscado. Ver todos</a>{% endif %}
             </div>
             <div class="table-responsive">
                 <table class="e-font-size-0p875rem table table-hover align-middle mb-0">
@@ -170,7 +172,7 @@
                     <tbody>
                         {% for h in historicos %}
                             <tr>
-                                <td class="text-muted">{{ h.criado_em|date:"d/m/Y H:i:s" }}</td>
+                                <td class="text-muted">{{ h.criado_em|date:"d/m/Y H:i:s" }}{% include 'includes/codigo.html' with de=h %}</td>
                                 <td class="font-monospace text-muted">
                                     {% if h.preco_anterior is not None %}
                                         R$ {{ h.preco_anterior|floatformat:2 }}

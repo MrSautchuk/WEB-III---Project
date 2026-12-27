@@ -16,6 +16,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 # Importa o módulo 'os' da biblioteca padrão para interações com variáveis de ambiente e o sistema operacional
 import os
+import re
 
 # Importa o módulo 'sys' para permitir manipulação da lista de caminhos de busca de módulos do interpretador Python
 import sys
@@ -509,6 +510,21 @@ except ValueError:
         'FIELD_ENCRYPTION_KEY ausente ou inválida no .env. Gere uma: python -c "from cryptography.fernet import Fernet; '
         'print(Fernet.generate_key().decode())". Se o banco já tem dados, rode depois: python manage.py recifrar_segredos.'
     ) from None
+
+
+# Código LNLN dos registros (Doc ① §10.4 e §19.4). A chave só sorteia; não protege dado nem sessão
+LNLN_CHAVE = env('LNLN_CHAVE', default='')
+if IS_TESTING:      # valor sem uso real, para os testes não dependerem do .env
+    LNLN_CHAVE = '0123456789abcdef' * 4
+if not re.fullmatch('[0-9a-fA-F]{64}', LNLN_CHAVE):
+    raise ImproperlyConfigured('LNLN_CHAVE ausente ou inválida no .env. Gere uma: python libs/lnln/registro.py chave')
+LNLN_REGISTRO = BASE_DIR / 'tipos.json'
+LNLN_ENTRADAS = ['buscar_codigo']                                   # toda rota que recebe LNLN no corpo
+LNLN_BUSCA_MODO = env('LNLN_BUSCA_MODO', default='') or 'bloquear'  # 'observar' só durante a calibração
+if LNLN_BUSCA_MODO not in ('bloquear', 'observar'):
+    raise ImproperlyConfigured("LNLN_BUSCA_MODO aceita 'bloquear' ou 'observar'.")
+LNLN_ALERTA_TOTAL = env.int('LNLN_ALERTA_TOTAL', default=100)       # não encontrados por minuto, somando todos
+LNLN_EVENTOS_DIAS = env.int('LNLN_EVENTOS_DIAS', default=90)        # guarda usuário e rede das buscas que falharam
 
 
 def _segredo_webhook(nome):

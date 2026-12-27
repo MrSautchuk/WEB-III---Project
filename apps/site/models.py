@@ -9,6 +9,7 @@ MULTI-TENANCY: FK opcional para Loja; nulo indica configuração global padrão 
 import hashlib
 from django.db import models
 from django.core.exceptions import ValidationError
+from apps.core.codigos import LNLNModel, restricao_lnln
 from apps.tenancy.models import Loja
 from . import temas
 from .utils_tema import (
@@ -57,11 +58,15 @@ CHOICES_ICONES = [
 ]
 
 
-class ConfigTema(models.Model):
+class ConfigTema(LNLNModel):
     """
     Entidade de persistência do tema ativo (Doc ① §11.12).
     Guarda modelo, tom e as duas cores do T10. As demais cores são calculadas, nunca gravadas.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'config_tema'
+
     loja = models.ForeignKey(
         Loja, on_delete=models.CASCADE, null=True, blank=True,
         related_name='config_temas', verbose_name="Loja (Tenant)"
@@ -109,6 +114,7 @@ class ConfigTema(models.Model):
     class Meta:
         verbose_name = "Configuração de Tema"
         verbose_name_plural = "Configurações de Tema"
+        constraints = [restricao_lnln('config_tema')]
 
     def __str__(self):
         escopo = self.loja.nome if self.loja else "Global (Padrão)"
@@ -167,10 +173,14 @@ class ConfigTema(models.Model):
         return tema or cls.objects.filter(loja__isnull=True).first() or cls()
 
 
-class ConfigSite(models.Model):
+class ConfigSite(LNLNModel):
     """
     Configuração geral do site e visibilidade pública (Doc ① §11.1).
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'config_site'
+
     loja = models.ForeignKey(
         Loja, on_delete=models.CASCADE, null=True, blank=True,
         related_name='config_site', verbose_name="Loja (Tenant)"
@@ -185,6 +195,7 @@ class ConfigSite(models.Model):
     class Meta:
         verbose_name = "Configuração do Site"
         verbose_name_plural = "Configurações do Site"
+        constraints = [restricao_lnln('config_site')]
 
     def __str__(self):
         escopo = self.loja.nome if self.loja else "Global"

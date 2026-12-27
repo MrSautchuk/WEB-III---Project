@@ -61,6 +61,7 @@
                         <td>
                             <div class="fw-bold"><a href="{% url 'loja_detail' slug=loja.slug %}" class="text-decoration-none text-dark">{{ loja.nome }}</a></div>
                             <small class="text-muted font-monospace">{{ loja.slug }}</small>
+                            {% include 'includes/codigo.html' with de=loja %}
                         </td>
                         <td><span class="font-monospace small">{{ loja.cnpj }}</span></td>
                         <td>{{ loja.cidade|default:"—" }}{% if loja.estado %}/{{ loja.estado }}{% endif %}</td>

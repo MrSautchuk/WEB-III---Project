@@ -1,0 +1,30 @@
+{
+  "versao": "1.0.2",
+  "hifen": true,
+  "tipos": [
+    {"classe": "loja", "tipo": "S4"},
+    {"classe": "perfil_usuario", "tipo": "C4"},
+    {"classe": "conta_marketplace", "tipo": "E9"},
+    {"classe": "log_auditoria", "tipo": "T8"},
+    {"classe": "evento_webhook", "tipo": "N2"},
+    {"classe": "categoria", "tipo": "U2"},
+    {"classe": "produto", "tipo": "K7"},
+    {"classe": "anuncio_marketplace", "tipo": "Q3"},
+    {"classe": "anuncio", "tipo": "H7"},
+    {"classe": "anuncio_composicao", "tipo": "V3"},
+    {"classe": "pedido", "tipo": "E4"},
+    {"classe": "item_pedido", "tipo": "V2"},
+    {"classe": "configuracao_taxas", "tipo": "F4"},
+    {"classe": "parametro_canal", "tipo": "E5"},
+    {"classe": "regra_rbac", "tipo": "D8"},
+    {"classe": "conta_seguranca", "tipo": "X2"},
+    {"classe": "politica_acesso", "tipo": "C1"},
+    {"classe": "config_tema", "tipo": "N9"},
+    {"classe": "config_site", "tipo": "K5"},
+    {"classe": "modulo_loja", "tipo": "G4"},
+    {"classe": "log_sincronizacao", "tipo": "K1"},
+    {"classe": "historico_preco", "tipo": "I9"},
+    {"classe": "historico_anuncio", "tipo": "J8"},
+    {"classe": "evento_codigo", "tipo": "M5"}
+  ]
+}

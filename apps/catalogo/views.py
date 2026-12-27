@@ -4,6 +4,7 @@
 from decimal import Decimal
 
 # Importa funções utilitárias do Django para renderizar templates, redirecionar e buscar instâncias com 404
+from apps.core.codigos import so_o_registro
 from apps.core.limites import ITENS_POR_LOTE
 from django.utils.functional import cached_property
 from django.http import Http404
@@ -540,7 +541,8 @@ class ProdutoDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
             )
         ]
         # Carrega as últimas 25 alterações da trilha de auditoria
-        context['historicos'] = self.object.historico_precos.select_related('usuario').order_by('-criado_em')[:25]
+        context['historicos'] = so_o_registro(
+            self.request, self.object.historico_precos.select_related('usuario').order_by('-criado_em'))[:25]
         # Instancia formulário para vincular anúncio direto
         context['form_anuncio'] = AnuncioMarketplaceForm(produto=self.object)
         # Injeta flags de permissões RBAC

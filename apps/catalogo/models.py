@@ -8,6 +8,7 @@ from decimal import Decimal
 
 # Importa o módulo central de modelos ORM do framework Django
 from apps.core.limites import texto_longo
+from apps.core.codigos import LNLNModel, restricao_lnln
 from django.db import models
 
 # Importa a entidade padrão User do Django para atrelar a autoria de mutações de cadastro e auditoria
@@ -34,7 +35,7 @@ from .enums import StatusProdutoEnum, TipoAjusteEstoqueEnum
 
 
 # Modelo representativo da classificação taxonômica dos produtos por organização
-class Categoria(models.Model):
+class Categoria(LNLNModel):
     # Bloco descritivo documentando o escopo funcional, isolamento multi-tenant (RN-01) e permissões de perfil
     """
     O QUE FAZ: Categorização de produtos organizada por Loja (Tenant).
@@ -42,6 +43,9 @@ class Categoria(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR (CRUD completo); USUARIO (criação e edição descritiva; exclusão bloqueada por RN-09).
     MULTI-TENANCY: FK obrigatória para Loja com unicidade composta ('loja', 'slug').
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'categoria'
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
     public_id = models.UUIDField(
@@ -84,6 +88,7 @@ class Categoria(models.Model):
         unique_together = [['loja', 'slug']]
         # Ordenação alfabética padrão por nome
         ordering = ['nome']
+        constraints = [restricao_lnln('categoria')]
 
     # Representação em string exibindo o nome da categoria seguido do nome da loja dona
     def __str__(self):
@@ -109,7 +114,7 @@ class Categoria(models.Model):
 
 
 # Entidade central que consolida os dados mestres do catálogo e fonte física de inventário
-class Produto(models.Model):
+class Produto(LNLNModel):
     # Docstring detalhando o conceito de Single Source of Truth, desacoplamento de marketplaces e governança RBAC
     """
     O QUE FAZ: Entidade central do catálogo e Fonte Única da Verdade (Single Source of Truth) para inventário e preços no Hub.
@@ -117,6 +122,9 @@ class Produto(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR (acesso total); USUARIO (descritivos e baixa de avaria apenas; alteração de preço e estoque geral bloqueadas por RN-09).
     MULTI-TENANCY: FK para Loja e unicidade composta ('loja', 'sku') (RN-01 / RN-02).
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'produto'
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
     public_id = models.UUIDField(
@@ -217,6 +225,7 @@ class Produto(models.Model):
         ordering = ['nome']
         # RN-06 garantida também no banco, inclusive contra gravações que não passam pelo formulário
         constraints = [
+            restricao_lnln('produto'),
             models.CheckConstraint(
                 condition=models.Q(preco__isnull=True) | models.Q(preco__gt=0),
                 name='produto_preco_maior_que_zero',
@@ -377,7 +386,7 @@ class Produto(models.Model):
 
 
 # Modelo associativo direto para mapeamento 1:1 entre produto físico e canal de venda (legado/suporte direto)
-class AnuncioMarketplace(models.Model):
+class AnuncioMarketplace(LNLNModel):
     # Docstring documentando o desacoplamento de identificadores externos por marketplace
     """
     O QUE FAZ: Mapeia o vínculo de um Produto local a um anúncio publicado em uma ContaMarketplace externa.
@@ -385,6 +394,9 @@ class AnuncioMarketplace(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR.
     MULTI-TENANCY: Vinculado ao Produto e à ContaMarketplace da mesma Loja.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'anuncio_marketplace'
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
     public_id = models.UUIDField(
@@ -452,6 +464,7 @@ class AnuncioMarketplace(models.Model):
         # Garante que um mesmo produto só tenha um registro direto por conta de marketplace
         unique_together = ('produto', 'conta_marketplace')
         ordering = ['-criado_em']
+        constraints = [restricao_lnln('anuncio_marketplace')]
 
     # Representação em string exibindo o SKU, o canal e o ID externo
     def __str__(self):
@@ -466,7 +479,7 @@ class AnuncioMarketplace(models.Model):
 
 
 # Entidade de persistência dedicada à auditoria e conformidade fiscal de alterações de preço e estoque (RN-04)
-class HistoricoPreco(models.Model):
+class HistoricoPreco(LNLNModel):
     # Docstring documentando a conformidade com as regras de auditoria conjunta
     """
     O QUE FAZ: Registro histórico unificado de mutações de preços e estoque (RN-04 / RF-05).
@@ -474,6 +487,12 @@ class HistoricoPreco(models.Model):
     PERMISSÕES RBAC: Consulta por DEV, ADMIN e SUPERVISOR; gravação automática em alterações de preço e estoque.
     MULTI-TENANCY: FK para Loja e Produto da loja.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'historico_preco'
+
+    # Identificador usado nos endereços; a busca por código abre o registro por ele
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name='ID Público (UUIDv4)')
 
     # Referência ao produto físico alvo da alteração
     produto = models.ForeignKey(
@@ -526,6 +545,7 @@ class HistoricoPreco(models.Model):
         verbose_name = "Histórico de Alteração de Preço e Estoque"
         verbose_name_plural = "Históricos de Alterações de Preço e Estoque"
         ordering = ['-criado_em']
+        constraints = [restricao_lnln('historico_preco')]
 
     # Representação em texto detalhando a evolução numérica de preço e saldo com o responsável
     def __str__(self):

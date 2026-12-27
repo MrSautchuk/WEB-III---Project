@@ -48,7 +48,7 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
 
         # Consulta todas as regras salvas em banco para montar o estado atual em uma única query
         regras_db = {
-            (r.funcionalidade, r.papel): r.concedido
+            (r.funcionalidade, r.papel): r
             for r in RegraRBAC.objects.all()
         }
 
@@ -68,7 +68,7 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
 
                     # Concessão atual: valor em banco ou padrão do catálogo
                     if (cod, papel_cod) in regras_db:
-                        concedido = regras_db[(cod, papel_cod)]
+                        concedido = regras_db[(cod, papel_cod)].concedido
                     else:
                         concedido = func['padrao'].get(papel_cod, False)
 
@@ -97,6 +97,7 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
 
                     colunas_papeis.append({
                         'papel': papel_cod,
+                        'regra': regras_db.get((cod, papel_cod)),
                         'grupo': papel_grp,
                         'nome_papel': papel_info['nome'],
                         'concedido': concedido,

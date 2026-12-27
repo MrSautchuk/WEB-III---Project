@@ -33,6 +33,7 @@ from apps.accounts import views_conta
 from apps.core.relatorios import relatorio_csp
 
 # Importa as visualizações baseadas em classe (CBVs) focadas em testes de carga, concorrência e integridade do app core
+from apps.core.views_codigo import buscar_por_codigo
 from apps.core.views_testes import (
     # Painel central para execução e monitoramento de testes manuais e de estresse
     TestesDashboardView,
@@ -60,6 +61,7 @@ urlpatterns = [
 
     # Mapeia a rota do console administrativo nativo do Django para auditoria e gestão direta do banco
     path('seguranca/relatorios/csp/', relatorio_csp, name='relatorio_csp'),
+    path('codigos/buscar/', buscar_por_codigo, name='buscar_codigo'),
     path(f'{settings.ADMIN_URL}/password_change/', RedirectView.as_view(pattern_name='accounts:senha_trocar')),
     path(f'{settings.ADMIN_URL}/', admin.site.urls),
     
