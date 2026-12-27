@@ -1,0 +1,17 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "base.html" %}
+{% block title %}Segurança do acesso — Hub Marketplaces{% endblock %}
+{% block page_title %}Segurança do acesso{% endblock %}
+{% block page_subtitle %}Vale para todas as lojas{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-8">
+<div class="card shadow-sm"><div class="card-body p-4">
+<p class="small text-muted">Depois da inatividade, a pessoa volta só com a senha. Depois do tempo máximo, faz o login completo. Em computador compartilhado, use 30 minutos de inatividade.</p>
+<form method="post" novalidate>
+    {% csrf_token %}
+    {% include "accounts/_campos.html" %}
+    <button type="submit" class="btn btn-primary w-100 justify-content-center">Salvar</button>
+</form>
+</div></div>
+</div></div>
+{% endblock %}

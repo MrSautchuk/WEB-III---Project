@@ -1,13 +1,16 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo administrativo padrão do Django para registro e personalização da interface Django Admin
-from django.contrib import admin
+from django.contrib import admin, messages
 
 # Importa a classe UserAdmin original do Django para estendê-la preservando as funcionalidades padrão de autenticação
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
 # Importa o modelo User padrão do framework de autenticação do Django
 from django.contrib.auth.models import User
+from django.shortcuts import redirect
+
+from apps.accounts.servicos import marcar_senha_de_terceiro
 
 # Importa as entidades de modelo Loja (tenant), ModuloLoja (feature flags) e PerfilUsuario (vínculo RBAC)
 from .models import Loja, ModuloLoja, PerfilUsuario
@@ -154,6 +157,23 @@ class UserAdmin(BaseUserAdmin):
 
     # Otimiza o carregamento do perfil e da loja via INNER JOIN para evitar o problema N+1 queries
     list_select_related = ('perfil', 'perfil__loja')
+
+    # Senha definida no Admin é de terceiro: troca obrigatória no primeiro acesso (Doc ① §16.6)
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change:
+            marcar_senha_de_terceiro(obj)
+
+    # Trocar a senha de outra pessoa é só pela senha temporária, com auditoria e limite (Doc ① §16.7)
+    def user_change_password(self, request, id, form_url=''):
+        alvo = self.get_object(request, id)
+        perfil = getattr(alvo, 'perfil', None)
+        if alvo == request.user:
+            return redirect('accounts:senha_trocar')
+        if perfil:
+            return redirect('usuario_password_reset', public_id=perfil.public_id)
+        messages.error(request, 'Crie o perfil de acesso deste usuário antes de redefinir a senha.')
+        return redirect('admin:auth_user_change', id)
 
     # Método para recuperar e exibir o rótulo legível do papel RBAC do usuário
     def get_papel(self, instance):

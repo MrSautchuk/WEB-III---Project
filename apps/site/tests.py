@@ -4,6 +4,7 @@ O QUE FAZ: Suíte de testes automatizados de segurança, contraste WCAG 2.1, pre
 POR QUE FAZ: Garante que as proteções arquiteturais e contratos visuais do ecossistema Django funcionem sem regressões.
 """
 
+from apps.core.testes_apoio import entrar
 from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from django.core.exceptions import ValidationError
@@ -139,7 +140,7 @@ class VisibilidadePublicaTests(TestCase):
 
     def test_usuario_autenticado_no_raiz_acessa_area_logada(self):
         """Usuário autenticado que acessa '/' vai diretamente para o Dashboard (área logada)."""
-        self.client.login(username="operador_teste", password="Password123!")
+        entrar(self.client, username="operador_teste", password="Password123!")
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
         # Deve exibir a navegação interna e a tela de visão geral/dashboard
@@ -169,7 +170,7 @@ class NavbarOperacionalTests(TestCase):
 
     def test_navbar_completa_com_todos_modulos_para_usuario_logado(self):
         """A navbar deve exibir Catálogo, Marketplaces, Pedidos, Financeiro, Lojas, Simulador, Logs, Usuários e Tema."""
-        self.client.login(username="dev_admin", password="DevPassword123!")
+        entrar(self.client, username="dev_admin", password="DevPassword123!")
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
 
@@ -198,7 +199,7 @@ class NavbarOperacionalTests(TestCase):
 
     def test_navbar_contem_10_modelos_de_tema_e_modal_t10(self):
         """A navbar deve apresentar as opções T01 a T10 e o modal de 3 cores."""
-        self.client.login(username="dev_admin", password="DevPassword123!")
+        entrar(self.client, username="dev_admin", password="DevPassword123!")
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
 
@@ -222,7 +223,7 @@ class NavbarOperacionalTests(TestCase):
 
     def test_alternar_tema_presets_canonicos(self):
         """Alternar para T08 Noturno deve persistir no banco e refletir no endpoint /tema.css."""
-        self.client.login(username="dev_admin", password="DevPassword123!")
+        entrar(self.client, username="dev_admin", password="DevPassword123!")
         response = self.client.post(reverse('site:tema_alternar'), {'modelo': 'T08'}, follow=True)
         self.assertEqual(response.status_code, 200)
 
@@ -238,7 +239,7 @@ class NavbarOperacionalTests(TestCase):
 
     def test_alternar_tema_t10_personalizado_3_cores(self):
         """O modelo T10 deve permitir salvar 3 cores personalizadas com validação estrita."""
-        self.client.login(username="dev_admin", password="DevPassword123!")
+        entrar(self.client, username="dev_admin", password="DevPassword123!")
         dados_t10 = {
             'modelo': 'T10',
             'cor_fundos': '#0A0A0F',
@@ -262,7 +263,7 @@ class NavbarOperacionalTests(TestCase):
 
     def test_arquivos_estaticos_admin_e_hub_respondem_200(self):
         """Verifica se os arquivos estáticos nativos do Django Admin e do Hub retornam 200."""
-        self.client.login(username="dev_admin", password="DevPassword123!")
+        entrar(self.client, username="dev_admin", password="DevPassword123!")
         resp_admin_css = self.client.get('/static/admin/css/base.css')
         self.assertEqual(resp_admin_css.status_code, 200)
 
@@ -282,7 +283,7 @@ class NavbarOperacionalTests(TestCase):
 
     def test_alternar_iluminacao_persiste_em_sessao_e_cookies(self):
         """Alternar a iluminação para 'dark' deve gravar na sessão e nos cookies."""
-        self.client.login(username="dev_admin", password="DevPassword123!")
+        entrar(self.client, username="dev_admin", password="DevPassword123!")
         resp = self.client.post(
             reverse('site:tema_alternar'),
             {'iluminacao': 'dark'},
@@ -295,7 +296,7 @@ class NavbarOperacionalTests(TestCase):
 
     def test_alternar_tema_t10_com_fallback_de_pickers(self):
         """Se cor_fundos vier vazio, deve utilizar o valor de picker_fundos."""
-        self.client.login(username="dev_admin", password="DevPassword123!")
+        entrar(self.client, username="dev_admin", password="DevPassword123!")
         dados_pickers = {
             'modelo': 'T10',
             'picker_fundos': '#FFFBEB',

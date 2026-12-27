@@ -11,6 +11,7 @@ COBERTURA:
   - Renderização do dropdown 'Gestão de Identidade' na NAVBAR conforme perfil.
 """
 
+from apps.core.testes_apoio import entrar
 import json
 from django.test import TestCase, Client
 from django.urls import reverse
@@ -131,19 +132,19 @@ class MatrizRBACAccessAndNavbarTests(TestCase):
 
     def test_usuario_padrao_grupo_0_recebe_403_na_matriz(self):
         """Usuário Padrão (Grupo 0) recebe HTTP 403 Forbidden ao acessar /accounts/matriz/."""
-        self.client.force_login(self.user_usuario)
+        entrar(self.client, self.user_usuario)
         response = self.client.get(reverse('accounts:matriz'))
         self.assertEqual(response.status_code, 403)
 
     def test_supervisor_grupo_1_recebe_403_na_matriz(self):
         """Supervisor (Grupo 1) recebe HTTP 403 Forbidden ao acessar /accounts/matriz/."""
-        self.client.force_login(self.user_supervisor)
+        entrar(self.client, self.user_supervisor)
         response = self.client.get(reverse('accounts:matriz'))
         self.assertEqual(response.status_code, 403)
 
     def test_administrador_grupo_3_acessa_matriz_com_sucesso(self):
         """Administrador (Grupo 3) acessa a Matriz RBAC com HTTP 200 OK e visualiza nomenclatura simplificada."""
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         response = self.client.get(reverse('accounts:matriz'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Matriz RBAC de Governança")
@@ -162,39 +163,39 @@ class MatrizRBACAccessAndNavbarTests(TestCase):
 
     def test_desenvolvedor_grupo_4_acessa_matriz_com_sucesso(self):
         """Desenvolvedor (Grupo 4) acessa a Matriz RBAC com HTTP 200 OK."""
-        self.client.force_login(self.user_dev)
+        entrar(self.client, self.user_dev)
         response = self.client.get(reverse('accounts:matriz'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Matriz RBAC de Governança")
 
     def test_rota_alias_usuarios_matriz_funciona_identicamente(self):
         """A rota alternativa /usuarios/matriz/ funciona e protege conforme RBAC."""
-        self.client.force_login(self.user_usuario)
+        entrar(self.client, self.user_usuario)
         res_user = self.client.get('/usuarios/matriz/')
         self.assertEqual(res_user.status_code, 403)
 
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         res_admin = self.client.get('/usuarios/matriz/')
         self.assertEqual(res_admin.status_code, 200)
 
     def test_dropdown_gestao_identidade_na_navbar(self):
         """Valida que a NAVBAR renderiza 'Gestão de Identidade' com os itens protegidos."""
         # 1. ADMIN vê tanto 'Usuários' quanto 'Matriz RBAC'
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         resp_admin = self.client.get(reverse('usuario_list'))
         html_admin = resp_admin.content.decode('utf-8')
         self.assertIn("Gestão de Identidade", html_admin)
         self.assertIn("Matriz RBAC", html_admin)
 
         # 2. SUPERVISOR vê 'Gestão de Identidade' com 'Usuários', mas NÃO vê 'Matriz RBAC'
-        self.client.force_login(self.user_supervisor)
+        entrar(self.client, self.user_supervisor)
         resp_sup = self.client.get(reverse('usuario_list'))
         html_sup = resp_sup.content.decode('utf-8')
         self.assertIn("Gestão de Identidade", html_sup)
         self.assertNotIn("Matriz RBAC", html_sup)
 
         # 3. USUÁRIO comum (Grupo 0) não vê 'Gestão de Identidade'
-        self.client.force_login(self.user_usuario)
+        entrar(self.client, self.user_usuario)
         resp_op = self.client.get(reverse('home'))
         html_op = resp_op.content.decode('utf-8')
         self.assertNotIn("Gestão de Identidade", html_op)
@@ -223,7 +224,7 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
     def test_persistencia_toggle_concessao_dinamica(self):
         """Conceder uma funcionalidade operacional ao Usuário Padrão via switch deve persistir em banco e atualizar tem_funcionalidade."""
-        self.client.force_login(self.user_dev)
+        entrar(self.client, self.user_dev)
         invalidar_cache_rbac()
 
         # Antes: USUARIO não vê os canais integrados
@@ -254,7 +255,7 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
     def test_persistencia_toggle_revogacao_dinamica(self):
         """Revogar uma permissão de Supervisor deve ser persistida com sucesso."""
-        self.client.force_login(self.user_dev)
+        entrar(self.client, self.user_dev)
         invalidar_cache_rbac()
 
         # Por padrão Supervisor pode ver logs
@@ -280,7 +281,7 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
     def test_geracao_de_log_de_auditoria_ao_alterar_matriz(self):
         """Cada alternância na matriz deve gerar um registro correspondente em LogAuditoria."""
-        self.client.force_login(self.user_dev)
+        entrar(self.client, self.user_dev)
 
         qtd_inicial = LogAuditoria.objects.count()
 
@@ -303,7 +304,7 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
     def test_salvaguarda_nao_delega_matriz_e_perfis_a_operacionais(self):
         """Salvaguarda Doc ① §17.4: accounts.matriz e accounts.atribuir_perfis não podem ser concedidos a Grupos 0 e 1."""
-        self.client.force_login(self.user_dev)
+        entrar(self.client, self.user_dev)
 
         # 1. Tentativa de conceder accounts.matriz ao USUARIO
         payload1 = {'funcionalidade': 'accounts.matriz', 'papel': 'USUARIO', 'concedido': True}
@@ -320,7 +321,7 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
     def test_salvaguarda_coluna_dev_bloqueada_contra_alteracao(self):
         """A coluna do Desenvolvedor (Grupo 4) é fixa e protegida contra revogação/bloqueio."""
-        self.client.force_login(self.user_dev)
+        entrar(self.client, self.user_dev)
 
         payload = {'funcionalidade': 'site.tema_editar', 'papel': 'DEV', 'concedido': False}
         response = self.client.post(reverse('accounts:matriz_toggle'), data=json.dumps(payload), content_type='application/json')
@@ -330,7 +331,7 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
     def test_salvaguarda_admin_nao_altera_permissao_de_desenvolvedor(self):
         """Administrador (Grupo 3) não pode alterar permissões da coluna do Desenvolvedor (Grupo 4)."""
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
 
         payload = {'funcionalidade': 'catalogo.produto_criar', 'papel': 'DEV', 'concedido': True}
         response = self.client.post(reverse('accounts:matriz_toggle'), data=json.dumps(payload), content_type='application/json')
@@ -339,7 +340,7 @@ class MatrizRBACTogglePersistenceAndSafeguardsTests(TestCase):
 
     def test_perfil_operacional_bloqueado_no_endpoint_toggle(self):
         """Usuário comum (Grupo 0) ou Supervisor (Grupo 1) que tente fazer POST em /toggle recebe 403."""
-        self.client.force_login(self.user_op)
+        entrar(self.client, self.user_op)
 
         payload = {'funcionalidade': 'catalogo.produto_ver', 'papel': 'USUARIO', 'concedido': True}
         response = self.client.post(reverse('accounts:matriz_toggle'), data=json.dumps(payload), content_type='application/json')

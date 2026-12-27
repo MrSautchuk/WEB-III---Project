@@ -46,6 +46,7 @@ urlpatterns = [
 
     # Rota para redefinição administrativa da senha de um operador subordinado por gestores pelo public_id
     path('usuarios/<uuid:public_id>/redefinir-senha/', views.UsuarioPasswordResetAdminView.as_view(), name='usuario_password_reset'),
+    path('usuarios/senha-temporaria/', views.UsuarioSenhaTemporariaView.as_view(), name='usuario_senha_temporaria'),
 
     # Matriz RBAC (Governança de Identidade e Acessos)
     path('usuarios/matriz/', __import__('apps.accounts.views', fromlist=['MatrizRBACView']).MatrizRBACView.as_view(), name='usuario_matriz'),

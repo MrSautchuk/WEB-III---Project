@@ -1,0 +1,8 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "accounts/_cartao.html" %}
+{% block titulo %}Senha alterada{% endblock %}
+{% block cabecalho %}Senha alterada{% endblock %}
+{% block corpo %}
+<p>A sua senha foi alterada e as sessões abertas foram encerradas.</p>
+<a class="btn btn-primary w-100 justify-content-center" href="{% url 'login' %}">Entrar</a>
+{% endblock %}

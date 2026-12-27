@@ -137,10 +137,12 @@
             </div>
             {% endif %}
 
+            {% for m in messages %}<div class="alert alert-info py-2 px-3 small mb-3 rounded-3" role="status">{{ m }}</div>{% endfor %}
+
             {% if form.errors %}
             <div class="alert alert-danger alert-dismissible fade show py-2 px-3 small mb-3 rounded-3" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                Usuário ou senha incorretos. Verifique seus dados.
+                {% for erro in form.non_field_errors %}{{ erro }}{% empty %}Preencha o usuário e a senha.{% endfor %}
                 <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Fechar"></button>
             </div>
             {% endif %}

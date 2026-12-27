@@ -1,0 +1,17 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "accounts/_cartao.html" %}
+{% block titulo %}Sessão bloqueada{% endblock %}
+{% block cabecalho %}Sessão bloqueada{% endblock %}
+{% block corpo %}
+<p>Você ficou um tempo sem usar o sistema. Digite a sua senha para continuar de onde parou.</p>
+<form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="mb-3">
+        <label class="form-label" for="id_senha">Senha de {{ user.get_username }}</label>
+        <input class="form-control" type="password" name="senha" id="id_senha" maxlength="128" autocomplete="current-password" required autofocus>
+        {% if erro %}<div class="text-danger small mt-1" role="alert">{{ erro }}</div>{% endif %}
+    </div>
+    <button type="submit" class="btn btn-primary w-100 justify-content-center">Continuar</button>
+</form>
+{% endblock %}

@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.db import IntegrityError
 
 # Importa os modelos Loja e PerfilUsuario do módulo de tenancy
-from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado
+from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado, entrar
 from apps.tenancy.models import Loja, PerfilUsuario
 
 # Importa o enum de papéis de usuários (RBAC)
@@ -205,7 +205,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_conta_marketplace_views_and_test_connection(self):
         """Valida a criação e teste de conexão de contas de marketplace via views."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         # Teste de conexão via view
         res_test = client.post(reverse('conta_marketplace_testar', kwargs={'public_id': self.conta_shopee.public_id}))
@@ -297,7 +297,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_mercadolivre_callback_view_success_and_logging(self):
         """Valida a view de callback do OAuth 2.0 salvando tokens e renderizando template de sucesso."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
         client.get(reverse('mercadolivre_autorizar', kwargs={'public_id': self.conta_meli.public_id}))
         res = client.get(reverse('mercadolivre_callback'), {
             'code': 'TEST_MOCK_CODE_123',
@@ -324,7 +324,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_conta_marketplace_desconectar_view(self):
         """Valida a ação de desconectar e limpar tokens de uma conta com segurança."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         res = client.post(reverse('conta_marketplace_desconectar', kwargs={'public_id': self.conta_meli.public_id}))
         self.assertEqual(res.status_code, 302)
@@ -431,7 +431,7 @@ class MarketplacesHubTestCase(TestCase):
         PerfilUsuario.objects.create(usuario=user_recon, papel=PapelUsuarioEnum.ADMIN, loja=loja_recon)
 
         client = Client()
-        client.login(username='admin_recon', password='password123')
+        entrar(client, username='admin_recon', password='password123')
 
         # 1. Conta ML sem sincronização prévia
         conta_nova_ml = ContaMarketplace.objects.create(
@@ -816,7 +816,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_oauth_csrf_ephemeral_state_validation(self):
         """Valida a proteção contra CSRF usando state randômico em sessão na autorização e callback."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         # 1. Autorização gera state randômico na sessão
         res_auth = client.get(reverse('mercadolivre_autorizar', kwargs={'public_id': self.conta_meli.public_id}))
@@ -847,7 +847,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_reconexao_mesma_conta_sucesso_sem_conflito(self):
         """Valida a reconexão legítima da mesma conta sem disparar falsa colisão consigo mesma."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         # 1. Inicia fluxo de autorização/reconexão a partir do card existente
         res_auth = client.get(reverse('mercadolivre_autorizar', kwargs={'public_id': self.conta_meli.public_id}))
@@ -890,7 +890,7 @@ class MarketplacesHubTestCase(TestCase):
         old_refresh = self.conta_meli.refresh_token
 
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         # 1. Inicia reconexão no card 1
         client.get(reverse('mercadolivre_autorizar', kwargs={'public_id': self.conta_meli.public_id}))
@@ -923,7 +923,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_conta_marketplace_create_view_clears_oauth_conta_id_session(self):
         """Valida que acessar a tela de 'Conectar Nova Conta' limpa oauth_conta_id remanescente na sessão."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         session = client.session
         session['oauth_conta_id'] = 999
@@ -1332,7 +1332,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         self.assertTrue(item.estoque_baixado)
 
         # 4. Verificação de visibilidade na tela /pedidos/
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         res_pedidos = self.client.get(reverse('pedido_list'))
         self.assertEqual(res_pedidos.status_code, 200)
         self.assertContains(res_pedidos, '20000077770002')
@@ -1387,7 +1387,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         self.assertEqual(res.status_code, 200)
 
         # Verifica produto_detail: anúncio NÃO deve constar como pendente no modal
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         res_prod = self.client.get(reverse('produto_detail', kwargs={'public_id': produto.public_id}))
         self.assertEqual(res_prod.status_code, 200)
         self.assertNotIn(anuncio, res_prod.context['anuncios_pendentes_sync'])
@@ -1782,7 +1782,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             error_log="Erro simulado para teste de replay"
         )
 
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         url_replay = reverse('webhook_event_replay', kwargs={'public_id': event_log.public_id})
 
         res = self.client.post(url_replay)
@@ -1813,7 +1813,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         url_replay = reverse('webhook_event_replay', kwargs={'public_id': event_log.public_id})
 
         # Usuário sem permissão
-        self.client.force_login(user_comum)
+        entrar(self.client, user_comum)
         res = self.client.post(url_replay)
         self.assertEqual(res.status_code, 403)
 
@@ -2299,7 +2299,7 @@ class ProxyReverseAndNgrokHttpsUrlTestCase(TestCase):
     # Valida que o formulário de contas emite URLs com https:// sob túnel ngrok
     def test_conta_form_view_renders_https_under_ngrok(self):
         """Valida que a view do formulário de conta emite https:// para redirect_uri e webhook_url quando acessada via ngrok com HTTPS."""
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         url = reverse('conta_marketplace_update', kwargs={'public_id': self.conta.public_id})
 
         response = self.client.get(
@@ -2330,7 +2330,7 @@ class ProxyReverseAndNgrokHttpsUrlTestCase(TestCase):
     # Valida emissão de http:// quando o tráfego não contiver indicação de SSL
     def test_conta_form_view_renders_http_without_https(self):
         """Valida que quando a requisição não tem HTTPS, emite http:// independentemente do host."""
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         url = reverse('conta_marketplace_update', kwargs={'public_id': self.conta.public_id})
 
         response = self.client.get(url, HTTP_HOST='127.0.0.1:8000')
@@ -2410,31 +2410,31 @@ class LogAuditoriaListViewTestCase(TestCase):
         self.assertEqual(res.status_code, 302)
 
         # USUARIO -> 403
-        self.client.login(username='auditor_comum', password='password123')
+        entrar(self.client, username='auditor_comum', password='password123')
         res = self.client.get(reverse('log_auditoria_list'))
         self.assertEqual(res.status_code, 403)
 
         # ADMIN -> 200
-        self.client.login(username='auditor_admin1', password='password123')
+        entrar(self.client, username='auditor_admin1', password='password123')
         res = self.client.get(reverse('log_auditoria_list'))
         self.assertEqual(res.status_code, 200)
 
         # DEV -> 200
-        self.client.login(username='auditor_dev', password='password123')
+        entrar(self.client, username='auditor_dev', password='password123')
         res = self.client.get(reverse('log_auditoria_list'))
         self.assertEqual(res.status_code, 200)
 
     def test_log_auditoria_list_tenant_isolation(self):
         """Valida que ADMIN só vê os logs da sua própria loja e DEV tem visão global."""
         # ADMIN Loja 1 vê log1 mas NÃO log2
-        self.client.login(username='auditor_admin1', password='password123')
+        entrar(self.client, username='auditor_admin1', password='password123')
         res = self.client.get(reverse('log_auditoria_list'))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Permissão site.tema_editar alternada")
         self.assertNotContains(res, "Taxas fiscais da Loja Beta")
 
         # DEV vê ambos os logs
-        self.client.login(username='auditor_dev', password='password123')
+        entrar(self.client, username='auditor_dev', password='password123')
         res = self.client.get(reverse('log_auditoria_list'))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Permissão site.tema_editar alternada")

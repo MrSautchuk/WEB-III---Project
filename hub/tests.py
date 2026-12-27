@@ -68,7 +68,8 @@ class TravaDebugTestCase(SimpleTestCase):
     """DEBUG=True só pode iniciar com endereços locais."""
 
     def iniciar(self, debug, hosts):
-        ambiente = {**os.environ, 'DEBUG': debug, 'ALLOWED_HOSTS': hosts, 'DJANGO_SETTINGS_MODULE': 'hub.settings'}
+        ambiente = {**os.environ, 'DEBUG': debug, 'ALLOWED_HOSTS': hosts, 'DJANGO_SETTINGS_MODULE': 'hub.settings',
+                    'PASSWORD_PEPPERS': 'v1=' + 'p' * 40, 'HMAC_KEY': 'h' * 40}
         return subprocess.run([sys.executable, '-c', 'import django; django.setup()'], cwd=settings.BASE_DIR,
                               env=ambiente, capture_output=True, text=True, timeout=60)
 

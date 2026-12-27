@@ -4,6 +4,7 @@ O QUE FAZ: Testes unitários para o contrato neutro de Tenancy get_tenant(reques
 POR QUE FAZ: Garante que a resolução do tenant funcione com segurança nos modos 'single' e 'row', e em tarefas assíncronas.
 """
 
+from apps.core.testes_apoio import entrar
 from django.test import TestCase, RequestFactory, override_settings
 from django.contrib.auth.models import User
 from django.contrib.auth.models import AnonymousUser
@@ -109,7 +110,7 @@ class BolaIdorSecurityTestCase(TestCase):
 
     def test_rotas_rejeitam_identificador_inteiro_sequencial_com_404(self):
         """Tentativas de ataque de enumeração com IDs inteiros sequenciais (IDOR) devem retornar 404 via conversor de URL."""
-        self.client.force_login(self.user_alpha)
+        entrar(self.client, self.user_alpha)
 
         # Rotas com <uuid:public_id> rejeitam acessos com inteiros (/produtos/1/, /anuncios/1/, etc.)
         urls_com_inteiro = [
@@ -130,7 +131,7 @@ class BolaIdorSecurityTestCase(TestCase):
 
     def test_cross_tenant_produto_com_uuid_valido_retorna_404_ou_403(self):
         """Usuário do Tenant Beta não pode acessar Produto do Tenant Alpha mesmo conhecendo seu UUID (BOLA)."""
-        self.client.force_login(self.user_beta)
+        entrar(self.client, self.user_beta)
 
         # GET detalhe do produto
         res_detail = self.client.get(f"/produtos/{self.prod_alpha.public_id}/")
@@ -146,7 +147,7 @@ class BolaIdorSecurityTestCase(TestCase):
 
     def test_cross_tenant_anuncio_com_uuid_valido_retorna_404_ou_403(self):
         """Usuário do Tenant Beta não pode acessar Anúncio do Tenant Alpha mesmo com UUID válido (BOLA)."""
-        self.client.force_login(self.user_beta)
+        entrar(self.client, self.user_beta)
 
         res_detail = self.client.get(f"/anuncios/{self.anuncio_alpha.public_id}/")
         self.assertIn(res_detail.status_code, [403, 404])
@@ -156,21 +157,21 @@ class BolaIdorSecurityTestCase(TestCase):
 
     def test_cross_tenant_pedido_com_uuid_valido_retorna_404_ou_403(self):
         """Usuário do Tenant Beta não pode acessar Pedido do Tenant Alpha mesmo com UUID válido (BOLA)."""
-        self.client.force_login(self.user_beta)
+        entrar(self.client, self.user_beta)
 
         res = self.client.get(f"/pedidos/{self.pedido_alpha.public_id}/")
         self.assertIn(res.status_code, [403, 404])
 
     def test_cross_tenant_conta_marketplace_com_uuid_valido_retorna_404_ou_403(self):
         """Usuário do Tenant Beta não pode acessar Conta Marketplace do Tenant Alpha mesmo com UUID válido (BOLA)."""
-        self.client.force_login(self.user_beta)
+        entrar(self.client, self.user_beta)
 
         res = self.client.get(f"/marketplaces/contas/{self.conta_alpha.public_id}/editar/")
         self.assertIn(res.status_code, [403, 404])
 
     def test_cross_tenant_usuario_management_com_uuid_valido_retorna_404_ou_403(self):
         """Admin do Tenant Beta não pode alterar status nem senha de Usuário do Tenant Alpha (BOLA)."""
-        self.client.force_login(self.user_beta)
+        entrar(self.client, self.user_beta)
 
         res_toggle = self.client.post(f"/usuarios/{self.perfil_alpha.public_id}/toggle-status/")
         self.assertIn(res_toggle.status_code, [403, 404])

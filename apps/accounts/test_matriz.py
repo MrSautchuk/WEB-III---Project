@@ -5,6 +5,7 @@ O QUE FAZ: Comprova que as telas obedecem à matriz RBAC: retirar bloqueia, devo
 POR QUE FAZ: A chave salva na matriz só tem valor se o servidor a aplicar em todos os módulos.
 """
 
+from apps.core.testes_apoio import entrar
 import json
 from decimal import Decimal
 
@@ -69,7 +70,7 @@ class BaseMatrizTestCase(TestCase):
         RegraRBAC.objects.update_or_create(funcionalidade=codigo, papel=papel, defaults={'concedido': concedido})
 
     def entrar(self, papel):
-        self.client.force_login(self.usuarios[papel])
+        entrar(self.client, self.usuarios[papel])
 
 
 class TelasObedecemMatrizTests(BaseMatrizTestCase):
@@ -134,6 +135,7 @@ class TelasObedecemMatrizTests(BaseMatrizTestCase):
             'site.visibilidade_publica',  # ainda sem tela: só o Django Admin altera
             'tenancy.loja_ver', 'tenancy.loja_criar', 'tenancy.loja_editar',  # exclusivas do DEV (teto)
             'core.mockar_dados', 'core.testes_executar',  # exclusivas do DEV (teto)
+            'accounts.politica_acesso',  # exclusiva do DEV (teto); teste em test_conta.py
         }
         self.assertEqual(set(MAPA_FUNCIONALIDADES), testadas | cobertas_a_parte)
 

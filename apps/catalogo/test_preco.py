@@ -5,6 +5,7 @@ O QUE FAZ: Testa o preço "a definir" (RN-06) e a confirmação de preço abaixo
 POR QUE FAZ: A regra só pode constar como vigente se cada bloqueio for comprovado, inclusive no banco.
 """
 
+from apps.core.testes_apoio import entrar
 import json
 from decimal import Decimal
 from unittest.mock import patch
@@ -95,7 +96,7 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
                 Produto.objects.filter(pk=produto.pk).update(**campos)
 
     def test_operador_cadastra_rascunho_sem_preco(self):
-        self.client.force_login(self.operador)
+        entrar(self.client, self.operador)
         tela = self.client.get(reverse("produto_create"))
         self.assertEqual(tela.context["form"]["status"].value(), "RASCUNHO")
         self.client.post(reverse("produto_create"), self.dados(preco="0.01"))
@@ -104,20 +105,20 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
         self.assertEqual(produto.status, "RASCUNHO")
 
     def test_operador_nao_cadastra_produto_ativo(self):
-        self.client.force_login(self.operador)
+        entrar(self.client, self.operador)
         resposta = self.client.post(reverse("produto_create"), self.dados(status="ATIVO"))
         self.assertIn("status", resposta.context["form"].errors)
         self.assertFalse(Produto.objects.filter(sku="NOVO-1").exists())
 
     def test_gestor_nao_salva_preco_zero(self):
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         resposta = self.client.post(reverse("produto_create"), self.dados(preco="0.00"))
         self.assertIn("preco", resposta.context["form"].errors)
         self.assertFalse(Produto.objects.filter(sku="NOVO-1").exists())
 
     def test_definir_preco_permite_ativar_e_grava_historico(self):
         produto = self.criar()
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         url = reverse("produto_update", args=[produto.public_id])
         self.client.post(url, self.dados(sku=produto.sku, preco="50.00", status="ATIVO"))
         produto.refresh_from_db()
@@ -128,7 +129,7 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
 
     def test_nao_retira_preco_de_produto_ativo(self):
         produto = self.criar(preco=Decimal("10"), status="ATIVO")
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         url = reverse("produto_update", args=[produto.public_id])
         resposta = self.client.post(url, self.dados(sku=produto.sku, preco="", status="ATIVO"))
         self.assertIn("status", resposta.context["form"].errors)
@@ -137,14 +138,14 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
 
     def test_telas_exibem_a_definir(self):
         produto = self.criar()
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         for url in (reverse("produto_list"), reverse("produto_detail", args=[produto.public_id])):
             with self.subTest(url=url):
                 self.assertContains(self.client.get(url), "A definir")
 
     def test_publicacao_bloqueada_na_tela_e_no_envio(self):
         produto = self.criar()
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         url = reverse("anuncio_marketplace_publicar", args=[produto.public_id])
         dados = {"conta_marketplace": self.conta.pk, "listing_type_id": "gold_special", "preco": "99.90"}
         for resposta in (self.client.get(url), self.client.post(url, dados)):
@@ -156,7 +157,7 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
     def test_sincronizacao_individual_bloqueada(self):
         produto = self.criar()
         anuncio = AnuncioMarketplace.objects.create(produto=produto, conta_marketplace=self.conta, item_id_externo="S1")
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         url = reverse("produto_sincronizar_preco", args=[produto.public_id])
         with patch("apps.catalogo.views.get_connector_for_conta") as conector:
             resposta = self.client.post(url, {"anuncios_selecionados": [anuncio.pk], "acao": "enviar"})
@@ -168,7 +169,7 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
         com = self.criar(sku="COM-PRECO", preco=Decimal("20"), status="ATIVO")
         for i, produto in enumerate((sem, com)):
             AnuncioMarketplace.objects.create(produto=produto, conta_marketplace=self.conta, item_id_externo=f"S{i}")
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         with patch("apps.catalogo.views.get_connector_for_conta") as conector:
             conector.return_value.atualizar_preco.return_value = (True, "ok", None)
             resposta = self.client.post(reverse("produto_sincronizar_lote"), {"produtos_ids": f"{sem.pk},{com.pk}"})
@@ -210,7 +211,7 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
 
     def test_simulador_pede_preco(self):
         produto = self.criar()
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         for rota in ("simulador_promocional", "calcular_margem"):
             with self.subTest(rota=rota):
                 resposta = self.client.post(
@@ -222,7 +223,7 @@ class PrecoADefinirTestCase(BasePrecoTestCase):
 
 class PrecoAbaixoDoCustoTestCase(BasePrecoTestCase):
     def setUp(self):
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         self.url = reverse("produto_create")
         self.abaixo = self.dados(preco="0.01", custo_aquisicao="80.00", status="ATIVO")
         self.alertas = LogAuditoria.objects.filter(evento=EventoAuditoriaEnum.ALERTA_PRECO_ABAIXO_CUSTO)

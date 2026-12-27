@@ -152,6 +152,8 @@ INSTALLED_APPS = [
     'drf_spectacular',
     # Limite de tentativas (Doc ① §19)
     'django_ratelimit',
+    # E-mails de conta (Doc ① §16.9)
+    'anymail',
 ]
 
 # Ferramentas do requirements.dev.txt: não existem em produção
@@ -176,6 +178,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Camada que carrega mensagens de notificação salvas na sessão para a requisição atual
     'django.contrib.messages.middleware.MessageMiddleware',
+    # Expiração do login, 2FA e troca obrigatória de senha; depois de sessão, usuário e mensagens
+    'apps.accounts.middleware.SessaoSeguraMiddleware',
     # Camada que insere cabeçalhos X-Frame-Options para impedir exibição indevida da página em iframes
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # Responde 429 quando o login é barrado por excesso de tentativas
@@ -263,6 +267,7 @@ AUTH_PASSWORD_VALIDATORS = [
     {
         # Valida e exige que a senha tenha uma extensão mínima aceitável de caracteres
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 10},
     },
     {
         # Valida e rejeita senhas populares ou óbvias presentes em dicionários conhecidos
@@ -348,14 +353,53 @@ LOGOUT_REDIRECT_URL = 'login'
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 # Comentário de seção para configuração de despacho e transporte de correio eletrônico
 
-# Mapeia as configurações de saída de e-mails do sistema
+EMAIL_PROVEDOR = env('EMAIL_PROVEDOR', default='') or 'console'     # console, smtp ou um provedor do anymail
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='') or 'nao-responda@localhost'
+SITE_DOMINIO = env('SITE_DOMINIO', default='') or '127.0.0.1:8000'  # domínio dos links; nunca vem do cabeçalho Host
+ACCOUNTS_RECUPERACAO_EMAIL = env.bool('ACCOUNTS_RECUPERACAO_EMAIL', default=True)
+_BACKENDS_EMAIL = {
+    'console': 'django.core.mail.backends.console.EmailBackend',
+    'smtp': 'django.core.mail.backends.smtp.EmailBackend',
+}
 MAILERS = {
-    # Configura o backend padrão de e-mails
     'default': {
-        # Redireciona a impressão dos e-mails diretamente para a saída de texto do terminal/console
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': _BACKENDS_EMAIL.get(EMAIL_PROVEDOR, f'anymail.backends.{EMAIL_PROVEDOR}.EmailBackend'),
     },
 }
+if EMAIL_PROVEDOR == 'smtp':
+    MAILERS['default']['OPTIONS'] = {
+        'host': env('EMAIL_HOST'),
+        'port': env.int('EMAIL_PORT', default=587),
+        'username': env('EMAIL_HOST_USER', default=''),
+        'password': env('EMAIL_HOST_PASSWORD', default=''),
+        'use_tls': env.bool('EMAIL_USE_TLS', default=True),
+        'timeout': 10,
+    }
+ANYMAIL = {k.removeprefix('ANYMAIL_'): v for k, v in os.environ.items() if k.startswith('ANYMAIL_') and v}
+
+# ==============================================================================
+# SENHAS, 2FA E SESSÃO (Doc ① §16)
+# ==============================================================================
+PASSWORD_HASHERS = [
+    'apps.accounts.hashers.Argon2PepperPasswordHasher',
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+]
+# KMS sempre que possível: função (versao, dados) -> bytes. Sem KMS, a chave vem de PASSWORD_PEPPERS, no .env
+PEPPER_PROVEDOR = env('PEPPER_PROVEDOR', default='') or 'apps.accounts.pepper.local'
+PEPPER_VERSAO = env('PEPPER_VERSAO', default='') or 'v1'
+PASSWORD_PEPPERS = env.dict('PASSWORD_PEPPERS', default={})
+HMAC_KEY = env('HMAC_KEY', default='')
+if IS_TESTING:      # valores sem uso real, para os testes não dependerem do .env
+    PASSWORD_PEPPERS = {'v1': 'pepper-usado-somente-nos-testes-automatizados'}
+    HMAC_KEY = 'chave-hmac-usada-somente-nos-testes-automatizados'
+if len(HMAC_KEY) < 32:
+    raise ImproperlyConfigured('HMAC_KEY ausente ou com menos de 32 caracteres no .env (passo a passo no README.md).')
+MFA_OBRIGATORIA = env.bool('MFA_OBRIGATORIA', default=True)          # False só vale com DEBUG=True
+SENHA_TEMPORARIA_HORAS = 24
+PASSWORD_RESET_TIMEOUT = 900                                        # 15 minutos
+SESSION_COOKIE_AGE = 7200 * 60                                      # teto técnico; os limites reais são da PoliticaAcesso
 
 # ==============================================================================
 # MERCADO LIVRE - OAUTH 2.0 & CRIPTOGRAFIA DE DADOS EM REPOUSO
@@ -430,7 +474,6 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
         'rest_framework.authentication.SessionAuthentication',
-        'rest_framework.authentication.BasicAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',

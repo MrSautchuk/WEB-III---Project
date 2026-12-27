@@ -78,8 +78,28 @@ def resposta_429(request, segundos):
     return resposta
 
 
+def _conta_normalizada(conta) -> str:
+    return (conta or '').strip().lower()
+
+
+def liberar_conta(conta):
+    """Zera as falhas de login da conta em todas as redes (senha redefinida ou alterada)."""
+    try:
+        cache.set(f'rl_conta:{_hash(_conta_normalizada(conta))}', uuid.uuid4().hex, 60 * 60)
+    except Exception:
+        logger.exception('Rate limit sem cache ao liberar uma conta')
+
+
+def _geracao_conta(conta) -> str:
+    try:
+        return cache.get(f'rl_conta:{_hash(conta)}', '')
+    except Exception:       # quem decide a falha fechada é bloqueio_restante()
+        return ''
+
+
 def _chave(request, conta, partes):
-    valores = {'conta': (conta or '').strip().lower(), 'rede': rede_cliente(request)}
+    conta = _conta_normalizada(conta)
+    valores = {'conta': conta + _geracao_conta(conta) if 'conta' in partes else '', 'rede': rede_cliente(request)}
     return '|'.join(valores[p] for p in partes)
 
 

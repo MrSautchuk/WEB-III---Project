@@ -103,6 +103,9 @@ pip install -r requirements.dev.txt   # em produção: requirements.txt
 # 4. Configure as variáveis de ambiente a partir do exemplo oficial
 cp .env.example .env
 # Edite o arquivo .env preenchendo as chaves conforme necessário
+# PASSWORD_PEPPERS e HMAC_KEY são obrigatórias. Gere um valor para cada uma:
+#   python -c "import secrets; print(secrets.token_hex(32))"
+#   PASSWORD_PEPPERS=v1=<primeiro valor>    HMAC_KEY=<segundo valor>
 
 # 5. Aplique as migrações do banco de dados relacional
 python manage.py migrate
@@ -119,6 +122,8 @@ python manage.py runserver
 
 Acesse a aplicação no navegador em: `http://localhost:8000/`  
 Acesse o painel administrativo em: `http://localhost:8000/admin/`
+
+No primeiro login, o sistema pede para cadastrar a **verificação em duas etapas**: tenha um aplicativo autenticador no celular (Google Authenticator, Microsoft Authenticator ou FreeOTP) e guarde os códigos de recuperação. Quem recebeu a senha de outra pessoa também escolhe uma senha nova.
 
 ---
 

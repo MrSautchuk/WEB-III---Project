@@ -1,0 +1,16 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "accounts/_cartao.html" %}
+{% block titulo %}Criar nova senha{% endblock %}
+{% block cabecalho %}Criar nova senha{% endblock %}
+{% block corpo %}
+{% if validlink %}
+<form method="post" novalidate>
+    {% csrf_token %}
+    {% include "accounts/_campos.html" %}
+    <button type="submit" class="btn btn-primary w-100 justify-content-center">Salvar nova senha</button>
+</form>
+{% else %}
+<p>Este link venceu ou já foi usado.</p>
+<a class="btn btn-primary w-100 justify-content-center" href="{% url 'password_reset' %}">Pedir outro link</a>
+{% endif %}
+{% endblock %}

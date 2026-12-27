@@ -240,16 +240,6 @@ class UsuarioCreateForm(forms.Form):
         required=False,
         widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'joao@empresa.com.br'})
     )
-    # Campo para definição da senha inicial com widget de proteção de caracteres
-    password1 = forms.CharField(
-        label="Senha",
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Mínimo de 8 caracteres'})
-    )
-    # Campo para confirmação da senha digitada
-    password2 = forms.CharField(
-        label="Confirmação de Senha",
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Digite a senha novamente'})
-    )
     # Dropdown para escolha do papel hierárquico (populado dinamicamente no __init__)
     papel = forms.ChoiceField(
         label="Papel de Acesso (RBAC)",
@@ -311,17 +301,9 @@ class UsuarioCreateForm(forms.Form):
     # Validação cruzada (cross-field) de senhas, permissões RBAC e regras de obrigatoriedade de tenant
     def clean(self):
         cleaned_data = super().clean()
-        p1 = cleaned_data.get('password1')
-        p2 = cleaned_data.get('password2')
         papel = cleaned_data.get('papel')
         loja = cleaned_data.get('loja')
 
-        # Valida coincidência das senhas digitadas
-        if p1 and p2 and p1 != p2:
-            self.add_error('password2', "As senhas digitadas não conferem.")
-        # Valida comprimento mínimo de 8 caracteres
-        if p1 and len(p1) < 8:
-            self.add_error('password1', "A senha deve conter no mínimo 8 caracteres.")
 
         # Se o autor for ADMIN, força a vinculação à sua loja para evitar manipulação de payloads
         if usuario_is_admin(self.autor):
@@ -347,7 +329,6 @@ class UsuarioCreateForm(forms.Form):
         user = User.objects.create_user(
             username=data['username'],
             email=data.get('email', ''),
-            password=data['password1'],
             first_name=data.get('first_name', ''),
             last_name=data.get('last_name', ''),
             is_active=data.get('is_active', True)
@@ -463,47 +444,4 @@ class UsuarioUpdateForm(forms.ModelForm):
                 elif nova_loja and not self.fields['loja'].disabled:
                     perfil.loja = nova_loja
                 perfil.save()
-        return user
-
-
-# Declaração do formulário para redefinição administrativa direta de senhas de subordinados
-class UsuarioPasswordResetAdminForm(forms.Form):
-    # Início do bloco de docstring explicativa
-    """
-    O QUE FAZ: Formulário de redefinição de senha administrativa por gestores.
-    POR QUE FAZ: Permite que administradores definam novas credenciais para subordinados.
-    PERMISSÕES RBAC: DEV e ADMIN.
-    MULTI-TENANCY: Restrito à própria loja para ADMIN.
-    """
-    # Fim da docstring informativa
-
-    # Campo para a nova senha do usuário subordinado
-    nova_senha1 = forms.CharField(
-        label="Nova Senha",
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Mínimo de 8 caracteres'})
-    )
-    # Campo para repetição da nova senha
-    nova_senha2 = forms.CharField(
-        label="Confirmação da Nova Senha",
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Digite a senha novamente'})
-    )
-
-    # Validação de confirmação de senha e tamanho mínimo
-    def clean(self):
-        cleaned_data = super().clean()
-        s1 = cleaned_data.get('nova_senha1')
-        s2 = cleaned_data.get('nova_senha2')
-
-        # Valida se ambas as senhas coincidem
-        if s1 and s2 and s1 != s2:
-            self.add_error('nova_senha2', "As senhas digitadas não conferem.")
-        # Impõe comprimento mínimo de 8 caracteres
-        if s1 and len(s1) < 8:
-            self.add_error('nova_senha1', "A nova senha deve conter no mínimo 8 caracteres.")
-        return cleaned_data
-
-    # Aplica a nova senha no usuário alvo via algoritmo de hash do Django (set_password)
-    def save(self, user):
-        user.set_password(self.cleaned_data['nova_senha1'])
-        user.save()
         return user

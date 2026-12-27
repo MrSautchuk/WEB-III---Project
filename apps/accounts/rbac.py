@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 FUNC_ACCOUNTS_MATRIZ = 'accounts.matriz'
 FUNC_ACCOUNTS_ATRIBUIR_PERFIS = 'accounts.atribuir_perfis'
 FUNC_ACCOUNTS_ALTERAR_SENHA = 'accounts.alterar_senha'
+FUNC_ACCOUNTS_POLITICA_ACESSO = 'accounts.politica_acesso'
 FUNC_SITE_TEMA_EDITAR = 'site.tema_editar'
 FUNC_SITE_VISIBILIDADE_PUBLICA = 'site.visibilidade_publica'
 FUNC_FINANCEIRO_SIMULADOR = 'financeiro.simulador_acessar'
@@ -137,9 +138,16 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
             {
                 'codigo': 'accounts.alterar_senha',
                 'nome': 'Redefinir Credenciais de Acesso',
-                'descricao': 'Redefinir senhas e gerenciar credenciais de acesso.',
+                'descricao': 'Gerar senha temporária e revogar a 2FA de usuários subordinados.',
                 'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
+            },
+            {
+                'codigo': 'accounts.politica_acesso',
+                'nome': 'Segurança do Acesso',
+                'descricao': 'Definir o tempo máximo de login e de inatividade de todas as lojas.',
+                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': False, 'DEV': True},
+                'delegavel': False,
             },
         ]
     },
@@ -366,6 +374,7 @@ TETO_FUNCIONALIDADES: Dict[str, frozenset] = {
     'accounts.matriz': _ADMINISTRACAO,
     'accounts.atribuir_perfis': _ADMINISTRACAO,
     'accounts.alterar_senha': _ADMINISTRACAO,
+    'accounts.politica_acesso': _SO_DEV,         # vale para todas as lojas
     # Lojas: operação exclusiva do DEV (RN-07); a listagem mostra todas as lojas
     'tenancy.loja_ver': _SO_DEV,
     'tenancy.loja_criar': _SO_DEV,

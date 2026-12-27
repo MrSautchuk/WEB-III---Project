@@ -16,7 +16,7 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 
 # Importa as entidades tenant Loja e PerfilUsuario
-from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado
+from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado, entrar
 from apps.tenancy.models import Loja, PerfilUsuario
 
 # Importa os papéis de controle de acesso RBAC
@@ -324,7 +324,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
         self.assertEqual(item.estoque_posterior, 3)
 
         # 3. Visível na tela /pedidos/
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         res_tela = self.client.get(reverse('pedido_list'))
         self.assertEqual(res_tela.status_code, 200)
         self.assertContains(res_tela, '40000012345678')
@@ -492,7 +492,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
         )
 
         # 1. ADMIN da própria loja acessa com sucesso
-        self.client.login(username='admin_pedidos', password='password123')
+        entrar(self.client, username='admin_pedidos', password='password123')
         res = self.client.get(reverse('pedido_detail', kwargs={'public_id': pedido.public_id}))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "PED-DETAIL-001")
@@ -504,7 +504,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
         user_outro = User.objects.create_user(username='outro_admin', password='password123')
         PerfilUsuario.objects.create(usuario=user_outro, papel=PapelUsuarioEnum.ADMIN, loja=loja_outra)
 
-        self.client.login(username='outro_admin', password='password123')
+        entrar(self.client, username='outro_admin', password='password123')
         res_cross = self.client.get(reverse('pedido_detail', kwargs={'public_id': pedido.public_id}))
         self.assertEqual(res_cross.status_code, 403)
 

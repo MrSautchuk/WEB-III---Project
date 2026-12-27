@@ -1,6 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa a classe Decimal para manipulação financeira e operações monetárias de alta precisão
+from apps.core.testes_apoio import entrar
 from decimal import Decimal
 
 # Importa a classe base TestCase (com isolamento transacional por teste) e o cliente HTTP de testes do Django
@@ -131,7 +132,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
     def test_price_mutation_creates_history_record(self):
         """Valida que a alteração de preço grava automaticamente em HistoricoPreco."""
         # Autentica no cliente de testes com usuário administrador
-        self.client.login(username='admin_cat', password='password123')
+        entrar(self.client, username='admin_cat', password='password123')
         # Submete alteração aumentando o preço do notebook de R$ 5000.00 para R$ 5200.00
         response = self.client.post(reverse('produto_update', kwargs={'public_id': self.produto.public_id}), {
             'sku': self.produto.sku,
@@ -161,7 +162,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         """Valida as restrições do papel USUARIO: bloqueio de alteração de preço e exclusão (RN-09)."""
         # 1. Tenta alterar preço via formulário -> Preço é preservado e ignorado
         # Efetua login com o usuário restrito de operação
-        self.client.login(username='usuario_cat', password='password123')
+        entrar(self.client, username='usuario_cat', password='password123')
         # Tenta enviar formulário de edição com novo nome, mas adulterando preço e estoque
         self.client.post(reverse('produto_update', kwargs={'public_id': self.produto.public_id}), {
             'sku': self.produto.sku,
@@ -191,7 +192,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
     def test_usuario_role_can_register_baixa_avaria(self):
         """Valida que o papel USUARIO pode registrar baixa pontual de estoque por motivo de avaria/perda (RN-09)."""
         # Autentica com o usuário de operação regular
-        self.client.login(username='usuario_cat', password='password123')
+        entrar(self.client, username='usuario_cat', password='password123')
         # Submete a baixa por avaria de 2 unidades informando justificativa
         response = self.client.post(reverse('produto_baixa_avaria', kwargs={'public_id': self.produto.public_id}), {
             'quantidade': 2,
@@ -210,7 +211,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
     def test_categoria_delete_blocked_when_products_exist(self):
         """Valida que categoria com produtos vinculados não pode ser excluída."""
         # Autentica com usuário administrador
-        self.client.login(username='admin_cat', password='password123')
+        entrar(self.client, username='admin_cat', password='password123')
         # Tenta excluir a categoria vinculada ao produto existente
         res = self.client.post(reverse('categoria_delete', kwargs={'public_id': self.categoria.public_id}))
         # Confirma redirecionamento emitindo alerta
@@ -223,7 +224,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
     def test_anuncio_marketplace_view_creation(self):
         """Valida a criação de vínculo de anúncio via endpoint da view."""
         # Autentica com perfil de administrador
-        self.client.login(username='admin_cat', password='password123')
+        entrar(self.client, username='admin_cat', password='password123')
         # Envia requisição para criação do vínculo do anúncio
         res = self.client.post(reverse('anuncio_marketplace_create', kwargs={'public_id': self.produto.public_id}), {
             'conta_marketplace': self.conta_ml.pk,
@@ -240,7 +241,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
     def test_publicar_anuncio_view_blocked_for_usuario_role(self):
         """Valida que o papel USUARIO é bloqueado com 403 ao tentar publicar anúncio (RF-04 / RBAC)."""
         # Autentica com perfil USUARIO
-        self.client.login(username='usuario_cat', password='password123')
+        entrar(self.client, username='usuario_cat', password='password123')
         # Tenta acessar via GET a tela de publicação de anúncio
         res_get = self.client.get(reverse('anuncio_marketplace_publicar', kwargs={'public_id': self.produto.public_id}))
         # Valida bloqueio HTTP 403
@@ -260,7 +261,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
     def test_publicar_anuncio_view_success_and_telemetry(self):
         """Valida a publicação de anúncio com criação em AnuncioMarketplace e telemetria (RF-04)."""
         # Autentica como administrador
-        self.client.login(username='admin_cat', password='password123')
+        entrar(self.client, username='admin_cat', password='password123')
         # Requisita a tela de publicação via GET
         res_get = self.client.get(reverse('anuncio_marketplace_publicar', kwargs={'public_id': self.produto.public_id}))
         # Confirma carregamento da página com status HTTP 200
@@ -306,7 +307,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         )
 
         # Autentica como administrador da loja original
-        self.client.login(username='admin_cat', password='password123')
+        entrar(self.client, username='admin_cat', password='password123')
         # Tenta publicar o produto da loja original na conta da loja alheia
         res_cross = self.client.post(reverse('anuncio_marketplace_publicar', kwargs={'public_id': self.produto.public_id}), {
             'conta_marketplace': conta_alheia.pk,
@@ -401,7 +402,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         AnuncioComposicao.objects.create(anuncio=anuncio2, produto=self.produto, quantidade=1)
 
         # Autentica como administrador
-        self.client.login(username='admin_cat', password='password123')
+        entrar(self.client, username='admin_cat', password='password123')
         url_sync = reverse('produto_sincronizar_preco', kwargs={'public_id': self.produto.public_id})
 
         # 1. Submissão sem nenhum anúncio selecionado
@@ -458,7 +459,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         AnuncioComposicao.objects.create(anuncio=anuncio, produto=self.produto, quantidade=1)
 
         # Autentica com administrador
-        self.client.login(username='admin_cat', password='password123')
+        entrar(self.client, username='admin_cat', password='password123')
         url_detail = reverse('produto_detail', kwargs={'public_id': self.produto.public_id})
         url_sync = reverse('produto_sincronizar_preco', kwargs={'public_id': self.produto.public_id})
 
@@ -524,7 +525,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         AnuncioComposicao.objects.create(anuncio=anuncio, produto=self.produto, quantidade=1)
 
         # Autentica com administrador
-        self.client.login(username='admin_cat', password='password123')
+        entrar(self.client, username='admin_cat', password='password123')
         url_detail = reverse('produto_detail', kwargs={'public_id': self.produto.public_id})
         url_baixa = reverse('produto_baixa_avaria', kwargs={'public_id': self.produto.public_id})
 
@@ -595,7 +596,7 @@ class CatalogoAndRBACPermissionsTestCase(TestCase):
         self.assertEqual(prod_sem_anuncio.anuncios_publicados.count(), 0)
 
         # Autentica como administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         url_ajuste = reverse('produto_ajuste_estoque', kwargs={'public_id': prod_sem_anuncio.public_id})
 
         # Executa ajuste de saldo físico de 50 para 45 unidades
@@ -656,7 +657,7 @@ class ProdutoCrossTenantSecurityTest(TestCase):
 
     def test_bloqueio_cross_tenant_baixa_avaria_idor(self):
         """Usuário da Loja B não pode realizar baixa de avaria em produto da Loja A."""
-        self.client.login(username="user_b", password="password123")
+        entrar(self.client, username="user_b", password="password123")
         url = reverse('produto_baixa_estoque', kwargs={'public_id': self.prod_a.public_id})
         
         # GET deve retornar 404
@@ -676,7 +677,7 @@ class ProdutoCrossTenantSecurityTest(TestCase):
 
     def test_bloqueio_cross_tenant_ajuste_geral_idor(self):
         """Usuário da Loja B não pode realizar ajuste geral em produto da Loja A."""
-        self.client.login(username="user_b", password="password123")
+        entrar(self.client, username="user_b", password="password123")
         url = reverse('produto_ajuste_estoque', kwargs={'public_id': self.prod_a.public_id})
 
         resp_get = self.client.get(url)
@@ -707,7 +708,7 @@ class ProdutoCrossTenantSecurityTest(TestCase):
         url = reverse('anuncio_marketplace_delete', kwargs={'public_id': anuncio.public_id})
 
         # 1. Usuário B tenta excluir anúncio da Loja A e recebe 403
-        self.client.login(username="user_b", password="password123")
+        entrar(self.client, username="user_b", password="password123")
         res_cross = self.client.post(url)
         self.assertEqual(res_cross.status_code, 403)
         self.assertTrue(AnuncioMarketplace.objects.filter(pk=anuncio.pk).exists())
@@ -715,7 +716,7 @@ class ProdutoCrossTenantSecurityTest(TestCase):
         # 2. Usuário da Loja A exclui com sucesso
         user_a = User.objects.create_user(username="user_a_owner", password="password123")
         PerfilUsuario.objects.create(usuario=user_a, papel=PapelUsuarioEnum.ADMIN, loja=self.loja_a)
-        self.client.login(username="user_a_owner", password="password123")
+        entrar(self.client, username="user_a_owner", password="password123")
         res_ok = self.client.post(url)
         self.assertEqual(res_ok.status_code, 302)
         self.assertFalse(AnuncioMarketplace.objects.filter(pk=anuncio.pk).exists())

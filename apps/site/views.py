@@ -59,8 +59,8 @@ class RaizView(View):
         if ConfigSite.is_visibilidade_publica_ativa():
             return render(request, 'site/landing.html', {'visibilidade_ativa': True})
 
-        from django.contrib.auth.views import LoginView
-        return LoginView.as_view(template_name='registration/login.html')(request, *args, **kwargs)
+        from apps.accounts.views_conta import EntrarView
+        return EntrarView.as_view()(request, *args, **kwargs)
 
 
 class LandingPageView(View):

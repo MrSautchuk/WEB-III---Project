@@ -1,0 +1,9 @@
+{% autoescape off %}Olá, {{ user.first_name|default:user.username }}.
+
+Para criar uma nova senha, abra o link abaixo. Ele vale por 15 minutos e só pode ser usado uma vez.
+
+{{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
+
+Se você não pediu, ignore este e-mail: a sua senha continua a mesma.
+
+FOKUS Hub{% endautoescape %}

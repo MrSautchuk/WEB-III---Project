@@ -23,7 +23,11 @@ Including another URLconf
 from django.contrib import admin
 
 # Importa as funções 'path' (mapeamento de rota) e 'include' (delegação para URLs de outros módulos)
+from django.contrib.auth import views as auth_views
 from django.urls import path, include
+from django.views.generic import RedirectView
+
+from apps.accounts import views_conta
 
 # Importa as visualizações baseadas em classe (CBVs) focadas em testes de carga, concorrência e integridade do app core
 from apps.core.views_testes import (
@@ -52,10 +56,19 @@ urlpatterns = [
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
 
     # Mapeia a rota do console administrativo nativo do Django para auditoria e gestão direta do banco
+    path('admin/password_change/', RedirectView.as_view(pattern_name='accounts:senha_trocar')),
     path('admin/', admin.site.urls),
     
     # Mapeia as rotas padrão de autenticação do Django (login, logout, recuperação e reset de senha)
-    path('auth/', include('django.contrib.auth.urls')),
+    path('auth/login/', views_conta.EntrarView.as_view(), name='login'),
+    path('auth/logout/', auth_views.LogoutView.as_view(), name='logout'),
+    path('auth/password_change/', RedirectView.as_view(pattern_name='accounts:senha_trocar'), name='password_change'),
+    path('auth/password_reset/', views_conta.RecuperarSenhaView.as_view(), name='password_reset'),
+    path('auth/password_reset/done/', auth_views.PasswordResetDoneView.as_view(
+        template_name='accounts/recuperar_enviado.html'), name='password_reset_done'),
+    path('auth/reset/<uidb64>/<token>/', views_conta.RedefinirPeloLinkView.as_view(), name='password_reset_confirm'),
+    path('auth/reset/done/', auth_views.PasswordResetCompleteView.as_view(
+        template_name='accounts/redefinir_concluido.html'), name='password_reset_complete'),
 
     # Conecta o app site (rota raiz '/', '/tema.css' e apresentação/landing)
     path('', include('apps.site.urls')),

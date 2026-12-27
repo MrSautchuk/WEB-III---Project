@@ -1,6 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa a classe Decimal para manipulação precisa de moeda sem discrepâncias de ponto flutuante
+from apps.core.testes_apoio import entrar
 from decimal import Decimal
 
 # Importa as ferramentas de simulação e substituição de chamadas externas do módulo padrão unittest.mock
@@ -389,7 +390,7 @@ class AnunciosMarketplaceTestCase(TestCase):
         """Valida endpoints de listagem, disparo de importação e RBAC."""
         # 1. Usuário comum (USUARIO) tem acesso à listagem mas é bloqueado ao disparar importação (403)
         # Efetua login com o usuário restrito de operação
-        self.client.login(username='usuario_loja', password='password123')
+        entrar(self.client, username='usuario_loja', password='password123')
         # Requisita a tela de listagem de anúncios
         res_list = self.client.get(reverse('anuncio_list'))
         # Valida que a visualização da listagem é autorizada com HTTP 200
@@ -402,7 +403,7 @@ class AnunciosMarketplaceTestCase(TestCase):
 
         # 2. Administrador (ADMIN) pode disparar importação com sucesso
         # Efetua login com o perfil administrativo
-        self.client.login(username='admin_loja', password='password123')
+        entrar(self.client, username='admin_loja', password='password123')
         # Intercepta a chamada ao conector durante a requisição da view
         with patch.object(MercadoLivreConnector, 'importar_anuncios') as mock_imp:
             mock_imp.return_value = {
@@ -845,7 +846,7 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
     def test_toggle_ignorar_anuncio_view(self):
         """Valida alternância entre status CANCELADO e reativação para PENDENTE/ENVIADO."""
         # Força o login com usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         # Obtém a rota do toggle de ignorar anúncio
         url = reverse('anuncio_toggle_ignorar', kwargs={'public_id': self.anuncio_unitario.public_id})
 
@@ -873,7 +874,7 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
     def test_sincronizar_anuncio_view_atualiza_status_para_enviado(self):
         """Valida que sincronização manual via view atualiza status_sincronizacao para ENVIADO e grava histórico."""
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         # Obtém a rota da ação de sincronizar o anúncio
         url = reverse('anuncio_sincronizar', kwargs={'public_id': self.anuncio_unitario.public_id})
         # Define o estado inicial como PENDENTE
@@ -926,7 +927,7 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
         Assertar que os produtos físicos continuam existindo.
         """
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
 
         # Cria os produtos A, B e C no catálogo físico
         prod_a = Produto.objects.create(loja=self.loja, categoria=self.categoria, sku="KIT3-A", nome="Produto A", preco=Decimal('10.00'), estoque=15)
@@ -987,7 +988,7 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
         Assertar a integridade referencial dos registros restantes após cada requisição.
         """
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
 
         # Cria os 4 produtos que integrarão o kit quádruplo
         prod_a = Produto.objects.create(loja=self.loja, categoria=self.categoria, sku="KIT4-A", nome="Item A", preco=Decimal('10.00'), estoque=10)
@@ -1054,7 +1055,7 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
         grava fielmente a lista completa prévia em snapshot_antes e a lista restante exata em snapshot_depois.
         """
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
 
         # Cria dois produtos no catálogo
         prod1 = Produto.objects.create(loja=self.loja, categoria=self.categoria, sku="SNAP-01", nome="Item 1", preco=Decimal('15.00'), estoque=20)
@@ -1185,7 +1186,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
     def test_criacao_manual_anuncio_combo_multiproduto(self):
         """Valida a criação manual de anúncio com 2 produtos heterogêneos (Combo) e cálculo da cota gargalo."""
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         # Obtém a rota de criação manual de anúncio
         url = reverse('anuncio_create')
 
@@ -1235,7 +1236,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
     def test_validacao_rejeicao_produtos_duplicados(self):
         """Valida que o formset rejeita o mesmo produto selecionado mais de uma vez."""
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         url = reverse('anuncio_create')
 
         # Monta o payload repetindo intencionalmente o produto_a nas linhas 0 e 1 do formset
@@ -1272,7 +1273,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
     def test_validacao_rejeicao_produto_outra_loja_multi_tenant(self):
         """Valida que produto de outra loja não é aceito no formset (ADR-003)."""
         # Força login do administrador da Loja A
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         url = reverse('anuncio_create')
 
         # Tenta vincular um produto pertencente à Loja B em um anúncio da Loja A
@@ -1302,7 +1303,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
     def test_edicao_anuncio_recalculo_cota(self):
         """Valida atualização do anúncio e recálculo da cota dinâmica via AnuncioUpdateView."""
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
 
         # Cria um anúncio inicial com 1 unidade do produto A (estoque 10)
         anuncio = Anuncio.objects.create(
@@ -1356,7 +1357,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
     def test_rbac_usuario_padrao_bloqueado(self):
         """Valida que perfil USUARIO recebe 403 ao tentar criar ou editar anúncios."""
         # Força autenticação de usuário padrão (sem permissão de escrita)
-        self.client.force_login(self.user_padrao)
+        entrar(self.client, self.user_padrao)
 
         # Cria um anúncio prévio na base
         anuncio = Anuncio.objects.create(
@@ -1385,7 +1386,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
         restringidos unicamente aos produtos pertencentes à loja em questão.
         """
         # Força login do usuário com papel global de desenvolvedor (DEV)
-        self.client.force_login(self.user_dev)
+        entrar(self.client, self.user_dev)
 
         # Cria anúncio vinculado à conta da Loja A
         anuncio = Anuncio.objects.create(

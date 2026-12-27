@@ -1,0 +1,9 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+<!DOCTYPE html>
+<html lang="pt-br"><body>
+<p>Olá, {{ user.first_name|default:user.username }}.</p>
+<p>Para criar uma nova senha, use o link abaixo. Ele vale por 15 minutos e só pode ser usado uma vez.</p>
+<p><a href="{{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}">Criar nova senha</a></p>
+<p>Se você não pediu, ignore este e-mail: a sua senha continua a mesma.</p>
+<p>FOKUS Hub</p>
+</body></html>

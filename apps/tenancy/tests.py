@@ -1,6 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa a classe TestCase para isolamento transacional de banco e Client para simulação de requisições HTTP
+from apps.core.testes_apoio import entrar
 from django.test import TestCase, Client
 
 # Importa o modelo User nativo do Django para criação e autenticação de usuários nos testes
@@ -96,7 +97,7 @@ class TenancyFeatureFlagAndRBACTestCase(TestCase):
         self.assertTrue(self.user_dev.perfil.is_dev)
 
         # Autentica o usuário DEV no cliente HTTP
-        self.client.login(username='dev_root', password='password123')
+        entrar(self.client, username='dev_root', password='password123')
         # Acessa a tela inicial
         response = self.client.get(reverse('home'))
         self.assertEqual(response.status_code, 200)
@@ -120,7 +121,7 @@ class TenancyFeatureFlagAndRBACTestCase(TestCase):
 
         # Usuário Admin da Loja Alpha tenta acessar a rota do simulador financeiro -> Espera 403
         # Efetua login com o administrador da Loja Alpha
-        self.client.login(username='admin_alpha', password='password123')
+        entrar(self.client, username='admin_alpha', password='password123')
         # Tenta carregar a view protegida pelo ModuloRequeridoMixin('financeiro')
         response = self.client.get(reverse('simulador_promocional'))
         # Valida que o acesso foi sumariamente barrado com HTTP 403 Forbidden
@@ -128,7 +129,7 @@ class TenancyFeatureFlagAndRBACTestCase(TestCase):
 
         # Usuário DEV acessa a mesma rota -> Sucesso 200 (Bypass global)
         # Efetua login com o usuário DEV
-        self.client.login(username='dev_root', password='password123')
+        entrar(self.client, username='dev_root', password='password123')
         # Tenta acessar a mesma rota da qual o lojista foi barrado
         response_dev = self.client.get(reverse('simulador_promocional'))
         # Valida que o desenvolvedor possui bypass irrestrito e obtém HTTP 200 OK
@@ -141,7 +142,7 @@ class TenancyFeatureFlagAndRBACTestCase(TestCase):
 
         # Agora o Admin da Loja Alpha consegue acessar com sucesso -> 200
         # Reautentica o administrador da Loja Alpha
-        self.client.login(username='admin_alpha', password='password123')
+        entrar(self.client, username='admin_alpha', password='password123')
         # Reenvia a requisição HTTP GET para o simulador
         response_reaberto = self.client.get(reverse('simulador_promocional'))
         # Valida que o acesso foi liberado com HTTP 200 OK
@@ -195,13 +196,13 @@ class TenancyFeatureFlagAndRBACTestCase(TestCase):
     def test_loja_modulos_view_exclusive_for_dev(self):
         """Valida que a view de configuração de feature flags de loja é restrita ao perfil DEV."""
         # Autentica como ADMIN da Loja Alpha e tenta acessar a rota de feature flags da sua loja
-        self.client.login(username='admin_alpha', password='password123')
+        entrar(self.client, username='admin_alpha', password='password123')
         res_admin = self.client.get(reverse('loja_modulos', kwargs={'slug': self.loja_alpha.slug}))
         # Assegura que o lojista recebe HTTP 403 Forbidden
         self.assertEqual(res_admin.status_code, 403)
 
         # Autentica como DEV e acessa a mesma tela de configuração de módulos
-        self.client.login(username='dev_root', password='password123')
+        entrar(self.client, username='dev_root', password='password123')
         res_dev = self.client.get(reverse('loja_modulos', kwargs={'slug': self.loja_alpha.slug}))
         # Valida que o desenvolvedor possui permissão com HTTP 200 OK
         self.assertEqual(res_dev.status_code, 200)
@@ -210,13 +211,13 @@ class TenancyFeatureFlagAndRBACTestCase(TestCase):
     def test_loja_crud_views_access_control(self):
         """Valida que apenas DEV pode listar, criar e editar lojas."""
         # Autentica como ADMIN de loja
-        self.client.login(username='admin_alpha', password='password123')
+        entrar(self.client, username='admin_alpha', password='password123')
         # Assegura que a listagem de lojas e a criação de lojas retornam HTTP 403 Forbidden para administradores comuns
         self.assertEqual(self.client.get(reverse('loja_list')).status_code, 403)
         self.assertEqual(self.client.get(reverse('loja_create')).status_code, 403)
 
         # Autentica como desenvolvedor DEV
-        self.client.login(username='dev_root', password='password123')
+        entrar(self.client, username='dev_root', password='password123')
         # Valida que o DEV consegue acessar a listagem e o formulário de cadastro de novos tenants com HTTP 200 OK
         self.assertEqual(self.client.get(reverse('loja_list')).status_code, 200)
         self.assertEqual(self.client.get(reverse('loja_create')).status_code, 200)
@@ -236,7 +237,7 @@ class TenancyFeatureFlagAndRBACTestCase(TestCase):
     def test_usuario_toggle_status_and_password_reset(self):
         """Valida a ativação/desativação de usuário e redefinição de senha por gestor."""
         # Autentica como ADMIN da Loja Alpha
-        self.client.login(username='admin_alpha', password='password123')
+        entrar(self.client, username='admin_alpha', password='password123')
 
         # Alterna status do subordinado
         # Emite requisição POST para desativar a conta do operador padrão da mesma loja
@@ -247,12 +248,10 @@ class TenancyFeatureFlagAndRBACTestCase(TestCase):
         self.assertFalse(self.user_padrao_alpha.is_active)
 
         # Redefinição de senha
-        # Submete formulário com nova senha administrativa para o subordinado
-        res_pwd = self.client.post(reverse('usuario_password_reset', kwargs={'public_id': self.user_padrao_alpha.perfil.public_id}), {
-            'nova_senha1': 'NovaSenhaForte123',
-            'nova_senha2': 'NovaSenhaForte123'
-        })
+        # Pede ao sistema uma senha temporária para o subordinado
+        res_pwd = self.client.post(reverse('usuario_password_reset', kwargs={'public_id': self.user_padrao_alpha.perfil.public_id}), {'acao': 'senha'})
         self.assertEqual(res_pwd.status_code, 302)
+        senha = self.client.get(reverse('usuario_senha_temporaria')).context['dados']['senha']
         # Recarrega a conta e valida a correspondência do novo hash de senha
         self.user_padrao_alpha.refresh_from_db()
-        self.assertTrue(self.user_padrao_alpha.check_password('NovaSenhaForte123'))
+        self.assertTrue(self.user_padrao_alpha.check_password(senha))

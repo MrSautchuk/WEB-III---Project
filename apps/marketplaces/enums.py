@@ -66,6 +66,18 @@ class EventoAuditoriaEnum(models.TextChoices):
     """
     # Fim do bloco descritivo de auditoria
 
+    # Acesso e segurança da conta (Doc ① §21.1)
+    LOGIN = 'LOGIN', 'Login'
+    LOGIN_FALHOU = 'LOGIN_FALHOU', 'Falha de Login'
+    SENHA_ALTERADA = 'SENHA_ALTERADA', 'Senha Alterada'
+    SENHA_TEMPORARIA = 'SENHA_TEMPORARIA', 'Senha Temporária Gerada'
+    MFA_ATIVADA = 'MFA_ATIVADA', '2FA Ativada'
+    MFA_REVOGADA = 'MFA_REVOGADA', '2FA Revogada'
+    MFA_FALHOU = 'MFA_FALHOU', 'Código da 2FA Recusado'
+    MFA_RECUPERACAO = 'MFA_RECUPERACAO', 'Códigos de Recuperação da 2FA'
+    SESSOES_ENCERRADAS = 'SESSOES_ENCERRADAS', 'Sessões Encerradas'
+    POLITICA_ACESSO = 'POLITICA_ACESSO', 'Política de Acesso Alterada'
+
     # Gestão de Contas e Conexão
     # Evento gerado quando uma nova conta de integração de marketplace é registrada na loja
     CRIACAO_CONTA = 'CRIACAO_CONTA', 'Cadastro de Conta de Marketplace'

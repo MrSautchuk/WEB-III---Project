@@ -1,0 +1,31 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block titulo %}{% endblock %} — FOKUS</title>
+    {% include "layouts/_assets.html" %}
+</head>
+<body>
+<main class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <h1 class="h4 mb-3">{% block cabecalho %}{% endblock %}</h1>
+                    {% for m in messages %}<div class="alert alert-{{ m.tags|default:'info' }} small" role="status">{{ m }}</div>{% endfor %}
+                    {% block corpo %}{% endblock %}
+                </div>
+            </div>
+            {% if user.is_authenticated %}
+            <form method="post" action="{% url 'logout' %}" class="text-center mt-3">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-link btn-sm">Sair</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</main>
+</body>
+</html>

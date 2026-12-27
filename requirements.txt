@@ -31,3 +31,7 @@ dj-database-url==3.2.0
 # Limite de tentativas e cache compartilhado (Doc ① §19)
 django-ratelimit==4.1.0
 redis==8.2.1
+
+# Senhas (Argon2id) e e-mails de conta (Doc ① §16)
+argon2-cffi==25.1.0
+django-anymail==15.3

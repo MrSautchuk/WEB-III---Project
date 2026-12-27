@@ -13,7 +13,7 @@ from apps.anuncios.models import Anuncio, AnuncioComposicao
 from apps.catalogo.enums import StatusProdutoEnum
 from apps.catalogo.models import Categoria, Produto
 from apps.core.rede import ip_cliente
-from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado
+from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado, entrar
 from apps.marketplaces.connectors.mercadolivre import MercadoLivreConnector
 from apps.marketplaces.enums import CanalMarketplaceEnum
 from apps.marketplaces.models import ContaMarketplace
@@ -121,7 +121,7 @@ class RetornoOAuthTestCase(BaseSeguranca):
 
     @override_settings(DEBUG=True)
     def test_state_previsivel_ou_vazio_e_recusado(self):
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         for state in (f'conta_{self.conta.pk}', '', 'qualquer', 'inválido-ç'):
             with self.subTest(state=state):
                 self.assertEqual(self.retorno(state).status_code, 302)
@@ -129,7 +129,7 @@ class RetornoOAuthTestCase(BaseSeguranca):
     def test_conta_de_outra_loja_e_recusada(self):
         outra = Loja.objects.create(nome='Loja B', slug='loja-b', cnpj='22.222.222/0001-22')
         conta = self.criar_conta(outra, CanalMarketplaceEnum.MERCADOLIVRE, 'ml-2')
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         sessao = self.client.session
         sessao.update({'oauth_state': 'abc', 'oauth_conta_id': conta.pk})
         sessao.save()
@@ -140,7 +140,7 @@ class DadosEmScriptTestCase(BaseSeguranca):
     def test_nome_do_produto_nao_fecha_o_script(self):
         ataque = '</script><script>alert(1)</script>'
         Produto.objects.filter(pk=self.produto.pk).update(nome=ataque)
-        self.client.force_login(self.admin)
+        entrar(self.client, self.admin)
         html = self.client.get(reverse('anuncio_create')).content.decode()
         self.assertIn('id="dados-produtos-lojas"', html)
         self.assertIn('SKU-1', html)
