@@ -163,7 +163,7 @@
 
                             <!-- SPINNER DE CARREGAMENTO -->
                             <div id="loadingEstoque" class="text-center py-5 d-none">
-                                <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status">
+                                <div class="e-width-3rem-height-3rem spinner-border text-primary mb-3" role="status">
                                     <span class="visually-hidden">Processando...</span>
                                 </div>
                                 <h6 class="fw-bold text-primary">Executando 3 Requisições Simultâneas...</h6>
@@ -182,17 +182,17 @@
                                             <span class="badge bg-secondary ms-1" id="resEstoqueProdutoSku">-</span>
                                         </div>
                                         <div class="col-md-3 text-center border-start border-end">
-                                            <span class="text-muted small d-block" style="font-size: 0.72rem;">BLOQUEIO TOTAL DA TABELA</span>
+                                            <span class="e-font-size-0p72rem text-muted small d-block">BLOQUEIO TOTAL DA TABELA</span>
                                             <span class="fw-bold text-danger fs-5" id="resEstoqueTempoTotalBloqueio">0.00 ms</span>
                                         </div>
                                         <div class="col-md-4 text-md-end">
                                             <div class="d-inline-flex gap-2">
                                                 <div class="text-center px-2 py-1 bg-body rounded border">
-                                                    <span class="text-muted small d-block" style="font-size: 0.70rem;">SALDO INICIAL</span>
+                                                    <span class="e-font-size-0p70rem text-muted small d-block">SALDO INICIAL</span>
                                                     <span class="fw-bold text-secondary fs-5" id="resEstoqueSaldoInicial">0</span>
                                                 </div>
                                                 <div class="text-center px-2 py-1 bg-primary bg-opacity-10 text-primary rounded border border-primary border-opacity-25">
-                                                    <span class="small d-block" style="font-size: 0.70rem;">SALDO FINAL</span>
+                                                    <span class="e-font-size-0p70rem small d-block">SALDO FINAL</span>
                                                     <span class="fw-bold fs-5" id="resEstoqueSaldoFinal">0</span>
                                                 </div>
                                             </div>
@@ -269,7 +269,7 @@
                                         <div class="card h-100 border bg-body">
                                             <div class="card-body p-3">
                                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                                    <span class="fw-bold small text-purple d-flex align-items-center gap-1" style="color: #6f42c1;">
+                                                    <span class="e-color-6f42c1 fw-bold small text-purple d-flex align-items-center gap-1">
                                                         <i class="bi bi-3-circle-fill"></i> Req. 3 (Thread 3)
                                                     </span>
                                                     <span class="badge bg-success" id="resEstoqueT3Status">OK</span>
@@ -304,17 +304,17 @@
                                     </span>
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
                                         <div class="text-center p-2 bg-body rounded border flex-fill">
-                                            <span class="text-muted d-block" style="font-size: 0.72rem;">1ª REQUISIÇÃO</span>
+                                            <span class="e-font-size-0p72rem text-muted d-block">1ª REQUISIÇÃO</span>
                                             <strong id="progEtapa1">-</strong>
                                         </div>
                                         <i class="bi bi-arrow-right text-muted"></i>
                                         <div class="text-center p-2 bg-body rounded border flex-fill">
-                                            <span class="text-muted d-block" style="font-size: 0.72rem;">2ª REQUISIÇÃO (REQ 1 + 2)</span>
+                                            <span class="e-font-size-0p72rem text-muted d-block">2ª REQUISIÇÃO (REQ 1 + 2)</span>
                                             <strong id="progEtapa2">-</strong>
                                         </div>
                                         <i class="bi bi-arrow-right text-muted"></i>
                                         <div class="text-center p-2 bg-body rounded border flex-fill">
-                                            <span class="text-muted d-block" style="font-size: 0.72rem;">3ª REQUISIÇÃO (REQ 1 + 2 + 3)</span>
+                                            <span class="e-font-size-0p72rem text-muted d-block">3ª REQUISIÇÃO (REQ 1 + 2 + 3)</span>
                                             <strong id="progEtapa3">-</strong>
                                         </div>
                                     </div>
@@ -426,7 +426,7 @@
 
                             <!-- SPINNER DE CARREGAMENTO -->
                             <div id="loadingOAuth" class="text-center py-5 d-none">
-                                <div class="spinner-border text-warning mb-3" style="width: 3rem; height: 3rem;" role="status">
+                                <div class="e-width-3rem-height-3rem spinner-border text-warning mb-3" role="status">
                                     <span class="visually-hidden">Processando...</span>
                                 </div>
                                 <h6 class="fw-bold text-warning text-dark">Executando 3 Requisições Concorrentes OAuth...</h6>
@@ -445,11 +445,11 @@
                                             <span class="badge bg-primary ms-1" id="resOAuthContaCanal">-</span>
                                         </div>
                                         <div class="col-md-3 text-center border-start border-end">
-                                            <span class="text-muted small d-block" style="font-size: 0.72rem;">BLOQUEIO TOTAL DA TABELA</span>
+                                            <span class="e-font-size-0p72rem text-muted small d-block">BLOQUEIO TOTAL DA TABELA</span>
                                             <span class="fw-bold text-danger fs-5" id="resOAuthTempoTotalBloqueio">0.00 ms</span>
                                         </div>
                                         <div class="col-md-4 text-md-end">
-                                            <span class="text-muted small d-block" style="font-size: 0.70rem;">NOVA EXPIRAÇÃO DO TOKEN</span>
+                                            <span class="e-font-size-0p70rem text-muted small d-block">NOVA EXPIRAÇÃO DO TOKEN</span>
                                             <span class="fw-bold text-success" id="resOAuthNovaExpiracao">-</span>
                                         </div>
                                     </div>
@@ -524,7 +524,7 @@
                                         <div class="card h-100 border bg-body">
                                             <div class="card-body p-3">
                                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                                    <span class="fw-bold small text-purple d-flex align-items-center gap-1" style="color: #6f42c1;">
+                                                    <span class="e-color-6f42c1 fw-bold small text-purple d-flex align-items-center gap-1">
                                                         <i class="bi bi-3-circle-fill"></i> Req. 3 (Double-Check)
                                                     </span>
                                                     <span class="badge bg-success" id="resOAuthT3Status">OK</span>
@@ -580,25 +580,10 @@
 </div>
 
 <!-- SCRIPT DE EXECUÇÃO AJAX / FETCH DOS TESTES -->
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
     
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
-    }
-
-    const csrftoken = getCookie('csrftoken') || document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
 
     // =========================================================================
     // EXECUÇÃO DO TESTE A: ESTOQUE (3 REQUISIÇÕES)

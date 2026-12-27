@@ -5,18 +5,7 @@
 {% block title %}Catálogo de Anúncios — Hub de Marketplaces{% endblock %}
 
 {% block content %}
-<style>
-    .btn-hub-solid {
-        background-color: #0f2b48 !important;
-        color: #ffffff !important;
-        border: 1px solid #0f2b48 !important;
-    }
-    .btn-hub-solid:hover, .btn-hub-solid:focus {
-        background-color: #18426d !important;
-        color: #ffffff !important;
-        border-color: #18426d !important;
-    }
-</style>
+    <link rel="stylesheet" href="{% static 'css/anuncio-list.css' %}?v=20261227">
 <div class="container-fluid py-4">
     <!-- CABEÇALHO -->
     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -140,7 +129,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 70px;">Imagem</th>
+                            <th class="e-width-70px">Imagem</th>
                             <th>Identificador & Título</th>
                             <th>Conta / Canal</th>
                             <th>SKU Lojista</th>
@@ -149,7 +138,7 @@
                             <th class="text-center">Cota Real (Física)</th>
                             <th>Composição</th>
                             <th class="text-center">Status</th>
-                            <th class="text-center" style="width: 120px;">Ações</th>
+                            <th class="e-width-120px text-center">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -157,9 +146,9 @@
                             <tr>
                                 <td>
                                     {% if a.thumbnail %}
-                                        <img src="{{ a.thumbnail }}" alt="{{ a.titulo }}" class="rounded border" style="width: 50px; height: 50px; object-fit: cover;">
+                                        <img src="{{ a.miniatura }}" alt="{{ a.titulo }}" class="e-width-50px-height-50px-object-fit-cover rounded border">
                                     {% else %}
-                                        <div class="bg-light rounded border d-flex align-items-center justify-content-center text-muted" style="width: 50px; height: 50px;">
+                                        <div class="e-width-50px-height-50px bg-light rounded border d-flex align-items-center justify-content-center text-muted">
                                             <i class="bi bi-image"></i>
                                         </div>
                                     {% endif %}

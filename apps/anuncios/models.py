@@ -140,6 +140,11 @@ class Anuncio(models.Model):
     )
 
     # URL pública direta da página do produto no site do canal de venda
+    @property
+    def miniatura(self) -> str:
+        """A API devolve http://; o mesmo servidor atende em https, exigido pela CSP."""
+        return (self.thumbnail or '').replace('http://', 'https://', 1)
+
     permalink = models.URLField(
         max_length=500,
         blank=True,

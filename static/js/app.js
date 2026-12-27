@@ -8,6 +8,9 @@
 (() => {
     'use strict';
 
+    // Nonce desta página: autoriza os scripts recriados na navegação sem recarga
+    const nonceDaPagina = document.querySelector('script[nonce]')?.nonce || '';
+
     // -------------------------------------------------------------------------
     // UTILITÃRIO: LEITURA DE COOKIES (CSRF E PREFERÃŠNCIAS)
     // -------------------------------------------------------------------------
@@ -101,7 +104,7 @@
 
     // Salva a preferÃªncia de iluminaÃ§Ã£o no backend.
     const saveIluminacaoToServer = theme => {
-        const csrfToken = getCookie('csrftoken');
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
 
         if (!csrfToken) {
             return;
@@ -642,6 +645,8 @@
                 return;
             }
 
+            // Só roda script que o servidor marcou nesta resposta; script injetado em um dado não tem o nonce
+            const nonceDaResposta = (response.headers.get('Content-Security-Policy') || '').match(/'nonce-([^']+)'/)?.[1];
             const htmlText = await response.text();
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlText, 'text/html');
@@ -692,10 +697,17 @@
                     if (scriptType === 'application/json') {
                         return;
                     }
+                    if (!nonceDaResposta || oldScript.nonce !== nonceDaResposta) {
+                        oldScript.remove();
+                        return;
+                    }
                     const newScript = document.createElement('script');
                     Array.from(oldScript.attributes).forEach(attr => {
-                        newScript.setAttribute(attr.name, attr.value);
+                        if (attr.name !== 'nonce') {
+                            newScript.setAttribute(attr.name, attr.value);
+                        }
                     });
+                    newScript.nonce = nonceDaPagina;
                     // Se o script registrava DOMContentLoaded, executa imediatamente pois o DOM jÃ¡ carregou
                     let code = oldScript.textContent || '';
                     code = code.replace(
@@ -737,6 +749,20 @@
             const params = new URLSearchParams(new FormData(form)).toString();
             const targetUrl = params ? `${action}?${params}` : action;
             navigateFokusPage(targetUrl, true);
+        }
+    });
+
+    // Confirmação antes de enviar (data-confirmar) e envio ao trocar a opção (data-enviar-ao-mudar)
+    document.addEventListener('submit', evento => {
+        const pergunta = evento.target.dataset?.confirmar;
+        if (pergunta && !window.confirm(pergunta)) {
+            evento.preventDefault();
+            evento.stopImmediatePropagation();
+        }
+    }, true);
+    document.addEventListener('change', evento => {
+        if (evento.target.matches?.('[data-enviar-ao-mudar]')) {
+            evento.target.form.requestSubmit();
         }
     });
 

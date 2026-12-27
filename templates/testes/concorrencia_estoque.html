@@ -145,7 +145,7 @@
 
                     <!-- SPINNER DE PROCESSAMENTO -->
                     <div id="loadingEstoque" class="text-center py-5 d-none">
-                        <div class="spinner-border text-hub-solid mb-3" style="width: 3.5rem; height: 3.5rem;" role="status">
+                        <div class="e-width-3p5rem-height-3p5rem spinner-border text-hub-solid mb-3" role="status">
                             <span class="visually-hidden">Processando...</span>
                         </div>
                         <h6 class="fw-bold text-hub-solid">Executando 3 Requisições Simultâneas...</h6>
@@ -159,22 +159,22 @@
                         <div class="p-3 bg-body-tertiary rounded-3 border mb-3">
                             <div class="row g-3 align-items-center">
                                 <div class="col-md-5">
-                                    <span class="text-muted small d-block" style="font-size: 0.72rem;">PRODUTO TESTADO</span>
+                                    <span class="e-font-size-0p72rem text-muted small d-block">PRODUTO TESTADO</span>
                                     <span class="fw-bold fs-6 text-hub-solid" id="resEstoqueProdutoNome">-</span>
                                     <span class="badge bg-secondary ms-1" id="resEstoqueProdutoSku">-</span>
                                 </div>
                                 <div class="col-md-3 text-center border-start border-end">
-                                    <span class="text-muted small d-block" style="font-size: 0.72rem;">BLOQUEIO TOTAL DA TABELA</span>
+                                    <span class="e-font-size-0p72rem text-muted small d-block">BLOQUEIO TOTAL DA TABELA</span>
                                     <span class="fw-bold text-danger fs-5" id="resEstoqueTempoTotalBloqueio">0.00 ms</span>
                                 </div>
                                 <div class="col-md-4 text-md-end">
                                     <div class="d-inline-flex gap-2">
                                         <div class="text-center px-2 py-1 bg-body rounded border">
-                                            <span class="text-muted small d-block" style="font-size: 0.68rem;">SALDO ANTES</span>
+                                            <span class="e-font-size-0p68rem text-muted small d-block">SALDO ANTES</span>
                                             <span class="fw-bold text-secondary fs-5" id="resEstoqueSaldoInicial">0</span>
                                         </div>
                                         <div class="text-center px-2 py-1 bg-hub-solid text-white rounded">
-                                            <span class="small d-block text-white-50" style="font-size: 0.68rem;">SALDO DEPOIS</span>
+                                            <span class="e-font-size-0p68rem small d-block text-white-50">SALDO DEPOIS</span>
                                             <span class="fw-bold fs-5 text-white" id="resEstoqueSaldoFinal">0</span>
                                         </div>
                                     </div>
@@ -226,7 +226,7 @@
                                                 <strong id="resEstoqueT1Duracao">-</strong>
                                             </div>
                                             <!-- TIMESTAMPS DD/MM/AAAA - HH:MM:SS.SSS -->
-                                            <div class="mt-2 pt-1 border-top" style="font-size: 0.72rem;">
+                                            <div class="e-font-size-0p72rem mt-2 pt-1 border-top">
                                                 <div class="text-truncate" title="Início"><i class="bi bi-clock me-1 text-muted"></i>Req: <span id="resEstoqueT1TsReq">-</span></div>
                                                 <div class="text-truncate" title="Lock Adquirido"><i class="bi bi-lock me-1 text-warning"></i>Lock: <span id="resEstoqueT1TsLock">-</span></div>
                                                 <div class="text-truncate" title="Liberação Pós-Escrita"><i class="bi bi-unlock me-1 text-success"></i>Fim: <span id="resEstoqueT1TsFim">-</span></div>
@@ -263,7 +263,7 @@
                                                 <strong id="resEstoqueT2Duracao">-</strong>
                                             </div>
                                             <!-- TIMESTAMPS DD/MM/AAAA - HH:MM:SS.SSS -->
-                                            <div class="mt-2 pt-1 border-top" style="font-size: 0.72rem;">
+                                            <div class="e-font-size-0p72rem mt-2 pt-1 border-top">
                                                 <div class="text-truncate" title="Início"><i class="bi bi-clock me-1 text-muted"></i>Req: <span id="resEstoqueT2TsReq">-</span></div>
                                                 <div class="text-truncate" title="Lock Adquirido"><i class="bi bi-lock me-1 text-warning"></i>Lock: <span id="resEstoqueT2TsLock">-</span></div>
                                                 <div class="text-truncate" title="Liberação Pós-Escrita"><i class="bi bi-unlock me-1 text-success"></i>Fim: <span id="resEstoqueT2TsFim">-</span></div>
@@ -277,7 +277,7 @@
                                 <div class="card h-100 border bg-body">
                                     <div class="card-body p-3">
                                         <div class="d-flex justify-content-between align-items-center mb-2">
-                                            <span class="fw-bold small text-purple d-flex align-items-center gap-1" style="color: #6f42c1;">
+                                            <span class="e-color-6f42c1 fw-bold small text-purple d-flex align-items-center gap-1">
                                                 <i class="bi bi-3-circle-fill"></i> Req. 3 (Thread 3)
                                             </span>
                                             <span class="badge bg-success" id="resEstoqueT3Status">OK</span>
@@ -300,7 +300,7 @@
                                                 <strong id="resEstoqueT3Duracao">-</strong>
                                             </div>
                                             <!-- TIMESTAMPS DD/MM/AAAA - HH:MM:SS.SSS -->
-                                            <div class="mt-2 pt-1 border-top" style="font-size: 0.72rem;">
+                                            <div class="e-font-size-0p72rem mt-2 pt-1 border-top">
                                                 <div class="text-truncate" title="Início"><i class="bi bi-clock me-1 text-muted"></i>Req: <span id="resEstoqueT3TsReq">-</span></div>
                                                 <div class="text-truncate" title="Lock Adquirido"><i class="bi bi-lock me-1 text-warning"></i>Lock: <span id="resEstoqueT3TsLock">-</span></div>
                                                 <div class="text-truncate" title="Liberação Pós-Escrita"><i class="bi bi-unlock me-1 text-success"></i>Fim: <span id="resEstoqueT3TsFim">-</span></div>
@@ -318,17 +318,17 @@
                             </span>
                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
                                 <div class="text-center p-2 bg-body rounded border flex-fill">
-                                    <span class="text-muted d-block" style="font-size: 0.72rem;">1ª REQUISIÇÃO</span>
+                                    <span class="e-font-size-0p72rem text-muted d-block">1ª REQUISIÇÃO</span>
                                     <strong id="progEtapa1">-</strong>
                                 </div>
                                 <i class="bi bi-arrow-right text-muted"></i>
                                 <div class="text-center p-2 bg-body rounded border flex-fill">
-                                    <span class="text-muted d-block" style="font-size: 0.72rem;">2ª REQUISIÇÃO (REQ 1 + 2)</span>
+                                    <span class="e-font-size-0p72rem text-muted d-block">2ª REQUISIÇÃO (REQ 1 + 2)</span>
                                     <strong id="progEtapa2">-</strong>
                                 </div>
                                 <i class="bi bi-arrow-right text-muted"></i>
                                 <div class="text-center p-2 bg-body rounded border flex-fill">
-                                    <span class="text-muted d-block" style="font-size: 0.72rem;">3ª REQUISIÇÃO (REQ 1 + 2 + 3)</span>
+                                    <span class="e-font-size-0p72rem text-muted d-block">3ª REQUISIÇÃO (REQ 1 + 2 + 3)</span>
                                     <strong id="progEtapa3">-</strong>
                                 </div>
                             </div>
@@ -369,25 +369,10 @@
 </div>
 
 <!-- SCRIPT DE EXECUÇÃO AJAX DO TESTE 1 -->
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
     
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
-    }
-
-    const csrftoken = getCookie('csrftoken') || document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
 
     const formEstoque = document.getElementById('formTesteEstoque');
     const btnExecutarEstoque = document.getElementById('btnExecutarEstoque');

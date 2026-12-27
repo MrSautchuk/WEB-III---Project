@@ -72,7 +72,7 @@
 <!-- TABELA DE EVENTOS DE WEBHOOK -->
 <div class="card shadow-sm">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size: 0.875rem;">
+        <table class="e-font-size-0p875rem table table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
                     <th>Data / Hora</th>
@@ -112,7 +112,7 @@
                         </td>
                         <td>
                             {% if log.error_log %}
-                                <span class="text-danger small font-monospace d-inline-block text-truncate" style="max-width: 380px;" title="{{ log.error_log }}">{{ log.error_log }}</span>
+                                <span class="e-max-width-380px text-danger small font-monospace d-inline-block text-truncate" title="{{ log.error_log }}">{{ log.error_log }}</span>
                             {% elif log.status == 'PROCESSADO' %}
                                 <span class="text-success small">Notificação processada com êxito</span>
                             {% else %}
@@ -121,7 +121,7 @@
                         </td>
                         <td class="text-center text-nowrap">
                             {% if rbac.marketplaces_conector_configurar %}
-                            <form method="post" action="{% url 'webhook_event_replay' log.id %}" class="d-inline" onsubmit="return confirm('Deseja reexecutar o processamento deste webhook?');">
+                            <form method="post" action="{% url 'webhook_event_replay' log.id %}" class="d-inline" data-confirmar="Deseja reexecutar o processamento deste webhook?">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-sm btn-outline-primary" title="Reexecutar / Replay">
                                     <i class="bi bi-arrow-repeat"></i> Replay
@@ -194,7 +194,7 @@
 <!-- TABELA DE LOGS DE TELEMETRIA -->
 <div class="card shadow-sm">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size: 0.875rem;">
+        <table class="e-font-size-0p875rem table table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
                     <th>Data / Hora</th>

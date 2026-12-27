@@ -27,7 +27,7 @@
 
 {% block content %}
 <!-- TOAST FLUTUANTE DE FEEDBACK INSTANTÂNEO -->
-<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;">
+<div class="e-z-index-1090 toast-container position-fixed bottom-0 end-0 p-3">
     <div id="toastRbacFeedback" class="toast align-items-center border-0 shadow" role="alert" aria-live="assertive" aria-atomic="true">
         <div class="d-flex">
             <div class="toast-body d-flex align-items-center gap-2" id="toastRbacMensagem">
@@ -122,9 +122,9 @@
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th scope="col" style="min-width: 280px;">Funcionalidade & Recurso</th>
+                                <th class="e-min-width-280px" scope="col">Funcionalidade & Recurso</th>
                                 {% for p in papeis %}
-                                    <th scope="col" class="text-center" style="width: 170px;">
+                                    <th scope="col" class="e-width-170px text-center">
                                         <div class="fw-bold">{{ p.nome }}</div>
                                         <span class="badge bg-{{ p.badge }} {% if p.badge == 'info' %}text-dark{% endif %} small">
                                             Grupo {{ p.grupo }}{% if p.codigo == 'DEV' %} (DEV){% endif %}
@@ -173,7 +173,7 @@
                                                            {% if col.bloqueado %}disabled{% endif %}>
                                                 </div>
                                                 {% if col.bloqueado %}
-                                                    <small class="text-muted mt-1" style="font-size: 0.72rem;">
+                                                    <small class="e-font-size-0p72rem text-muted mt-1">
                                                         <i class="bi bi-lock-fill"></i> Bloqueado
                                                     </small>
                                                 {% endif %}
@@ -203,7 +203,7 @@
 </div>
 
 <!-- ROTEIRO JAVASCRIPT DINÂMICO DE PERSISTÊNCIA E INTERAÇÃO -->
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function () {
     const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
     const toggleUrl = "{% url 'accounts:matriz_toggle' %}";

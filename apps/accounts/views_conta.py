@@ -63,6 +63,13 @@ class EntrarView(auth_views.LoginView):
         return resposta
 
 
+class SairView(auth_views.LogoutView):
+    def post(self, request, *args, **kwargs):
+        resposta = super().post(request, *args, **kwargs)
+        resposta['Clear-Site-Data'] = '"cache", "cookies", "storage"'
+        return resposta
+
+
 # ---------- 2FA ----------
 
 def _guardar_na_sessao(request, chave, valor):

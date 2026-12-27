@@ -57,3 +57,11 @@ def checar_proxies(app_configs, **kwargs):
     return [Warning('Nenhum proxy declarado: atrás de um proxy, todos os visitantes teriam o mesmo IP.',
                     hint='Defina PROXIES_CONFIAVEIS ou, se o servidor recebe conexões diretas, CONEXAO_DIRETA=True.',
                     id='core.W010')]
+
+
+@register(Tags.security, deploy=True)
+def checar_admin(app_configs, **kwargs):
+    if settings.ADMIN_URL != 'admin' or not settings.HTTPS_OBRIGATORIO:
+        return []
+    return [Warning('O Admin está no endereço padrão /admin/, o primeiro que os robôs procuram.',
+                    hint='Defina ADMIN_URL no .env com um caminho próprio.', id='core.W011')]

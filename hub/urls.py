@@ -20,6 +20,7 @@ Including another URLconf
 # Fim do bloco de documentação inicial das URLs
 
 # Importa o módulo do painel administrativo integrado do Django
+from django.conf import settings
 from django.contrib import admin
 
 # Importa as funções 'path' (mapeamento de rota) e 'include' (delegação para URLs de outros módulos)
@@ -28,6 +29,7 @@ from django.urls import path, include
 from django.views.generic import RedirectView
 
 from apps.accounts import views_conta
+from apps.core.relatorios import relatorio_csp
 
 # Importa as visualizações baseadas em classe (CBVs) focadas em testes de carga, concorrência e integridade do app core
 from apps.core.views_testes import (
@@ -52,16 +54,17 @@ from drf_spectacular.views import (
 urlpatterns = [
     # Documentação Interativa da API (Swagger / OpenAPI 3.0) (US-29)
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
-    path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
-    path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+    path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema', template_name='api/swagger.html'), name='swagger-ui'),
+    path('api/redoc/', SpectacularRedocView.as_view(url_name='schema', template_name='api/redoc.html'), name='redoc'),
 
     # Mapeia a rota do console administrativo nativo do Django para auditoria e gestão direta do banco
-    path('admin/password_change/', RedirectView.as_view(pattern_name='accounts:senha_trocar')),
-    path('admin/', admin.site.urls),
+    path('seguranca/relatorios/csp/', relatorio_csp, name='relatorio_csp'),
+    path(f'{settings.ADMIN_URL}/password_change/', RedirectView.as_view(pattern_name='accounts:senha_trocar')),
+    path(f'{settings.ADMIN_URL}/', admin.site.urls),
     
     # Mapeia as rotas padrão de autenticação do Django (login, logout, recuperação e reset de senha)
     path('auth/login/', views_conta.EntrarView.as_view(), name='login'),
-    path('auth/logout/', auth_views.LogoutView.as_view(), name='logout'),
+    path('auth/logout/', views_conta.SairView.as_view(), name='logout'),
     path('auth/password_change/', RedirectView.as_view(pattern_name='accounts:senha_trocar'), name='password_change'),
     path('auth/password_reset/', views_conta.RecuperarSenhaView.as_view(), name='password_reset'),
     path('auth/password_reset/done/', auth_views.PasswordResetDoneView.as_view(
@@ -114,7 +117,6 @@ urlpatterns = [
 ]
 
 # Entrega resiliente de arquivos estáticos nativos (Django Admin e Hub) em ambiente de desenvolvimento local
-from django.conf import settings
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 
 urlpatterns += staticfiles_urlpatterns()

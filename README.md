@@ -47,8 +47,8 @@ O **Hub Central de Marketplaces** resolve essa dor ao centralizar a gestão de m
 ## Tecnologias e Stack
 
 - **Linguagem & Core:** Python 3.12 + Django 5.1
-- **API & Autenticação:** Django REST Framework (DRF) + SimpleJWT (Tokens Bearer com RBAC)
-- **Documentação de API:** drf-spectacular (Swagger UI / ReDoc / OpenAPI 3.0)
+- **API & Autenticação:** Django REST Framework (DRF), com acesso pela sessão do sistema. JWT desligado: nenhuma rota emite token
+- **Documentação de API:** drf-spectacular (Swagger UI / ReDoc / OpenAPI 3.0), só com login
 - **Front-end:** Django Templates + TailwindCSS / CSS Moderno + Componentes Interativos
 - **Banco de Dados Relacional:** SQLite (desenvolvimento e suíte de testes) / PostgreSQL (ambiente de nuvem)
 - **Banco de Dados NoSQL:** MongoDB Atlas (logs analíticos de sincronização e histórico de eventos)
@@ -121,7 +121,9 @@ python manage.py runserver
 ```
 
 Acesse a aplicação no navegador em: `http://localhost:8000/`  
-Acesse o painel administrativo em: `http://localhost:8000/admin/`
+Acesse o painel administrativo em: `http://localhost:8000/admin/` (o caminho muda com `ADMIN_URL`)
+
+Com `DEBUG=False`, rode `python manage.py collectstatic --noinput` depois de baixar mudanças de CSS, JS ou imagens.
 
 No primeiro login, o sistema pede para cadastrar a **verificação em duas etapas**: tenha um aplicativo autenticador no celular (Google Authenticator, Microsoft Authenticator ou FreeOTP) e guarde os códigos de recuperação. Quem recebeu a senha de outra pessoa também escolhe uma senha nova.
 

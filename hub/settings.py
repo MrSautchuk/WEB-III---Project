@@ -27,6 +27,7 @@ import environ
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 from django.contrib.messages import constants as messages
+from django.utils.csp import CSP
 
 # Define a raiz do projeto (onde está o arquivo .env)
 # Resolve o caminho absoluto do diretório-pai da pasta atual (hub), apontando para a raiz do repositório
@@ -90,8 +91,61 @@ if DEBUG and _hosts_externos:
         "Use DEBUG=False ou deixe só localhost e 127.0.0.1."
     )
 
+IS_TESTING = (
+    'test' in sys.argv
+    or 'pytest' in sys.modules
+    or any('pytest' in arg for arg in sys.argv)
+    or os.environ.get('TESTING') == 'True'
+)
+
+# HTTPS (Doc ① §12.3): obrigatório sempre que houver endereço externo; só a própria máquina usa HTTP.
+# Não há chave para desligar: quem decide é o ALLOWED_HOSTS
+HTTPS_OBRIGATORIO = bool(_hosts_externos) and not IS_TESTING
+SECURE_SSL_REDIRECT = HTTPS_OBRIGATORIO
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = HTTPS_OBRIGATORIO
+SESSION_COOKIE_HTTPONLY = CSRF_COOKIE_HTTPONLY = True          # o JavaScript lê o token do formulário, não do cookie
+SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = 'Lax'         # Lax: o retorno do OAuth precisa da sessão
+if HTTPS_OBRIGATORIO:                                          # __Host-: subdomínio não consegue plantar cookie
+    SESSION_COOKIE_NAME = '__Host-sessionid'
+    CSRF_COOKIE_NAME = '__Host-csrftoken'
+SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=3600) if HTTPS_OBRIGATORIO else 0     # meta: 31536000
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False)
+SECURE_HSTS_PRELOAD = env.bool('SECURE_HSTS_PRELOAD', default=False)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+
+# Endereço do Admin: em servidor publicado, use um caminho próprio (o robô que procura /admin/ não o encontra)
+ADMIN_URL = env('ADMIN_URL', default='').strip('/') or 'admin'
+
+# CSP (cabeçalho de segurança.md §3): uma política só para todas as lojas; host novo só com registro no Doc ② §10.3
+_CDN = 'https://cdn.jsdelivr.net'
+SECURE_CSP = {
+    'default-src': [CSP.SELF],
+    'script-src': [CSP.SELF, CSP.NONCE, _CDN],
+    'style-src': [CSP.SELF, CSP.NONCE, _CDN, 'https://fonts.googleapis.com'],
+    'img-src': [CSP.SELF, 'data:', 'https://http2.mlstatic.com'],          # fotos dos anúncios do Mercado Livre
+    'font-src': [CSP.SELF, _CDN, 'https://fonts.gstatic.com'],
+    'connect-src': [CSP.SELF],
+    'object-src': [CSP.NONE],
+    'base-uri': [CSP.SELF],
+    'form-action': [CSP.SELF],
+    'frame-ancestors': [CSP.NONE],
+    'frame-src': [CSP.NONE],
+    'worker-src': [CSP.SELF],
+    'manifest-src': [CSP.SELF],
+    'upgrade-insecure-requests': HTTPS_OBRIGATORIO,
+    'report-uri': ['/seguranca/relatorios/csp/'],                          # o Firefox ainda só usa report-uri
+}
+SEGURANCA_REPORTING_ENDPOINTS = {}
+if HTTPS_OBRIGATORIO:
+    SECURE_CSP['report-to'] = 'csp'
+    SEGURANCA_REPORTING_ENDPOINTS = {'csp': '/seguranca/relatorios/csp/'}     # relativo: vale em qualquer domínio
+
 # Lista de URLs de origens seguras confiáveis para validação dos cabeçalhos CSRF em requisições POST externas
-CSRF_TRUSTED_ORIGINS = ['https://material-playing-outshoot.ngrok-free.dev']
+# Só é preciso quando o endereço do formulário difere do endereço do site; declare no .env, com https://
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
 
 # Permite que o Django reconheça HTTPS vindo do Ngrok / Reverse Proxy
 # Instrução para inspecionar o cabeçalho 'HTTP_X_FORWARDED_PROTO' e confirmar se o cliente acessou via protocolo HTTPS
@@ -180,6 +234,9 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     # Expiração do login, 2FA e troca obrigatória de senha; depois de sessão, usuário e mensagens
     'apps.accounts.middleware.SessaoSeguraMiddleware',
+    # Cabeçalhos complementares de segurança e CSP com nonce (cabeçalho de segurança.md)
+    'apps.core.middleware.CabecalhosSegurancaMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
     # Camada que insere cabeçalhos X-Frame-Options para impedir exibição indevida da página em iframes
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # Responde 429 quando o login é barrado por excesso de tentativas
@@ -204,6 +261,7 @@ TEMPLATES = [
             'context_processors': [
                 # Permite referenciar o próprio objeto request dentro das tags do template
                 'django.template.context_processors.request',
+                'django.template.context_processors.csp',
                 # Injeta as permissões e o usuário logado nas variáveis auth e user no HTML
                 'django.contrib.auth.context_processors.auth',
                 # Torna a coleção de mensagens flash disponível para renderização nas páginas
@@ -315,12 +373,6 @@ STATICFILES_DIRS = [
 # Whitenoise - Armazenamento de arquivos estáticos com suporte a compressão em produção (US-31)
 # Em ambiente de teste automatizado (pytest/manage.py test), usa StaticFilesStorage padrão
 # para não exigir manifesto estático gerado por collectstatic durante a renderização de views nos testes.
-IS_TESTING = (
-    'test' in sys.argv
-    or 'pytest' in sys.modules
-    or any('pytest' in arg for arg in sys.argv)
-    or os.environ.get('TESTING') == 'True'
-)
 
 STORAGES = {
     "default": {
@@ -472,7 +524,6 @@ from datetime import timedelta
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
@@ -495,25 +546,27 @@ SPECTACULAR_SETTINGS = {
     'DESCRIPTION': 'Documentação interativa dos endpoints REST da plataforma Hub Central de Marketplaces (FATEC Web III).',
     'VERSION': '3.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
+    'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
     'COMPONENT_SPLIT_REQUEST': True,
+    # Versões exatas: com @latest, a CDN trocaria o código da página sem ninguém testar
+    'SWAGGER_UI_DIST': 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0',
+    'SWAGGER_UI_FAVICON_HREF': '/static/images/fokus-logo.png',
+    'REDOC_DIST': 'https://cdn.jsdelivr.net/npm/redoc@2.5.4',
+    'REDOC_UI_SETTINGS': {'disableSearch': True},          # a busca usa um worker que a CSP bloqueia
 }
 
-SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=int(os.getenv('JWT_ACCESS_TOKEN_LIFETIME_MINUTES', 60))),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=int(os.getenv('JWT_REFRESH_TOKEN_LIFETIME_DAYS', 7))),
-    'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': False,
-    'SIGNING_KEY': os.getenv('JWT_SECRET_KEY', SECRET_KEY),
-    'AUTH_HEADER_TYPES': ('Bearer',),
-}
+# ==============================================================================
+# JWT: DESLIGADO. Nenhuma rota emite token. Antes de ligar (JWTAuthentication e rota de emissão), a emissão
+# precisa exigir a 2FA, com token de até 15 minutos, revogação (token_blacklist) e JWT_SIGNING_KEY própria,
+# nunca a SECRET_KEY (Doc ① §18.2).
+# ==============================================================================
 
 # Configuração de CORS (Cross-Origin Resource Sharing)
-CORS_ALLOW_ALL_ORIGINS = DEBUG
-CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
-    'http://localhost:3000',
-    'http://localhost:8000',
-    'http://127.0.0.1:8000',
-])
+# Fechada por padrão, também com DEBUG=True. Só a API, e só para origens exatas declaradas no .env
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
+CORS_URLS_REGEX = r'^/api/.*$'
+CORS_ALLOW_CREDENTIALS = False
+CORS_PREFLIGHT_MAX_AGE = 600
 
 # ==============================================================================
 # BANCO DE DADOS NOSQL MONGODB ATLAS (US-30)

@@ -85,7 +85,7 @@
                             </div>
 
                             {% if conta.access_token %}
-                                <form method="post" action="{% url 'conta_marketplace_desconectar' public_id=conta.public_id %}" class="d-inline" onsubmit="return confirm('Tem certeza que deseja revogar os tokens desta conta?');">
+                                <form method="post" action="{% url 'conta_marketplace_desconectar' public_id=conta.public_id %}" class="d-inline" data-confirmar="Tem certeza que deseja revogar os tokens desta conta?">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-outline-danger btn-sm">
                                         <i class="bi bi-power me-1"></i> Desconectar Conta
@@ -185,7 +185,7 @@
                     </div>
 
                     <!-- 4. BLOCO DINÂMICO: MODO INDIVIDUAL -->
-                    <div id="secaoModoIndividual" class="mb-4" style="display: none;">
+                    <div id="secaoModoIndividual" class="e-oculto mb-4">
                         <!-- CREDENCIAIS DO DESENVOLVEDOR -->
                         <div class="card border mb-3">
                             <div class="card-header bg-light py-2 fw-semibold">
@@ -204,7 +204,7 @@
                                         <label class="form-label fw-semibold" id="labelAppSecret">Client Secret *</label>
                                         <div class="input-group">
                                             {{ form.app_secret }}
-                                            <button class="btn btn-outline-secondary" type="button" onclick="alternarVisibilidadeSenha('{{ form.app_secret.id_for_label }}', this)">
+                                            <button class="btn btn-outline-secondary" type="button" data-ver-senha="{{ form.app_secret.id_for_label }}">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                         </div>
@@ -237,7 +237,7 @@
                                     <div class="input-group mb-2">
                                         <input type="text" class="form-control font-monospace bg-light" id="inputWebhookUrl"
                                                value="{% if modo_edicao %}{{ webhook_url_individual }}{% else %}{{ base_url }}/api/v1/webhooks/mercadolivre/{{ form.instance.webhook_uuid|default:'<uuid>' }}/{% endif %}" readonly>
-                                        <button class="btn btn-outline-primary" type="button" id="btnCopiarWebhook" onclick="copiarWebhookUrl()">
+                                        <button class="btn btn-outline-primary" type="button" id="btnCopiarWebhook">
                                             <i class="bi bi-clipboard me-1"></i> <span id="btnCopiarTexto">Copiar URL</span>
                                         </button>
                                     </div>
@@ -249,7 +249,7 @@
                                         <label class="form-label fw-semibold">Webhook Secret (HMAC)</label>
                                         <div class="input-group">
                                             {{ form.webhook_secret }}
-                                            <button class="btn btn-outline-secondary" type="button" onclick="alternarVisibilidadeSenha('{{ form.webhook_secret.id_for_label }}', this)">
+                                            <button class="btn btn-outline-secondary" type="button" data-ver-senha="{{ form.webhook_secret.id_for_label }}">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                         </div>
@@ -263,7 +263,7 @@
                                 </div>
 
                                 <!-- CASO MENSAGERIA / QUEUE EVENT (AMAZON) -->
-                                <div id="webhookQueueConfig" style="display: none;" class="alert alert-warning border-0 mb-0">
+                                <div id="webhookQueueConfig" class="e-oculto alert alert-warning border-0 mb-0">
                                     <h6 class="fw-bold"><i class="bi bi-box-seam me-2"></i>Mensageria Amazon SP-API (SQS / EventBridge)</h6>
                                     <p class="small mb-1">
                                         A Amazon SP-API utiliza notificações baseadas em mensageria de fila AWS SQS/EventBridge, não possuindo endpoint HTTP tradicional de webhook direto.
@@ -312,7 +312,7 @@
 </div>
 
 {{ canal_registry|json_script:"dados-canais" }}
-<script>
+<script nonce="{{ csp_nonce }}">
     // Dicionário de canais e endpoints vindo do backend
     const canalRegistry = JSON.parse(document.getElementById('dados-canais').textContent);
     const baseUrl = window.location.protocol + '//' + window.location.host;
@@ -416,6 +416,9 @@
             btnTexto.innerText = 'Copiado!';
         });
     }
+
+    document.querySelectorAll('[data-ver-senha]').forEach(b => b.addEventListener('click', () => alternarVisibilidadeSenha(b.dataset.verSenha, b)));
+    document.getElementById('btnCopiarWebhook')?.addEventListener('click', copiarWebhookUrl);
 
     document.addEventListener('DOMContentLoaded', () => {
         const radios = document.querySelectorAll('input[name="tipo_aplicacao"]');

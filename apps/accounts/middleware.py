@@ -15,7 +15,7 @@ from .models import politica_vigente
 from .pepper import PepperIndisponivel
 from .servicos import conta_de
 
-LIVRES_SEMPRE = ('logout', 'site:tema_css')
+LIVRES_SEMPRE = ('logout', 'site:tema_css', 'relatorio_csp')
 LIVRES_2FA = LIVRES_SEMPRE + ('accounts:mfa_cadastrar', 'accounts:mfa_verificar', 'accounts:mfa_codigos')
 LIVRES_TROCA = LIVRES_2FA + ('accounts:senha_trocar',)
 LIVRES_RETOMAR = LIVRES_SEMPRE + ('accounts:retomar',)

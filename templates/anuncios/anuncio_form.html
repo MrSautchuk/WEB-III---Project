@@ -7,23 +7,7 @@
 {% endblock %}
 
 {% block content %}
-<style>
-    .btn-hub-solid {
-        background-color: #0f2b48 !important;
-        color: #ffffff !important;
-        border: 1px solid #0f2b48 !important;
-    }
-    .btn-hub-solid:hover, .btn-hub-solid:focus {
-        background-color: #18426d !important;
-        color: #ffffff !important;
-        border-color: #18426d !important;
-    }
-    .composicao-row.marked-for-delete {
-        opacity: 0.35;
-        background-color: rgba(220, 53, 69, 0.08);
-        text-decoration: line-through;
-    }
-</style>
+    <link rel="stylesheet" href="{% static 'css/anuncio-form.css' %}?v=20261227">
 
 <div class="container-fluid py-4">
     <!-- NAVEGAÇÃO E TÍTULO -->
@@ -179,9 +163,9 @@
                             <table class="table table-sm table-hover align-middle mb-3" id="tabela-composicao">
                                 <thead class="table-light">
                                     <tr>
-                                        <th style="width: 65%;">Produto Físico no Estoque Central</th>
-                                        <th style="width: 25%;" class="text-center">Multiplicador (Qtd)</th>
-                                        <th style="width: 10%;" class="text-center">Ações</th>
+                                        <th class="e-width-65">Produto Físico no Estoque Central</th>
+                                        <th class="e-width-25 text-center">Multiplicador (Qtd)</th>
+                                        <th class="e-width-10 text-center">Ações</th>
                                     </tr>
                                 </thead>
                                 <tbody id="composicao-tbody">
@@ -246,7 +230,7 @@
 </div>
 
 <!-- TEMPLATE OCULTO PARA NOVAS LINHAS DO FORMSET -->
-<table style="display: none;">
+<table class="e-oculto">
     <tbody id="empty-form-row">
         <tr class="composicao-row">
             <td>
@@ -282,7 +266,7 @@
 {{ produtos_por_loja|json_script:"dados-produtos-lojas" }}
 
 <!-- JAVASCRIPT DINÂMICO DE COMPOSIÇÃO E FORMSET -->
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
     const prefix = "{{ formset.prefix }}";
     const totalFormsInput = document.getElementById('id_' + prefix + '-TOTAL_FORMS');

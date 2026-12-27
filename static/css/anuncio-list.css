@@ -1,0 +1,11 @@
+/* Os códigos foram gerados com auxilio de I.A. */
+    .btn-hub-solid {
+        background-color: #0f2b48 !important;
+        color: #ffffff !important;
+        border: 1px solid #0f2b48 !important;
+    }
+    .btn-hub-solid:hover, .btn-hub-solid:focus {
+        background-color: #18426d !important;
+        color: #ffffff !important;
+        border-color: #18426d !important;
+    }
