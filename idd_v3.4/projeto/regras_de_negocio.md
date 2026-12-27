@@ -237,7 +237,7 @@ Esta seção reúne, desde 27/12/2026, os requisitos que estavam no `requisitos.
 | RF-06 | Webhook de Vendas: endpoint público para eventos `orders_v2` / `shipments`, com assinatura e idempotência. | Sistema / Externo |
 | RF-07 | Baixa automática de estoque após evento de venda. | Sistema / Services |
 | RF-08 | Sincronização multi-canal (broadcast) de saldo remanescente. | Sistema / Services |
-| RF-09 | Autenticação por credenciais ou token JWT, com acesso conforme o papel. | Todos |
+| RF-09 | Autenticação por credenciais e 2FA, com acesso conforme o papel. O token JWT está previsto, mas nenhuma rota o emite. | Todos |
 | RF-10 | Conexão da loja com os marketplaces (OAuth 2.0), com credenciais criptografadas. | Conforme a matriz RBAC (`project_spec.md` §6.3) |
 | RF-11 | Simulador de viabilidade: comissões, frete, custos e margem líquida. | Conforme a matriz RBAC (`project_spec.md` §6.3) |
 

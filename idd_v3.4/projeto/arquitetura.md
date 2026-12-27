@@ -64,7 +64,7 @@ C4Container
 
     Container_Boundary(c1, "Infraestrutura da Aplicação") {
         Container(web, "Aplicação Web / API (Django 5.1)", "Python 3.12, Django, DRF", "Processa requisições HTTP, executa regras de negócio, simulador de preços e despacha tarefas.")
-        Container(auth, "Módulo de Segurança & Criptografia", "Fernet (AES-128-CBC) + SimpleJWT", "Gerencia chaves criptografadas de conectores e emite tokens Bearer.")
+        Container(auth, "Módulo de Segurança & Criptografia", "Fernet (AES-128-CBC), Argon2id e 2FA", "Gerencia chaves criptografadas de conectores, senhas e segundo fator.")
         Container(mock, "Mock Lab / Simulador", "Módulo Interno de Testes", "Permite simular APIs de marketplace para desenvolvimento offline e suíte de 213 testes.")
         ContainerDb(db_relacional, "Banco de Dados Relacional", "SQLite (dev) / PostgreSQL (prod)", "Persiste entidades de domínio: Lojas, Usuários, Produtos, Anúncios, Pedidos com ACID.")
         ContainerDb(db_nosql, "Banco NoSQL Analítico", "MongoDB Atlas", "Persiste histórico de sincronização, payloads brutos de webhooks e logs de auditoria.")
@@ -89,7 +89,7 @@ O projeto é estruturado em módulos desacoplados no diretório `apps/`, onde ca
 ```
 apps/
 ├── tenancy/         # Governança Multi-Tenant (Modelo Loja, vínculo de usuários e querysets filtrados)
-├── accounts/        # Identidade e Acesso (Usuários customizados, RBAC em 4 níveis e tokens JWT)
+├── accounts/        # Identidade e Acesso (Usuários customizados, RBAC em 4 níveis e 2FA)
 ├── catalogo/        # Gestão de Produtos (Produtos, Categorias, Variações de SKU e Kits de Composição)
 ├── anuncios/        # Presença nos Canais (Mapeamento de anúncios, status de publicação e estados GoF)
 ├── marketplaces/    # Conectores Externos (Padrão Strategy, autenticação OAuth2)

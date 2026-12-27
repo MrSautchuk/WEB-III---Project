@@ -58,15 +58,15 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #008 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #009 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `chore/padrao-django-v3-4-e-lnln` / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 288 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 298 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Não medida |
 | Decisões pendentes do responsável | Aprovar a proposta DT-06; incluir ou não o `segno` (QR code da 2FA); provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
-| Próximo passo recomendado | Revisar esta entrega; depois, segurança do navegador e da API |
+| Próximo passo recomendado | Revisar esta entrega; depois, login obrigatório por padrão em toda rota e testes de separação entre lojas |
 
 ### 2.1. Marcos (`project_spec.md` §1.8)
 
@@ -212,8 +212,8 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | # | Item | Referência | Situação | Entrada |
 | :-: | :--- | :--- | :-: | :-: |
 | 1 | Usuário customizado (UUID e campos de conta) antes da primeira migração; Argon2id | Doc ① §10.4, §16.1 | ☑ com exceção (ADR-023) | #008 |
-| 2 | Baseline de settings; cookies `HttpOnly` (inclusive CSRF) e `__Host-` | Doc ① §12.3, §13.1 | ☐ | |
-| 3 | Cabeçalhos de segurança, CSP com nonce (Report-Only), ordem do `MIDDLEWARE`, CORS fechado | Anexo ①-A | ☐ | |
+| 2 | Baseline de settings; cookies `HttpOnly` (inclusive CSRF) e `__Host-` | Doc ① §12.3, §13.1 | ☑ | #009 |
+| 3 | Cabeçalhos de segurança, CSP com nonce (imposta), ordem do `MIDDLEWARE`, CORS fechado | Anexo ①-A | ☑ Falta medir a nota em servidor real | #009 |
 | 4 | Kit de erros (400, 401, 403, 403 CSRF, 404, 429, 500) e `ERROS_DESTINO` | Doc ① §20.2, §20.5 | ☐ | |
 | 5 | `LoginObrigatorioMiddleware`; autorização declarada; ordem 401 → 403 → 404 | Doc ① §17.2, §17.7 | ☐ | |
 | 6 | `django-ratelimit` (falha fechada, helper de lockout, camadas do login e escopos da §19.4) e `core/rede.py` | Doc ① §19 | Parcial: login e IP feitos; faltam os demais escopos | #006 |
@@ -256,6 +256,21 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #009 — Segurança do navegador e da API
+
+- **Pedido:** seguir para a segurança do navegador e da API, com uma CSP única para todas as lojas.
+- **Navegador:**
+  - HTTPS, HSTS e cookies `Secure`/`__Host-` ligados sozinhos quando há endereço externo em `ALLOWED_HOSTS`; só com endereços locais, o sistema abre em HTTP;
+  - CSP imposta, com nonce por resposta, e demais cabeçalhos do Doc ①-A (`apps/core/middleware.py`); avisos de bloqueio em `/seguranca/relatorios/csp/`, só em log;
+  - estilos e eventos embutidos retirados dos templates; HTMX e Bootstrap da landing com SRI; Alpine.js na versão para CSP;
+  - navegação sem recarga (`app.js`) só executa script marcado com o nonce da resposta;
+  - páginas com login não ficam em cache; sair limpa os dados do site no navegador.
+- **API:** CORS fechado por padrão e nunca aberto pelo `DEBUG`; Swagger, Redoc e schema só com login e em versão exata; JWT desligado, porque nenhuma rota emite token. O pacote `djangorestframework-simplejwt` ficou sem uso; retirá-lo depende do responsável.
+- **Configuração:** `ADMIN_URL`, `CORS_ALLOWED_ORIGINS` e `CSRF_TRUSTED_ORIGINS` no `.env`, todos opcionais. O endereço do ngrok saiu do código.
+- **Correção:** a entrada anterior tratava o login por token como existente. Ele nunca existiu, só estava configurado.
+- **Testes:** 298 aprovados, 10 deles novos (`apps/core/test_cabecalhos.py`); telas principais abertas no Chrome, sobre cópia do banco, sem bloqueio indevido. Pendente: HTTPS em servidor real e nota dos cabeçalhos.
+- **Commit:** `21e055a` (código).
 
 ### [2026-12-27] #008 — Contas: Argon2id com pepper, 2FA, senha temporária e recuperação
 

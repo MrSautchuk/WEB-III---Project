@@ -806,7 +806,7 @@ Dois modos (Doc ① §16.3): **A** por e-mail, quando houver e-mail e provedor; 
 
 ### 9.5. Variáveis de ambiente específicas
 
-Além do conjunto-base do Doc ① §18.4, listar aqui (sem valores) e no `.env.example`: `DATABASE_URL`, `MONGODB_URI`, `JWT_ACCESS_TOKEN_LIFETIME_MINUTES`, `JWT_REFRESH_TOKEN_LIFETIME_DAYS`, `SIMULAR_ROTAS_MOCK`, `LOGIN_DEBUG*`, `VIACEP_URL` e as da §9.4.
+Além do conjunto-base do Doc ① §18.4, listar aqui (sem valores) e no `.env.example`: `DATABASE_URL`, `MONGODB_URI`, `ADMIN_URL`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `SECURE_HSTS_SECONDS`, `SIMULAR_ROTAS_MOCK`, `LOGIN_DEBUG*`, `VIACEP_URL` e as da §9.4.
 
 ---
 
@@ -818,11 +818,11 @@ Preencha apenas o que **diferir** do baseline; o restante é **[PADRÃO]**.
 
 | Parâmetro | Baseline (Doc ①) | Valor do projeto |
 | :--- | :--- | :--- |
-| Hosts adicionais na CSP | Somente a CDN em allowlist | **[PREENCHER]** |
+| Hosts adicionais na CSP | Somente a CDN em allowlist | Ver §10.3 |
 | `frame-ancestors` / `X_FRAME_OPTIONS` | `'none'` / `DENY` | **[PADRÃO]** |
-| HSTS (`SECURE_HSTS_SECONDS`) | 3600, elevando até 31536000 | **[PREENCHER]** |
+| HSTS (`SECURE_HSTS_SECONDS`) | 3600, elevando até 31536000 | 3600, ligado só com endereço externo |
 | Proxies confiáveis (`PROXIES_CONFIAVEIS`) ou conexão direta (`CONEXAO_DIRETA`) | Nenhum declarado: cabeçalhos ignorados e aviso `core.W010` | **[PREENCHER]** |
-| Cache do rate limit | Redis no ambiente local e em produção | **[PREENCHER]** |
+| Cache do rate limit | Redis no ambiente local e em produção | **[PADRÃO]** |
 | Rate limit: login (só falhas) | Conta + rede: 5 em 5 min e 10 em 15 min. Rede: 100 em 15 min. Conta: 20/hora, só alerta | **[PADRÃO]** |
 | Rate limit: recuperação de senha (Modo A) | 20/hora por IP (`429`) e 3/hora por e-mail (resposta neutra) | **[PADRÃO]** |
 | Rate limit: verificação e troca de dispositivo da 2FA | 5 erros → 15 min | **[PADRÃO]** |
@@ -870,19 +870,21 @@ Padrão e mecanismo no **Anexo ①-A** (`cabeçalho de segurança.md`). Preencha
 
 | Parâmetro | Padrão do ecossistema | Valor do projeto |
 | :--- | :--- | :--- |
-| Hosts adicionais por diretiva da CSP (com finalidade) | Só a CDN de Bootstrap/Icons | **[PREENCHER]** |
+| Hosts adicionais por diretiva da CSP (com finalidade) | Só a CDN de Bootstrap/Icons | `cdn.jsdelivr.net`: também HTMX, Alpine.js (versão para CSP), Swagger e Redoc. `fonts.googleapis.com` (`style-src`) e `fonts.gstatic.com` (`font-src`): fontes. `http2.mlstatic.com` (`img-src`): fotos dos anúncios do Mercado Livre |
+| CSP por loja | Uma só para o sistema | **Uma só**: todas as lojas usam o mesmo endereço |
 | Hash de script inline de terceiro | Nenhum | **[PADRÃO]** |
 | `'strict-dynamic'` | Não | **[PADRÃO]** |
 | `frame-src` | `'none'` | **[PADRÃO]** |
 | `frame-ancestors` / `X-Frame-Options` | `'none'` / `DENY` | **[PADRÃO]** |
 | `Referrer-Policy` | `same-origin` | **[PADRÃO]** |
-| `Permissions-Policy` (recursos liberados) | Tudo negado, exceto `fullscreen` e `publickey-credentials-get` na própria origem | **[PREENCHER]** |
+| `Permissions-Policy` (recursos liberados) | Tudo negado, exceto `fullscreen` e `publickey-credentials-get` na própria origem | **[PADRÃO]** |
 | `Cross-Origin-Resource-Policy` | `same-origin` | **[PADRÃO]** |
 | `Cross-Origin-Embedder-Policy` | `require-corp` em Report-Only | **[PADRÃO]** |
-| HSTS | 3600 s no início; meta de 31536000 s com `includeSubDomains` | **[PREENCHER]** |
+| HSTS | 3600 s no início; meta de 31536000 s com `includeSubDomains` | 3600 s |
+| HTTPS, cookies `Secure` e `__Host-` | Fora do ambiente local | Ligados sozinhos quando `ALLOWED_HOSTS` tem endereço externo; não há chave para desligar |
 | Coletor de relatórios | Endpoint próprio | **[PADRÃO]** |
-| CORS (origens da API) | Desligado | **[PREENCHER ou "desligado"]** |
-| CSP imposta (fim do Report-Only) | Antes do primeiro deploy público | Data: **[PREENCHER]** |
+| CORS (origens da API) | Desligado | Desligado |
+| CSP imposta (fim do Report-Only) | Antes do primeiro deploy público | Data: 27/12/2026 |
 | Nota securityheaders.com / Observatory | **A+** / **A+** | Nota e data: **[PREENCHER]** |
 
 ### 10.4. Inventário de cookies
