@@ -197,7 +197,7 @@ Regra de decisão:
 | **Páginas de erro e destinos** | Kit 400/401/403/404/429/500 criado **no início do projeto**; destino configurável de cada erro (página ou rota interna); API sempre JSON | Destino de cada erro por público, texto e tom (Doc ② §4.8) |
 | **Cookies e sessão** | `HttpOnly` + `Secure` + `SameSite`; tokens fora de `localStorage` | Tempo de vida da sessão; exceções documentadas |
 | **UUIDv4** | Regra, modelo base e rotas `<uuid:id>` | Lista de entidades que expõem identificador |
-| **LNLN** | Quando usar, coluna, motor, busca pelo corpo da requisição, limites e testes (Seção 10.4) | Entidades com LNLN, entradas que o recebem, limites calibrados (Doc ② §6.6, §8.2 e §10.1) |
+| **LNLN** | Em toda entidade com ID: coluna, motor, busca pelo corpo da requisição, limites e testes (Seção 10.4) | Entidades com LNLN, entradas que o recebem, limites calibrados (Doc ② §6.6, §8.2 e §10.1) |
 | **Rate limiting** | `django-ratelimit` como biblioteca-padrão, helper no `core`, chaves, resposta 429, falha fechada, escopos mínimos, valores iniciais | Valores finais por rota |
 | **Validação de entrada** | Validação no **Front e no Back** a partir da mesma fonte (form), sanitização no Back, confirmação do dado antes de gravar, teste de paridade Front × Back | Matriz de campos e regras próprias do produto (Doc ② §8.9) |
 | **RBAC** | Mecanismo, matriz como dado, regras de elevação, default deny | Perfis nomeados, ordem de privilégio, matriz concreta, segregação de funções |
@@ -1303,7 +1303,7 @@ Cada app possui `apps/<nome_app>/README.md` com, no mínimo:
 | :--- | :--- |
 | Finalidade | O que a app faz e o que **não** faz. |
 | Dependências | Outras apps, pacotes e chaves de settings/`.env`. |
-| Modelos | Entidades, relações, identificadores (UUID e, se houver, LNLN) e **quais têm escopo de tenant** (Seção 10.6). |
+| Modelos | Entidades, relações, identificadores (UUID e LNLN) e **quais têm escopo de tenant** (Seção 10.6). |
 | Serviços públicos | Funções/classes que outras apps podem chamar. |
 | URLs e permissões | Rotas (`name`) e funcionalidades RBAC exigidas. |
 | Instalação em novo projeto | `INSTALLED_APPS`, `urls`, settings, migrações. |
@@ -1373,7 +1373,7 @@ class UUIDModel(models.Model):
 5. **UUID não é autorização.** Continuam obrigatórias as checagens de propriedade/permissão (Seção 17.3).
 6. UUID não é segredo nem token de acesso. Tokens seguem a Seção 18.
 7. Alternativa aceita: PK inteira interna + campo `public_id` UUID, quando uma app exigir PK sequencial. Registrar em ADR (Seção 7.9).
-8. **Número sequencial nunca aparece para as pessoas.** Quando alguém precisa ler, ditar ou digitar um código, ele é o LNLN, abaixo.
+8. **Número sequencial nunca aparece para as pessoas.** O código que elas leem, ditam ou digitam é o LNLN, abaixo, que toda entidade com ID tem.
 
 #### LNLN: o código que as pessoas leem
 
@@ -1385,7 +1385,11 @@ O LNLN é um identificador de 16 caracteres, com verificador contra erro de digi
 | **UUIDv4** | Rota da página e da API: `/pedidos/<uuid>/` | Sim |
 | **LNLN** | Tela, recibo, atendimento e campo de busca | Sim |
 
-1. **Obrigatório** em toda entidade cujo código é lido, ditado ou digitado por pessoas (Doc ② §8.2). As demais ficam só com o UUID.
+1. **Obrigatório em toda entidade que tenha ID**, isto é, todo modelo do projeto com chave própria, inclusive usuário, configuração, histórico, log e tabela de apoio (Doc ② §8.2). O critério é ter ID, e não aparecer na tela nem ter endereço público. **Fora da regra**, por não serem do projeto ou não terem ID próprio:
+   - tabelas do Django e de bibliotecas;
+   - tabela de ligação criada automaticamente por `ManyToManyField` (com modelo próprio em `through`, a regra vale);
+   - `CodigoEmitido`, cuja chave já é o código.
+   - Onde o registro é mostrado, o código aparece junto. Entidade sem tela tem o código no banco, e a busca pode mostrar uma ficha só com campos não sensíveis.
 2. **Nunca em rota nem em *query string*.** A busca envia o LNLN no corpo da requisição (`POST`) e, se a pessoa tiver permissão, leva à página pelo UUID.
 3. **Não elimina IDOR nem BOLA e não é autorização.** Continua valendo o queryset escopado (Seção 17.3). O LNLN evita que o próximo código seja deduzido; o limite de tentativas (Seção 19.4) e o registro (Seção 21.1) tornam a busca visível.
 4. **Ordem de implantação:** (1) autorização em todo acesso a registro, a única que corrige IDOR e BOLA; (2) teste com dois usuários, usando o código verdadeiro do outro; (3) LNLN no lugar do número exposto; (4) limite de tentativas; (5) registro e alerta. Não apresentar o LNLN como proteção sem os dois primeiros.
@@ -1459,9 +1463,9 @@ class CodigoEmitido(models.Model):
 
 
 class LNLNModel(UUIDModel):
-    """UUID para as rotas e LNLN para as pessoas. Quem herda declara LNLN_CLASSE e `class Meta(LNLNModel.Meta)`."""
+    """Base de toda entidade do projeto: UUID nas rotas e LNLN para as pessoas. Quem herda declara LNLN_CLASSE e `class Meta(LNLNModel.Meta)`."""
     LNLN_CLASSE = ''                                             # nome da classe no tipos.json
-    codigo = models.CharField(max_length=16, unique=True, editable=False)
+    codigo = models.CharField(max_length=16, unique=True, editable=False, blank=True)
 
     class Meta:
         abstract = True
@@ -1470,6 +1474,10 @@ class LNLNModel(UUIDModel):
     @property
     def codigo_exibicao(self) -> str:
         return registro().exibir(self.codigo, self.LNLN_CLASSE)
+
+    def full_clean(self, exclude=None, **kwargs):
+        """O código nasce no save(); antes disso não há o que validar."""
+        super().full_clean(exclude=set(exclude or ()) | (set() if self.codigo else {'codigo'}), **kwargs)
 
     def save(self, *args, **kwargs):
         if self.codigo:
@@ -1504,6 +1512,8 @@ class Pedido(LNLNModel):
         ordering = ['-id']
 ```
 
+- Modelo com outras restrições soma as duas: `constraints = [*LNLNModel.Meta.constraints, ...]`. Declarar só as próprias perde o `CHECK` do código.
+- **Tabela que já tem registros:** duas migrações. A primeira cria a coluna nula e gera o código de cada linha; a segunda a torna única, obrigatória e com o `CHECK`.
 - `bulk_create` não passa por `save()`: sem o código preenchido, o `CHECK` recusa a gravação. Em lote, gerar os códigos antes e tratar a repetição.
 - O UUID e o LNLN não se derivam um do outro.
 
@@ -3390,20 +3400,22 @@ class SegregacaoMixin:
             self.assertEqual(model_to_dict(objeto), antes, f'{rota}: objeto alheio foi alterado')
 ```
 
-**LNLN: dois testes sentinela.** A varredura acima só enxerga UUID. O LNLN não entra em rota, então:
+**LNLN: três testes sentinela.** A varredura acima só enxerga UUID. O LNLN não entra em rota, então:
 
 1. **nenhuma rota pode recebê-lo.** O teste falha se alguma tiver parâmetro que aceitaria um LNLN (`str`, `slug`, `path` ou `re_path`). As que recebem outro texto, como slug ou token, são listadas em `ROTAS_DE_TEXTO` e justificadas no Doc ② §6.6;
-2. **toda entrada que o recebe no corpo está em `LNLN_ENTRADAS` e tem teste.** `buscar_codigo()` (Seção 19.4) recusa uma rota fora da lista, e o teste exige a mesma lista no catálogo.
+2. **toda entrada que o recebe no corpo está em `LNLN_ENTRADAS` e tem teste.** `buscar_codigo()` (Seção 19.4) recusa uma rota fora da lista, e o teste exige a mesma lista no catálogo;
+3. **toda entidade com ID tem LNLN** (Seção 10.4). O teste falha se um modelo do projeto não herdar de `LNLNModel` ou não tiver o `CHECK`.
 
 ```python
 # apps/core/testes/lnln.py — LNLN: nunca na rota, e a mesma resposta para código alheio e inexistente (Seção 17.7)
 import re
 
+from django.apps import apps
 from django.conf import settings
 from django.urls import URLResolver, get_resolver, reverse
 from django.urls.resolvers import RegexPattern
 
-from apps.core.codigos import lnln, registro
+from apps.core.codigos import CodigoEmitido, LNLNModel, lnln, registro
 
 from .segregacao import VOLATEIS
 
@@ -3434,6 +3446,13 @@ class LNLNMixin:
     """
     ENTRADAS_LNLN: dict = {}
     ROTAS_DE_TEXTO: frozenset = frozenset()
+
+    def test_toda_entidade_com_id_tem_lnln(self):
+        for m in apps.get_models():                              # não inclui as tabelas de ligação automáticas
+            if m.__module__.startswith('apps.') and m is not CodigoEmitido:
+                with self.subTest(modelo=m._meta.label):
+                    self.assertTrue(issubclass(m, LNLNModel) and m.LNLN_CLASSE in registro().tipos)
+                    self.assertTrue(any(c.name.endswith('_lnln') for c in m._meta.constraints), 'falta o CHECK')
 
     def test_nenhuma_rota_recebe_lnln(self):
         sobram = set(rotas_com_texto()) - set(self.ROTAS_DE_TEXTO)
@@ -4127,11 +4146,14 @@ from django.db import models, transaction
 from django.db.models import F
 from django.utils import timezone
 
+from apps.core.codigos import LNLNModel
+
 logger = logging.getLogger(__name__)
 
 
-class EventoCodigo(models.Model):
+class EventoCodigo(LNLNModel):
     """Uma linha por evento, usuário, rede, rota e hora. Nunca guarda o código digitado."""
+    LNLN_CLASSE = 'evento_codigo'
     hora = models.DateTimeField()
     evento = models.CharField(max_length=20)                     # INVALIDO, INEXISTENTE ou SEM_PERMISSAO
     usuario = models.CharField(max_length=36)
@@ -4139,8 +4161,9 @@ class EventoCodigo(models.Model):
     rota = models.CharField(max_length=100)
     total = models.PositiveIntegerField(default=0)
 
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=['hora', 'evento', 'usuario', 'rede', 'rota'], name='evento_codigo_unico')]
+    class Meta(LNLNModel.Meta):
+        constraints = [*LNLNModel.Meta.constraints,
+                       models.UniqueConstraint(fields=['hora', 'evento', 'usuario', 'rede', 'rota'], name='evento_codigo_unico')]
 
 
 def somar_evento(evento: str, usuario: str, rede: str, rota: str) -> None:
@@ -4181,7 +4204,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 
 | # | Teste |
 | :-: | :--- |
-| 1 | **Segregação IDOR/BOLA (bateria da Seção 17.7):** teste sentinela (toda rota com UUID está no catálogo) e `404` indistinguível com objeto alheio inalterado, entre usuários e, em multi-tenant, entre tenants; linhas 1 a 20 da cobertura (19 e 20, se houver LNLN). |
+| 1 | **Segregação IDOR/BOLA (bateria da Seção 17.7):** teste sentinela (toda rota com UUID está no catálogo) e `404` indistinguível com objeto alheio inalterado, entre usuários e, em multi-tenant, entre tenants; linhas 1 a 20 da cobertura. |
 | 2 | **Autenticação ≠ autorização:** sem autenticação → `401` (web: destino configurado), com resposta igual para UUID próprio, alheio e inexistente; sem a funcionalidade → `403`, também igual para os três (ordem da Seção 17.2). |
 | 3 | **RBAC:** cada perfil × funcionalidades críticas; negar por padrão; **escalada vertical (BFLA)** gerada a partir da matriz; **sentinela de autorização** (toda view tem funcionalidade declarada ou é marcada como pública). |
 | 4 | **Matriz:** elevação acima do próprio nível e autoedição de permissões são barradas; desligar bloqueia e religar libera; a alteração respeita o **nível da matriz** (de sistema, só o Desenvolvedor; de tenant, sem efeito nos outros); funcionalidade **geral** não é concedida a nenhum outro perfil, nem pelo Desenvolvedor (Seções 17.6 e 17.7). |
@@ -4221,7 +4244,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | 38 | **Troca da `SECRET_KEY`:** com a antiga em `SECRET_KEY_FALLBACKS`, a sessão continua; sem ela, termina, e a mesma senha entra. |
 | 39 | **LNLN, autorização:** código verdadeiro de outra pessoa e código inexistente dão a mesma resposta (`404`) em toda entrada; erro de digitação recebe `400` com o aviso, igual para código existente ou não; o dono encontra o registro; nenhuma rota aceita LNLN; toda entrada está em `LNLN_ENTRADAS` e no catálogo (Seção 17.7). |
 | 40 | **LNLN, limites:** acima do limite, `429` com `Retry-After`, igual para inexistente e sem permissão; em `observar`, só registro; um alerta por período; colega na mesma rede não é bloqueado; código inválido não consulta a tabela; o código não aparece em contador nem em log (Seção 19.4). |
-| 41 | **LNLN, banco:** o `CHECK` recusa minúscula, hífen, tamanho errado e verificador errado em gravação direta (`update()`); código repetido é sorteado de novo sem desfazer a transação de fora; `registro.py conferir tipos.json` sem erros (Seções 10.4 e 10.5). |
+| 41 | **LNLN, banco:** toda entidade com ID tem o código (Seção 17.7); o `CHECK` recusa minúscula, hífen, tamanho errado e verificador errado em gravação direta (`update()`); código repetido é sorteado de novo sem desfazer a transação de fora; `registro.py conferir tipos.json` sem erros (Seções 10.4 e 10.5). |
 | 42 | **Trava do `DEBUG`:** `DEBUG=True` com domínio, túnel ou `*` em `ALLOWED_HOSTS` não inicia; com endereços locais, inicia; `DEBUG=False` com domínio, inicia (Seção 4.5). |
 
 ---
@@ -4382,7 +4405,7 @@ Antes de merge:
 - [ ] `CabecalhosSegurancaMiddleware` ativo (Permissions-Policy, CORP, COEP Report-Only, `no-store`); CORS ausente.
 - [ ] Bootstrap/Icons com versão fixa e SRI.
 - [ ] `FIELD_ENCRYPTION_KEY` e `HMAC_KEY` (e `JWT_SIGNING_KEY`, se aplicável) distintas, geradas localmente e só no `.env`.
-- [ ] LNLN (Seção 10.4): `lnln.py` e `registro.py` em `libs/lnln/`, `LNLN_CHAVE` própria no `.env`, `tipos.json` criado e versionado, sentinelas da Seção 17.7 ativas.
+- [ ] LNLN (Seção 10.4): `lnln.py` e `registro.py` em `libs/lnln/`, `LNLN_CHAVE` própria no `.env`, `tipos.json` criado e versionado, **toda entidade com ID herda de `LNLNModel`**, inclusive o usuário customizado, e as sentinelas da Seção 17.7 estão ativas.
 - [ ] `ADMIN_URL` não padrão e Admin coberto por rate limit/lockout, 2FA e expiração do login.
 - [ ] **Kit de erros pronto antes da primeira funcionalidade de domínio:** templates 400, 401, 403, 403 (CSRF), 404, 429 e 500; handlers; `ERROS_DESTINO` declarado e validado pelo *system check*; `LoginObrigatorioMiddleware` (nega por padrão); `DEBUG=False` validado (Seção 20).
 - [ ] `django-ratelimit` com `RATELIMIT_FAIL_OPEN = False`, helper `core/ratelimit.py`, camadas do login, `core/rede.py` com `PROXIES_CONFIAVEIS` ou `CONEXAO_DIRETA`, e Redis instalado no ambiente local e previsto para produção (Seção 19).
@@ -4567,6 +4590,7 @@ Revisão de 27/12/2026, com base na decisão do responsável.
 - **Documentos novos** (0.4): ficam em `projeto/`, com lugar definido por tipo e registro no `project_spec.md`.
 - **Pasta IDD** (0.4 e 24): a documentação sai da raiz e fica em uma pasta com a versão no nome, dividida em `padrao/` e `projeto/`; `AGENTS.md` na raiz aponta para ela. Os ADRs passam de `docs/design/` para `projeto/design/`, e o teste do caderno (7.9) usa `IDD_DIR` (12.3).
 - **Nomes em minúsculas dentro da pasta IDD** (0.4); fora dela, `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md` e `LICENSE` mantêm o nome convencional: documentos do padrão renomeados, com as referências e o teste do caderno (7.9) atualizados. O código da decisão continua `ADR-001`; o arquivo passa a `adr-001-….md`.
+- **LNLN em toda entidade com ID** (10.4, 17.7, 21.1 e teste 41): antes, só nas que tinham código lido ou digitado por pessoas. O usuário e os contadores de busca também recebem, com teste sentinela. O `LNLNModel` passa a aceitar `full_clean()` antes de salvar.
 - **LNLN só em Python** (10.4): a pasta `lnln/` fica reduzida ao uso com Django, com link para o repositório oficial. Sai o motor em JavaScript: a tela confere só a forma, e o servidor confere o verificador. A versão do LNLN continua 1.0.2.
 - **Aviso de erro de digitação pelo servidor** (17.7, 19.4 e teste 39): código inválido passa a ter resposta própria (`400`, "Confira o código digitado."). Inexistente e sem permissão continuam com a mesma resposta (`404`). A seção 10.5 da cópia local da especificação foi ajustada no mesmo sentido.
 - **Nível da matriz RBAC** (17.4 a 17.7, 22.1, 23.4 e 23.5): definição obrigatória do projeto. Matriz de sistema é alterada só pelo Desenvolvedor; o Administrador só altera matriz de tenant, no próprio tenant. Substitui a regra que permitia aos grupos 3 e 4 editar uma matriz global. A conferência no servidor a cada requisição fica explícita, com teste de efeito.

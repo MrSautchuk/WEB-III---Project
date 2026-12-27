@@ -460,7 +460,7 @@ python manage.py startapp accounts apps/accounts
 #      name = 'apps.core'          (e)          name = 'apps.accounts'
 #    Cada app terá um README.md próprio (Doc ① §9.3): crie apps/core/README.md e apps/accounts/README.md.
 
-# apps/core/models.py — modelo-base com UUIDv4 (Doc ① §10.4)
+# apps/core/base.py — modelo-base com UUIDv4 (Doc ① §10.4)
 ---
 import uuid
 from django.db import models
@@ -472,15 +472,23 @@ class UUIDModel(models.Model):
         abstract = True
 ---
 
-# apps/accounts/models.py — usuário customizado com chave UUID e campos de conta (Doc ① §16.1)
+# apps/core/codigos.py — LNLNModel, base de toda entidade com ID: copie o código do Doc ① §10.4
+# apps/core/models.py — uma linha, para as migrações encontrarem a tabela:
+#      from .codigos import CodigoEmitido  # noqa: F401
+# Registre o tipo do usuário (e o de cada entidade nova):
+#      python libs/lnln/registro.py registrar tipos.json usuario --env .env
+
+# apps/accounts/models.py — usuário customizado com chave UUID, LNLN e campos de conta (Doc ① §10.4 e §16.1)
 # (antes, crie apps/core/limites.py com o código do Doc ① §15.4)
 ---
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from apps.core.limites import TamanhoMaximoJSON
-from apps.core.models import UUIDModel
+from apps.core.codigos import LNLNModel
 
-class User(UUIDModel, AbstractUser):
+class User(LNLNModel, AbstractUser):
+    LNLN_CLASSE = 'usuario'
+
     deve_trocar_senha = models.BooleanField(default=False)            # troca obrigatória (§16.6)
     senha_temporaria_expira_em = models.DateTimeField(null=True, blank=True)   # Modo B (§16.7)
     senha_alterada_em = models.DateTimeField(null=True, blank=True)
@@ -489,6 +497,9 @@ class User(UUIDModel, AbstractUser):
     mfa_segredo_cifrado = models.CharField(max_length=255, blank=True)  # Fernet
     mfa_ultimo_passo = models.BigIntegerField(null=True, blank=True)
     mfa_codigos = models.JSONField(default=list, blank=True, validators=[TamanhoMaximoJSON(max_bytes=4 * 1024)])
+
+    class Meta(LNLNModel.Meta, AbstractUser.Meta):                    # sem isto, o CHECK do código não é herdado
+        pass
 ---
 
 # apps/accounts/admin.py — registrar o usuário no Admin
@@ -511,6 +522,8 @@ INSTALLED_APPS = [
 ]
 
 AUTH_USER_MODEL = 'accounts.User'          # ANTES da primeira migração
+
+# Variáveis LNLN_* (Doc ① §10.4): também antes da primeira migração, porque o usuário já nasce com código
 
 # Argon2id com pepper em primeiro lugar (hashers.py e pepper.py: Doc ① §16.1); os demais migram hashes antigos no login
 PASSWORD_HASHERS = [
@@ -650,7 +663,7 @@ source .venv/bin/activate
                                │    ├── 📄 settings.py (Lê o .env com django-environ; baseline de segurança)
                                │    └── 📄 urls.py (Admin em URL não padrão)
                                └── 📂 apps/ (Apps modulares)
-                                    ├── 📂 core/ (UUIDModel e utilitários) + README.md
+                                    ├── 📂 core/ (UUIDModel, LNLNModel e utilitários) + README.md
                                     └── 📂 accounts/ (Usuário com UUID, RBAC, login) + README.md
 
 ...
@@ -1099,8 +1112,8 @@ do absoluto zero em uma pasta limpa.
        mkdir -p apps/meu_app && python manage.py startapp meu_app apps/meu_app
        (Ajuste: o guia original criava "meu_app" na raiz do projeto, fora de apps/.)
 
-15. Criar UUIDModel, o usuário customizado, AUTH_USER_MODEL e Argon2id   [AJUSTE v3.2]
-    -> UUIDModel em apps/core, User(UUIDModel, AbstractUser) com os campos de conta em apps/accounts, AUTH_USER_MODEL =
+15. Criar UUIDModel, LNLNModel, o usuário customizado, AUTH_USER_MODEL e Argon2id   [AJUSTE v3.2]
+    -> UUIDModel e LNLNModel em apps/core, User(LNLNModel, AbstractUser) com os campos de conta em apps/accounts, AUTH_USER_MODEL =
        'accounts.User', PASSWORD_HASHERS com Argon2id primeiro e ADMIN_URL no urls.py (PARTE 4, Passos 4.1
        e 4.2; Doc ① §10.4, §16.1 e §23.4). ⚠️ Precisa existir ANTES da primeira migração.
 
@@ -1272,7 +1285,7 @@ no Doc ① (Partes B e C) e especificada no project_spec.md. O checklist acima �
 5. A Cada Funcionalidade Nova — Doc ① §23.5 (resumo)
 
 - [ ] Identificadores expostos são UUIDv4 e rotas usam <uuid:id>.
-- [ ] Código que pessoas leem ou digitam é LNLN, fora da rota, com limite de tentativas e testes (§10.4, §17.7 e §19.4).
+- [ ] Toda entidade com ID tem LNLN, fora da rota, com limite de tentativas e testes (§10.4, §17.7 e §19.4).
 - [ ] Objeto buscado por queryset escopado (IDOR/BOLA); resposta 401/403/404 conforme o §17.2.
 - [ ] Funcionalidade registrada na matriz RBAC, conferida no servidor a cada requisição, e no menu da NAVBAR, quando aplicável.
 - [ ] Entrada validada em formulário/serializer, DTO e banco; limites de tamanho definidos.
