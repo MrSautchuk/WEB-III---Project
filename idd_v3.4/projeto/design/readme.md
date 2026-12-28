@@ -53,6 +53,7 @@ Nosso Caderno de Design reúne as decisões estruturantes implementadas ao longo
 | **ADR 024** | Tema padrão azul no tom Escuro e escolha pela tela Aparência | Tema por loja / Prévia ao vivo | `f545e40` | [adr-024-tema-padrao-azul-e-tela-de-aparencia.md](adr-024-tema-padrao-azul-e-tela-de-aparencia.md) |
 | **ADR 025** | Configuração geral é exclusiva do DEV | RBAC de sistema / Teto fixo | `5a9aac2` | [adr-025-configuracao-geral-exclusiva-do-dev.md](adr-025-configuracao-geral-exclusiva-do-dev.md) |
 | **ADR 026** | Código LNLN em todas as entidades | Identificador público / Busca única | `bf3d408` | [adr-026-codigo-lnln-em-todas-as-entidades.md](adr-026-codigo-lnln-em-todas-as-entidades.md) |
+| **ADR 027** | Estoque virtual por SKU e pedido retido | Regra única de baixa / Decisão do seller | `e98640a` | [adr-027-estoque-virtual-por-sku.md](adr-027-estoque-virtual-por-sku.md) |
 
 **Versões substituídas** (texto do Marco 1, só para histórico; sem valor de decisão):
 

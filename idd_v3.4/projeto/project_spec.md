@@ -395,6 +395,7 @@ Regras do Doc ① §11.2: toda função de usuário tem item de menu **na aplica
 | Marketplaces | Canais / Contas | `canal_list` | `marketplaces.conector_ver` | 1, 3, 4 |
 | Marketplaces | Anúncios | `anuncio_list` | `anuncios.anuncio_ver` | Todos |
 | Pedidos | Pedidos | `pedido_list` | `pedidos.pedido_ver` | Todos |
+| Catálogo | Estoque Virtual (com o módulo ligado na loja) | `estoque_virtual_list` | `catalogo.estoque_virtual` | 3, 4 |
 | Precificação | Simulador Promocional | `simulador_promocional` | `financeiro.simulador_acessar` | 1, 3, 4 |
 | Precificação | Taxas das Lojas | `taxas_loja_list` | `financeiro.taxas_editar` | 3, 4 |
 | Precificação | Parâmetros dos Canais | `parametro_canal_list` | `financeiro.parametros_canais` | 3, 4 |
@@ -458,6 +459,7 @@ Parâmetros globais: valem para **todas as lojas**. Estado em 27/12/2026, gerado
 | Catálogo & Estoque | Cadastrar Produtos | `catalogo.produto_criar` | Ligado | Ligado | Ligado | Ligado |
 | Catálogo & Estoque | Editar Produtos & Preços | `catalogo.produto_editar` | Ligado | Ligado | Ligado | Ligado |
 | Catálogo & Estoque | Excluir Produtos | `catalogo.produto_excluir` | Bloqueado | Ligado | Ligado | Ligado |
+| Catálogo & Estoque | Definir Estoque Virtual | `catalogo.estoque_virtual` | Bloqueado | Bloqueado | Ligado | Ligado |
 | Marketplaces & Conectores | Visualizar Canais Integrados | `marketplaces.conector_ver` | Desligado | Ligado | Ligado | Ligado |
 | Marketplaces & Conectores | Configurar Credenciais & Conectores | `marketplaces.conector_configurar` | Bloqueado | Bloqueado | Ligado | Ligado |
 | Marketplaces & Conectores | Disparar Sincronização Manual | `marketplaces.sincronizar_manual` | Bloqueado | Ligado | Ligado | Ligado |
@@ -466,6 +468,7 @@ Parâmetros globais: valem para **todas as lojas**. Estado em 27/12/2026, gerado
 | Anúncios | Ajustar Precificação nos Canais | `anuncios.preco_ajustar` | Bloqueado | Ligado | Ligado | Ligado |
 | Pedidos & Expedição | Visualizar Pedidos & Vendas | `pedidos.pedido_ver` | Ligado | Ligado | Ligado | Ligado |
 | Pedidos & Expedição | Registrar Baixa Pontual de Estoque | `pedidos.pedido_baixar_estoque` | Ligado | Ligado | Ligado | Ligado |
+| Pedidos & Expedição | Decidir Pedidos Retidos | `pedidos.retido_decidir` | Bloqueado | Ligado | Ligado | Ligado |
 | Precificação & Parâmetros Financeiros | Acessar Simulador Financeiro | `financeiro.simulador_acessar` | Desligado | Ligado | Ligado | Ligado |
 | Precificação & Parâmetros Financeiros | Configurar Taxas das Lojas | `financeiro.taxas_editar` | Desligado | Desligado | Ligado | Ligado |
 | Precificação & Parâmetros Financeiros | Configurar Parâmetros dos Marketplaces | `financeiro.parametros_canais` | Desligado | Desligado | Ligado | Ligado |
@@ -474,7 +477,7 @@ Parâmetros globais: valem para **todas as lojas**. Estado em 27/12/2026, gerado
 | Telemetria, Logs e Ferramentas | Gerador de Dados Mock | `core.mockar_dados` | Bloqueado | Bloqueado | Bloqueado | Ligado |
 | Telemetria, Logs e Ferramentas | Painel e Execução de Testes | `core.testes_executar` | Bloqueado | Bloqueado | Bloqueado | Ligado |
 
-Total de 29 permissões. Ligadas: `USUARIO` 8, `SUPERVISOR` 15, `ADMIN` 23, `DEV` 29.
+Total de 31 permissões. Ligadas: `USUARIO` 8, `SUPERVISOR` 16, `ADMIN` 24, `DEV` 31.
 
 **Regras fixas, sem chave na matriz:**
 
@@ -499,8 +502,8 @@ Total de 29 permissões. Ligadas: `USUARIO` 8, `SUPERVISOR` 15, `ADMIN` 23, `DEV
 | Só pode ser concedida a | Funcionalidades |
 | :--- | :--- |
 | DEV | `site.visibilidade_publica`, `accounts.politica_acesso`, `tenancy.loja_*`, `core.mockar_dados`, `core.testes_executar` |
-| ADMIN e DEV | `accounts.matriz`, `accounts.atribuir_perfis`, `accounts.alterar_senha`, `marketplaces.conector_configurar` |
-| SUPERVISOR, ADMIN e DEV | `catalogo.produto_excluir`, `anuncios.anuncio_publicar`, `anuncios.preco_ajustar`, `marketplaces.sincronizar_manual` |
+| ADMIN e DEV | `accounts.matriz`, `accounts.atribuir_perfis`, `accounts.alterar_senha`, `marketplaces.conector_configurar`, `catalogo.estoque_virtual` |
+| SUPERVISOR, ADMIN e DEV | `catalogo.produto_excluir`, `pedidos.retido_decidir`, `anuncios.anuncio_publicar`, `anuncios.preco_ajustar`, `marketplaces.sincronizar_manual` |
 
 A matriz também não altera a separação entre lojas nem permite ao `USUARIO` mudar preço ou fazer ajuste geral de estoque (RN-09).
 
@@ -674,7 +677,7 @@ Mecanismo no Doc ① §10.4. Entidades que expõem identificador (todas, por pad
 | Entidade | Exposta em | UUID como PK? | LNLN? (classe no `tipos.json`) |
 | :--- | :--- | :-: | :--- |
 | Loja, usuário (`PerfilUsuario`), conta de marketplace, categoria, produto, anúncio, pedido, taxas da loja, parâmetros do canal | URLs | Não: PK inteira com `public_id` | Sim (ADR 026) |
-| Composição do anúncio, vínculo do cadastro legado, item do pedido, log de auditoria, evento de webhook | Dentro da página do registro principal ou da lista de logs | Não: PK inteira com `public_id` | Sim (ADR 026) |
+| Composição do anúncio, vínculo do cadastro legado, item do pedido, baixa do pedido por SKU, log de auditoria, evento de webhook | Dentro da página do registro principal ou da lista de logs | Não: PK inteira com `public_id` | Sim (ADR 026) |
 | Log de sincronização, histórico de preço e histórico do anúncio | Lista de logs ou ficha do registro principal | Não: PK inteira com `public_id` | Sim (ADR 026) |
 | Módulo da loja, tema, regra da matriz RBAC, política de acesso, segurança da conta | Tela da própria configuração | Não: PK inteira, fora das URLs | Sim (ADR 026) |
 | Visibilidade do site e contador de buscas por código | Ficha da busca, só para o `DEV` | Não: PK inteira, fora das URLs | Sim (ADR 026) |
@@ -692,7 +695,7 @@ Modelo de usuário customizado, com PK UUID e os **campos de conta** do Doc ① 
 
 | Invariante | Onde é garantida | Teste |
 | :--- | :--- | :-: |
-| Baixa de estoque sem saldo negativo e sem corrida | `select_for_update()` em `transaction.atomic()` (ADR-008) | Saldo: ☑. Corrida: só no painel `/testes/`, falta na suíte |
+| Baixa de estoque sem saldo negativo e sem corrida | `select_for_update()` em `transaction.atomic()` (ADR-008), regra única em `apps/catalogo/estoque.py` e restrição no banco (ADR 027) | Saldo: ☑. Corrida: só no painel `/testes/`, falta na suíte |
 | Pedido externo processado uma só vez | Chave de idempotência por loja, canal e pedido (ADR-008) | ☑ |
 | SKU único por loja | Unicidade `('loja', 'sku')` | ☑ |
 | Preço maior que zero, ou vazio ("a definir"); produto ativo exige preço (RN-06) | `CheckConstraint` no banco, `clean()` do model e barreira comum nos conectores | ☑ |
@@ -951,7 +954,8 @@ Todo token e toda chave sensível em cookie é **`HttpOnly`**, `Secure` (fora do
 | Regra crítica | Teste |
 | :--- | :--- |
 | Isolamento entre lojas (RN-01) | ☑ |
-| Baixa de estoque concorrente e saldo negativo (RN-05) | ☐ (hoje só no painel `/testes/`) |
+| Saldo real nunca negativo, estoque virtual e pedido retido (RN-05) | ☑ |
+| Baixa de estoque concorrente (RN-05) | ☐ (hoje só no painel `/testes/`) |
 | Pedido repetido não baixa estoque duas vezes (ADR-008) | ☑ |
 | Cálculo de margem (ADR-010) | ☑ |
 

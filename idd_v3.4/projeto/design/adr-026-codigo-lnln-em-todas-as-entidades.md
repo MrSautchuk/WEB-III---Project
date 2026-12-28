@@ -8,7 +8,7 @@ As páginas usam UUID no endereço, que ninguém lê nem dita. Cada cadastro tin
 
 ## 2. Decisão
 
-1. **Toda tabela do projeto que tem ID tem um código LNLN.** O critério é ter ID, e não ter endereço público. Hoje são 24:
+1. **Toda tabela do projeto que tem ID tem um código LNLN.** O critério é ter ID, e não ter endereço público. Eram 24 na entrega; a baixa do pedido por SKU (ADR 027) é a 25ª:
    - **cadastros:** loja, usuário, conta de marketplace, categoria, produto, anúncio, composição do anúncio, vínculo de anúncio do cadastro legado, taxas da loja e parâmetros do canal;
    - **vendas:** pedido e item do pedido;
    - **logs e históricos:** auditoria, evento de webhook, sincronização, histórico de preço, histórico do anúncio e contador de buscas por código;

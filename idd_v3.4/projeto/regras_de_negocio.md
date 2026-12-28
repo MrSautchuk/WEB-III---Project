@@ -1,7 +1,7 @@
 # regras_de_negocio.md — Regras de Negócio, Multi-Tenant, RBAC e Definições Funcionais
 
 **Projeto:** Hub Central de Gestão e Integração de Marketplaces
-**Versão:** 1.1 (MVP)
+**Versão:** 1.2 (MVP)
 **Disciplina:** Desenvolvimento Web III — FATEC Olímpia (2026/2), Prof. Me. José Ceron
 **Ambiente:** WSL 2 (Ubuntu) em `~/projetos/django/<nome_do_projeto>/`
 **Diretrizes Superiores:** `agent_instructions_django.md` (padrão global de ambiente) → `project_spec.md` (arquitetura técnica) → **este documento** (domínio, RBAC, RF/RN)
@@ -184,15 +184,60 @@ A camada de integração deve ser desenhada de forma desacoplada (ex.: um servi�
 
 Endpoint público `/webhook/mercadolivre/` recebe notificações (`orders_v2` / `shipments`) do Mercado Livre. `services.processar_webhook_venda(payload)` valida autenticidade e identifica a Loja/Item correspondente.
 
-### 7.2. Baixa Automática de Estoque (RF-07 / RN-05)
+### 7.2. Baixa de Estoque e Estoque Virtual (RF-07 / RN-05)
 
-O abatimento do saldo deve ocorrer sob `transaction.atomic()` com `select_for_update()` para evitar condição de corrida:
+A baixa ocorre sob `transaction.atomic()` com `select_for_update()`, pela mesma regra em todos os canais. Decisão no ADR 027.
 
-```
-Estoque Final = Estoque Atual − Quantidade Vendida
-```
+**Os dois saldos**
 
-Se `Estoque Final < 0`, o sistema grava log com flag de alerta e **impede** a inconsistência no banco local (a operação não deve resultar em saldo negativo). Hoje o código não cumpre essa parte: ver a RN-05 na §8.
+- **Estoque real:** unidades físicas. Nunca fica negativo, e só ele é publicado nos canais. Em 0, a venda encerra.
+- **Estoque virtual:** unidades já vendidas sem saldo real. Vai de 0 para baixo. Não soma ao estoque e não disponibiliza produto para venda.
+
+**Para que serve**
+
+O virtual cobre só o intervalo entre o real chegar a 0 e o canal encerrar as vendas. Ao zerar, o Hub envia 0 aos canais; o virtual nunca é publicado nem reabre a venda. As vendas que escaparem nesse intervalo **entram todas**, sem limite de quantidade, se o SKU estiver ativado.
+
+**Ativação**
+
+- **Na loja:** o módulo Estoque Virtual vem ligado em todas. Só o `DEV` pode desligá-lo.
+- **No SKU:** nasce desativado. O `ADMIN` da loja decide quais ativar na tela Catálogo → Estoque Virtual. O `DEV` também tem acesso; `SUPERVISOR` e `USUARIO`, não. A tela filtra por SKU ou nome, situação, saldo e categoria.
+
+**Venda maior que o real**
+
+As unidades reais existentes saem do estoque. A falta segue a tabela, e o seller é avisado:
+
+| Situação do SKU | O que acontece com a falta |
+|---|---|
+| Virtual ativo na loja e no SKU | Entra como negativo no virtual; o pedido segue |
+| Virtual desligado na loja ou no SKU | Pedido **retido** |
+
+**Pedido retido: decisão do seller**
+
+| Decisão | Condição | Efeito |
+|---|---|---|
+| Aceitar | Virtual ativo na loja e no SKU | A falta entra no virtual (o SKU foi ativado depois da venda) |
+| Atender | O estoque real cobre a falta | Baixa do real |
+| Cancelar | Pedido retido, ou com unidades no virtual | Some o negativo do pedido; as unidades reais voltam |
+
+Nenhuma venda é cancelada automaticamente. A retenção existe só no Hub: o prazo do marketplace continua correndo, e o cancelamento precisa ser feito também no canal.
+
+**Entrada de unidades** (nota, balanço ou devolução)
+
+Abate primeiro o virtual, cobrindo os pedidos mais antigos. Só depois de zerá-lo soma ao real. Exemplo:
+
+| Momento | Real | Virtual |
+|---|---|---|
+| Antes | 1 | 0 |
+| Venda de 5 | 0 | -4 |
+| Entrada de 3 | 0 | -1 |
+| Entrada de 10 | 9 | 0 |
+
+A entrada não libera pedidos retidos sozinha: o seller escolhe atender.
+
+**Virtual negativo é pedido que precisa de tratamento.** Enquanto não for zerado, por entrada ou balanço:
+
+- o SKU não pode ser desativado nem excluído;
+- a loja não pode desligar o módulo.
 
 ### 7.3. Broadcast Multi-Canal (RF-08)
 
@@ -210,8 +255,8 @@ A coluna **Situação no código** foi conferida em 27/12/2026, por leitura do c
 | RN-02 | Unicidade de SKU por loja: `unique_together = ['loja', 'sku']`. | Implementada (`unique_together`) |
 | RN-03 | Unicidade de perfil por usuário: um `auth.User` possui no máximo um `PerfilUsuario` ativo, com papel exclusivo entre `DEV`, `ADMIN`, `SUPERVISOR`, `USUARIO`. | Implementada (`OneToOneField`) |
 | RN-04 | Fonte única da verdade (sem ERP): nenhuma alteração de estoque/preço é aceita de fontes externas não autenticadas; toda alteração manual gera `LogAuditoria`. | A conferir: não verificado se **toda** alteração manual gera auditoria |
-| RN-05 | Atomicidade na baixa de estoque via webhook, com `select_for_update()`; saldo negativo é bloqueado e logado como alerta. | **Parcial.** O bloqueio de linha (`select_for_update()`) e o alerta existem. **O saldo negativo não é bloqueado:** `apps/pedidos/services.py` grava o saldo negativo e gera o alerta de ruptura; `apps/marketplaces/services.py` ajusta o saldo para zero. Falta decidir qual vale. Falta também teste de concorrência na suíte |
-| RN-06 | Bloqueio de dados inválidos: nenhum produto é salvo/sincronizado com `preco <= 0` ou `estoque < 0`. Preço vazio significa "a definir" e impede ativar, publicar e sincronizar. | **Preço:** implementada no formulário, no model, no banco e nos conectores, com testes (`apps/catalogo/test_preco.py`). **Estoque negativo:** barrado só no formulário |
+| RN-05 | O estoque real nunca fica negativo, e só ele é publicado para venda. Ao zerar, o Hub encerra a venda nos canais. A venda que escapar antes disso entra como negativo no estoque virtual, se ele estiver ativo na loja e no SKU. Fora disso, o pedido fica retido até a decisão do seller. Nenhuma venda é cancelada automaticamente. Funcionamento na §7.2. | Implementada, com testes (`apps/pedidos/test_estoque_virtual.py`) e restrição no banco. Duas vendas simultâneas só são exercitadas no painel `/testes/`, fora da suíte |
+| RN-06 | Bloqueio de dados inválidos: nenhum produto é salvo/sincronizado com `preco <= 0` ou `estoque < 0`. Preço vazio significa "a definir" e impede ativar, publicar e sincronizar. | **Preço:** implementada no formulário, no model, no banco e nos conectores, com testes (`apps/catalogo/test_preco.py`). **Estoque real negativo:** barrado no formulário, na baixa e no banco (RN-05) |
 | RN-07 | Criação de Loja (tenant) é operação exclusiva do perfil `DEV`. | Implementada (`DevRequiredMixin`) |
 | RN-08 | Atribuição do papel `DEV` a um usuário é operação exclusiva de outro usuário `DEV`. | Implementada (`pode_criar_usuario`, `pode_alterar_papel`) |
 | RN-09 | O perfil `USUÁRIO` não altera `preco` de produto nem faz ajuste geral de `estoque` — apenas baixa pontual justificada. | Implementada no formulário e nas telas de estoque; a matriz RBAC não pode ampliar esse limite, com testes (`apps/accounts/test_matriz.py`) |
@@ -347,6 +392,9 @@ Os RNF mantêm os números. Cartões do Taiga e entregas anteriores a 27/12/2026
 ---
 
 ## 15. Registro de Alterações
+
+### v1.2 — 27/12/2026
+- RN-05 reescrita com o estoque virtual por SKU e o pedido retido (§7.2, ADR 027). Agora está codificada e testada.
 
 ### v1.1 — 27/12/2026
 - Incorporado o `requisitos.md`, que deixou de existir como arquivo: RF-09 a RF-11, *user stories*, RNF-01 a RNF-05, RN-11 e RN-12, com a tabela de correspondência (§9.4).

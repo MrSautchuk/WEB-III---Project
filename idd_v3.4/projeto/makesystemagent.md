@@ -58,15 +58,15 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #016 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #017 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 380 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 408 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Não medida |
 | Decisões pendentes do responsável | Aprovar a proposta DT-06; incluir ou não o `segno` (QR code da 2FA); provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
-| Próximo passo recomendado | RN-05: impedir que a baixa por venda deixe o estoque negativo |
+| Próximo passo recomendado | Receber o cancelamento feito no marketplace e devolver as unidades (RN-05) |
 | Recomendação opcional, fora do v3.4 | CI reprovar também por linter, auditoria de pacotes e cobertura; decidir com a equipe |
 
 ### 2.1. Marcos (`project_spec.md` §1.8)
@@ -258,6 +258,20 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 
 ## 6. Registro de alterações (mais recente no topo)
 
+### [2026-12-27] #017 — Estoque virtual por SKU (RN-05)
+
+- **Pedido:** venda sem saldo depende de estoque virtual ativado por loja e SKU, sem limite de quantidade; tela com filtros; bloqueios enquanto houver negativo. Decisão no ADR 027; funcionamento em `regras_de_negocio.md` §7.2.
+- **Entregue:** baixa única para todos os canais, pedido retido com três decisões, tela Estoque Virtual, avisos no topo, auditoria e duas permissões.
+- **Corrigido junto:**
+  - a venda só procura anúncio e SKU na própria loja e no canal do pedido;
+  - editar o produto não sobrescreve mais uma venda feita com a tela aberta;
+  - baixa por avaria maior que o saldo é recusada.
+- **Migrações:** cinco, em `catalogo` (2), `marketplaces`, `pedidos` e `tenancy`. Ensaiadas em cópia do banco local, com um saldo negativo provocado.
+- **Para usar:** o módulo vem ligado em todas as lojas, inclusive nas existentes. O `ADMIN` de cada loja decide quais SKUs ativar; todos nascem desativados.
+- **Testes:** suíte completa, 408 aprovados; telas vistas no Chrome em 600, 1000 e 1300 pixels.
+- **Pendente:** receber o cancelamento feito no marketplace; teste de vendas simultâneas na suíte.
+- **Commit:** `e98640a`.
+
 ### [2026-12-27] #016 — UUID nos filtros e formulários
 
 - **Pedido:** o número interno do banco não sai mais para o navegador (Doc ① §10.4).
@@ -401,7 +415,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | Pedido | Unificar o que só tinha sido transferido; voltar o `AGENTS.md` para maiúsculas; levar o `backlog/` para a pasta IDD |
 | Arquivos | **Incorporado e removido:** `requisitos.md` → `regras_de_negocio.md` §8 e §9. **Movidos:** `backlog/` → `projeto/backlog/`; três ADRs → `design/substituidos/`. **Renomeados:** `agents.md` → `AGENTS.md`; ADRs 013b, 014b e 015b → 020, 021 e 022. **Removida:** a pasta `Demonstração do Fluxo da Branch…` da raiz, com os 8 arquivos idênticos aos de `projeto/backlog/`. **Alterados:** índice de ADRs, `decisoes.md`, `arquitetura.md`, `historico_git_marco1.md`, `project_spec.md`, `README.md` e, no padrão, Doc ① §0.4 e Doc ③ |
 | Decisões | DP-02 revista; DT-01 e DT-05 aplicadas |
-| Achados | A RN-05 não bloqueia saldo negativo, e os dois serviços de baixa tratam o caso de formas diferentes. A RN-11 não está implementada, e a RN-12 está parcial (`regras_de_negocio.md` §8) |
+| Achados | A RN-05 não bloqueia saldo negativo, e os dois serviços de baixa tratam o caso de formas diferentes. A RN-11 não está implementada, e a RN-12 está parcial (`regras_de_negocio.md` §8). A RN-05 foi resolvida na #017 |
 | Código | Nenhuma alteração |
 
 ### [2026-12-27] #004 — Só o DEV altera a matriz RBAC
