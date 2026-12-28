@@ -757,18 +757,132 @@ Mecanismo e contrato: Doc ① §10.6. **Sem declaração, o projeto é `single`.
 
 Todo campo de entrada é validado **no Front e no Back** a partir do mesmo form/serializer, **limitado** (teto padrão de até 5 MiB por requisição ou arquivo; menor é permitido), sanitizado no Back e conferido por teste de paridade (Doc ① §15.2, §15.4 e §15.8). Campo sem linha nesta matriz é pendência.
 
-| Formulário | Campo | Tipo | Obrigatório | Limite (tamanho / faixa / formato) | Front (atributo) | Back (validador) | Banco (constraint) | Sanitização | Teste |
-| :--- | :--- | :--- | :-: | :--- | :--- | :--- | :--- | :--- | :-: |
-| `<app>.<Form>` | `nome` | texto | ✔ | 2–150 caracteres | `required`, `minlength`, `maxlength` | `max_length`, `MinLengthValidator` | `max_length` | NFKC, espaços nas bordas | ☐ |
-| `<app>.<Form>` | `observacao` | texto longo | ✖ | até 2.000 caracteres | `maxlength` | `texto_longo(2_000)` | validador no model | NFKC; HTML não aceito | ☐ |
-| `<app>.<Form>` | `arquivo` | arquivo | ✔ | PDF até 2 MiB | `accept`, `data-max-bytes` | `ArquivoLimitado` + tipo real | metadados apenas | nome UUID | ☐ |
-| **[PREENCHER]** | | | | | | | | | ☐ |
+- **Fonte única:** a regra é escrita no campo ou no model; `apps/core/validacao.py` a repete no HTML. Todo formulário usa o `EntradaMixin`.
+- **Navegador:** `static/js/validacao.js` mostra o aviso ao lado do campo. Sem JavaScript, valem os avisos do próprio navegador.
+- **Texto recebido:** Unicode NFC, sem caractere de controle ou invisível e sem espaço sobrando. Senhas e chaves não são alteradas.
+- **Teste:** `apps/core/test_validacao.py` percorre as telas, envia valores fora de cada limite e confere a recusa, o aviso na tela e que nada foi gravado.
+- **Fora da tabela:** os módulos da loja, que são só botões de ligar e desligar.
+
+| Formulário | Campo | Tipo | Obrigatório | Limite no navegador e no servidor |
+| :--- | :--- | :--- | :-: | :--- |
+| `accounts.EntrarForm` | `username` | texto | ✔ | até 150 caracteres |
+| `accounts.EntrarForm` | `password` | senha ou chave | ✔ | até 128 caracteres |
+| `accounts.TrocarSenhaForm` | `old_password` | senha ou chave | ✔ | até 128 caracteres |
+| `accounts.TrocarSenhaForm` | `new_password1` | senha ou chave | ✔ | de 10 a 128 caracteres; diferente da atual |
+| `accounts.TrocarSenhaForm` | `new_password2` | senha ou chave | ✔ | até 128 caracteres; igual à nova senha |
+| `accounts.RedefinirPeloLinkForm` | `new_password1` | senha ou chave | ✔ | de 10 a 128 caracteres |
+| `accounts.RedefinirPeloLinkForm` | `new_password2` | senha ou chave | ✔ | até 128 caracteres; igual à nova senha |
+| `accounts.CodigoForm` | `codigo` | texto | ✔ | até 20 caracteres |
+| `accounts.ConfirmarIdentidadeForm` | `senha` | senha ou chave | ✔ | até 128 caracteres |
+| `accounts.ConfirmarIdentidadeForm` | `codigo` | texto | ✔ | até 20 caracteres |
+| `accounts.RecuperarSenhaForm` | `email` | e-mail | ✔ | até 254 caracteres |
+| `accounts.PoliticaAcessoForm` | `tempo_login_minutos` | número | ✔ | de 1 a 7200 |
+| `accounts.PoliticaAcessoForm` | `inatividade_minutos` | número | ✔ | de 0 a 7200; não maior que o tempo de login |
+| `anuncios.AnuncioForm` | `conta` | escolha | ✔ | só as opções da lista |
+| `anuncios.AnuncioForm` | `item_id_externo` | texto | ✔ | até 64 caracteres |
+| `anuncios.AnuncioForm` | `titulo` | texto | ✔ | até 255 caracteres |
+| `anuncios.AnuncioForm` | `sku_vendedor` | texto | ✖ | até 100 caracteres |
+| `anuncios.AnuncioForm` | `preco_venda` | número | ✔ | de 0,01 a 99999999,99, 2 casas |
+| `anuncios.AnuncioForm` | `status` | escolha | ✔ | só as opções da lista |
+| `anuncios.AnuncioComposicaoItemForm` | `produto` | escolha | ✔ | só as opções da lista |
+| `anuncios.AnuncioComposicaoItemForm` | `quantidade` | número | ✔ | de 1 a 1000000 |
+| `anuncios.AnuncioComposicaoForm` | `produto` | escolha | ✔ | só as opções da lista |
+| `anuncios.AnuncioComposicaoForm` | `quantidade` | número | ✔ | de 1 a 1000000 |
+| `catalogo.CategoriaForm` | `loja` | escolha | ✔ | só as opções da lista |
+| `catalogo.CategoriaForm` | `nome` | texto | ✔ | até 100 caracteres |
+| `catalogo.CategoriaForm` | `slug` | texto | ✖ | até 120 caracteres; formato próprio |
+| `catalogo.CategoriaForm` | `descricao` | texto | ✖ | até 10000 caracteres |
+| `catalogo.CategoriaForm` | `ativo` | sim ou não | ✖ | — |
+| `catalogo.ProdutoForm` | `loja` | escolha | ✔ | só as opções da lista |
+| `catalogo.ProdutoForm` | `categoria` | escolha | ✔ | só as opções da lista |
+| `catalogo.ProdutoForm` | `sku` | texto | ✔ | até 60 caracteres |
+| `catalogo.ProdutoForm` | `nome` | texto | ✔ | até 200 caracteres |
+| `catalogo.ProdutoForm` | `descricao` | texto | ✖ | até 10000 caracteres |
+| `catalogo.ProdutoForm` | `preco` | número | ✖ | de 0,01 a 99999999,99, 2 casas |
+| `catalogo.ProdutoForm` | `estoque` | número | ✔ | de 0 a 1000000 |
+| `catalogo.ProdutoForm` | `status` | escolha | ✔ | só as opções da lista |
+| `catalogo.ProdutoForm` | `custo_aquisicao` | número | ✖ | de 0 a 99999999,99, 2 casas |
+| `catalogo.ProdutoForm` | `custo_embalagem` | número | ✖ | de 0 a 99999999,99, 2 casas |
+| `catalogo.ProdutoForm` | `modalidade_full` | sim ou não | ✖ | — |
+| `catalogo.ProdutoForm` | `confirmar_preco_abaixo_custo` | oculto | ✖ | até 100 caracteres |
+| `catalogo.AnuncioMarketplaceForm` | `conta_marketplace` | escolha | ✔ | só as opções da lista |
+| `catalogo.AnuncioMarketplaceForm` | `item_id_externo` | texto | ✔ | até 100 caracteres |
+| `catalogo.AnuncioMarketplaceForm` | `status_anuncio` | escolha | ✔ | só as opções da lista |
+| `catalogo.AnuncioMarketplaceForm` | `preco_sincronizado` | número | ✖ | de 0,01 a 99999999,99, 2 casas |
+| `catalogo.AnuncioMarketplaceForm` | `link_anuncio` | endereço | ✖ | até 500 caracteres |
+| `catalogo.ProdutoBaixaAvariaForm` | `quantidade` | número | ✔ | de 1 a 1000000 |
+| `catalogo.ProdutoBaixaAvariaForm` | `tipo_baixa` | escolha | ✔ | só as opções da lista |
+| `catalogo.ProdutoBaixaAvariaForm` | `justificativa` | texto | ✔ | até 200 caracteres |
+| `catalogo.ProdutoAjusteEstoqueForm` | `novo_estoque` | número | ✔ | de 0 a 1000000 |
+| `catalogo.ProdutoAjusteEstoqueForm` | `tipo_ajuste` | escolha | ✔ | só as opções da lista |
+| `catalogo.ProdutoAjusteEstoqueForm` | `justificativa` | texto | ✔ | até 200 caracteres |
+| `catalogo.ProdutoSincronizacaoLoteForm` | `produtos_ids` | oculto | ✔ | até 4000 caracteres |
+| `catalogo.PublicarAnuncioForm` | `conta_marketplace` | escolha | ✔ | só as opções da lista |
+| `catalogo.PublicarAnuncioForm` | `listing_type_id` | escolha | ✔ | só as opções da lista |
+| `catalogo.PublicarAnuncioForm` | `preco` | número | ✔ | de 0,01 a 99999999,99, 2 casas |
+| `catalogo.PublicarAnuncioForm` | `category_id` | texto | ✖ | até 50 caracteres |
+| `financeiro.ConfiguracaoTaxasLojaForm` | `aliquota_imposto` | número | ✔ | de 0 a 1, 4 casas |
+| `financeiro.ConfiguracaoTaxasLojaForm` | `custo_embalagem_padrao` | número | ✔ | de 0 a 99999999,99, 2 casas |
+| `financeiro.ConfiguracaoTaxasLojaForm` | `margem_minima_seguranca` | número | ✔ | de 0 a 1, 4 casas |
+| `financeiro.ConfiguracaoTaxasLojaForm` | `custos_fixos_mensais` | número | ✖ | de 0 a 9999999999,99, 2 casas |
+| `financeiro.TaxasDoCanalForm` | `comissao` | número | ✔ | de 0 a 1, 4 casas |
+| `financeiro.TaxasDoCanalForm` | `frete_piso` | número | ✔ | de 0 a 99999999,99, 2 casas |
+| `financeiro.TaxasDoCanalForm` | `frete_acima` | número | ✔ | de 0 a 99999999,99, 2 casas |
+| `financeiro.TaxasDoCanalForm` | `taxa_fixa` | número | ✔ | de 0 a 99999999,99, 2 casas |
+| `financeiro.ParametroCanalMarketplaceForm` | `loja` | escolha | ✔ | só as opções da lista |
+| `financeiro.ParametroCanalMarketplaceForm` | `marketplace` | escolha | ✔ | só as opções da lista |
+| `financeiro.ParametroCanalMarketplaceForm` | `comissao_padrao` | número | ✔ | de 0 a 1, 4 casas |
+| `financeiro.ParametroCanalMarketplaceForm` | `frete_gratis_piso` | número | ✔ | de 0 a 99999999,99, 2 casas |
+| `financeiro.ParametroCanalMarketplaceForm` | `taxa_frete_acima_limite` | número | ✔ | de 0 a 99999999,99, 2 casas |
+| `financeiro.ParametroCanalMarketplaceForm` | `taxa_fixa_abaixo_limite` | número | ✔ | de 0 a 99999999,99, 2 casas |
+| `marketplaces.ContaMarketplaceForm` | `loja` | escolha | ✔ | só as opções da lista |
+| `marketplaces.ContaMarketplaceForm` | `canal` | escolha | ✔ | só as opções da lista |
+| `marketplaces.ContaMarketplaceForm` | `apelido_conta` | texto | ✔ | até 100 caracteres |
+| `marketplaces.ContaMarketplaceForm` | `ativo` | sim ou não | ✖ | — |
+| `marketplaces.ContaMarketplaceForm` | `tipo_aplicacao` | escolha | ✖ | só as opções da lista |
+| `marketplaces.ContaMarketplaceForm` | `app_key_or_id` | texto | ✖ | até 100 caracteres; exigido no aplicativo próprio |
+| `marketplaces.ContaMarketplaceForm` | `app_secret` | senha ou chave | ✖ | até 4096 caracteres; exigido no aplicativo próprio |
+| `marketplaces.ContaMarketplaceForm` | `webhook_secret` | senha ou chave | ✖ | até 4096 caracteres |
+| `site.TemaForm` | `modelo` | escolha | ✔ | só as opções da lista |
+| `site.TemaForm` | `tom` | escolha | ✔ | só as opções da lista |
+| `site.TemaForm` | `cor_fundos` | texto | ✖ | até 7 caracteres |
+| `site.TemaForm` | `cor_destaques` | texto | ✖ | até 7 caracteres |
+| `tenancy.LojaForm` | `nome` | texto | ✔ | até 150 caracteres |
+| `tenancy.LojaForm` | `slug` | texto | ✖ | até 150 caracteres; formato próprio |
+| `tenancy.LojaForm` | `cnpj` | texto | ✔ | até 20 caracteres |
+| `tenancy.LojaForm` | `inscricao_estadual` | texto | ✖ | até 30 caracteres |
+| `tenancy.LojaForm` | `telefone` | texto | ✖ | até 20 caracteres |
+| `tenancy.LojaForm` | `email` | e-mail | ✖ | até 254 caracteres |
+| `tenancy.LojaForm` | `cep` | texto | ✖ | até 10 caracteres |
+| `tenancy.LojaForm` | `endereco` | texto | ✖ | até 255 caracteres |
+| `tenancy.LojaForm` | `numero` | texto | ✖ | até 20 caracteres |
+| `tenancy.LojaForm` | `complemento` | texto | ✖ | até 100 caracteres |
+| `tenancy.LojaForm` | `bairro` | texto | ✖ | até 100 caracteres |
+| `tenancy.LojaForm` | `cidade` | texto | ✖ | até 100 caracteres |
+| `tenancy.LojaForm` | `estado` | escolha | ✖ | só as opções da lista |
+| `tenancy.LojaForm` | `ativo` | sim ou não | ✖ | — |
+| `tenancy.UsuarioCreateForm` | `username` | texto | ✔ | até 150 caracteres; formato próprio |
+| `tenancy.UsuarioCreateForm` | `first_name` | texto | ✖ | até 150 caracteres |
+| `tenancy.UsuarioCreateForm` | `last_name` | texto | ✖ | até 150 caracteres |
+| `tenancy.UsuarioCreateForm` | `email` | e-mail | ✖ | até 254 caracteres |
+| `tenancy.UsuarioCreateForm` | `papel` | escolha | ✔ | só as opções da lista |
+| `tenancy.UsuarioCreateForm` | `loja` | escolha | ✖ | só as opções da lista; exigido, menos para DEV |
+| `tenancy.UsuarioCreateForm` | `is_active` | sim ou não | ✖ | — |
+| `tenancy.UsuarioUpdateForm` | `username` | texto | ✔ | até 150 caracteres |
+| `tenancy.UsuarioUpdateForm` | `first_name` | texto | ✖ | até 150 caracteres |
+| `tenancy.UsuarioUpdateForm` | `last_name` | texto | ✖ | até 150 caracteres |
+| `tenancy.UsuarioUpdateForm` | `email` | e-mail | ✖ | até 254 caracteres |
+| `tenancy.UsuarioUpdateForm` | `is_active` | sim ou não | ✖ | — |
+| `tenancy.UsuarioUpdateForm` | `papel` | escolha | ✔ | só as opções da lista |
+| `tenancy.UsuarioUpdateForm` | `loja` | escolha | ✖ | só as opções da lista |
 
 **Operações com revisão e confirmação antes de gravar** (Doc ① §15.7):
 
 | Operação | Tela de revisão mostra | Confirmação |
 | :--- | :--- | :--- |
-| **[PREENCHER]** (ex.: importação em lote, valor financeiro, exclusão) | O dado **normalizado** que será gravado | POST com CSRF; dados revalidados |
+| Preço abaixo do custo de aquisição | Preço e custo que serão gravados | Marcação expressa, válida só para aquele par de valores |
+| Ajuste e baixa de estoque | Saldo ou quantidade, motivo e justificativa | Janela de confirmação; o servidor valida de novo |
+| Exclusão de produto, categoria e conta | O registro que será excluído | Tela própria, com POST e CSRF |
 
 ---
 
