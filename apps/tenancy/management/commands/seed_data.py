@@ -4,6 +4,7 @@
 from decimal import Decimal
 
 # Importa a classe base BaseCommand do Django para criação de comandos customizados executáveis via terminal (manage.py)
+from apps.accounts.servicos import marcar_senha_de_terceiro
 from django.core.management.base import BaseCommand
 
 # Importa o modelo User nativo do Django para autenticação e gestão cadastral de contas
@@ -74,6 +75,7 @@ class Command(BaseCommand):
             # Define o hash da senha padrão
             u.set_password(senha_padrao_dev)
             u.save()
+            marcar_senha_de_terceiro(u)
 
             # Cria ou atualiza o perfil do operador como DEV sem vínculo com tenant (loja=None)
             PerfilUsuario.objects.update_or_create(
@@ -368,9 +370,9 @@ class Command(BaseCommand):
                 }
             )
 
-            # Provisiona e ativa os 4 módulos essenciais do sistema para o tenant caso o modelo exista
+            # Provisiona e ativa os módulos essenciais do sistema para o tenant caso o modelo exista
             if ModuloLoja:
-                for mod_slug in ["catalogo", "pedidos", "marketplaces", "financeiro"]:
+                for mod_slug in ["catalogo", "pedidos", "marketplaces", "financeiro", "estoque_virtual"]:
                     ModuloLoja.objects.update_or_create(
                         loja=loja,
                         modulo=mod_slug,
@@ -396,6 +398,7 @@ class Command(BaseCommand):
                 # Define a senha operacional
                 u.set_password("senha123")
                 u.save()
+                marcar_senha_de_terceiro(u)
 
                 # Vincula o usuário ao perfil correspondente e à sua loja tenant
                 PerfilUsuario.objects.update_or_create(

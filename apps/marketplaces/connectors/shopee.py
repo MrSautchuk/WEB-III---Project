@@ -238,6 +238,10 @@ class ShopeeConnector(BaseMarketplaceConnector):
         if not self.conta or not self.conta.access_token:
             return False, "Conta Shopee sem credenciais.", None
 
+        # Sem preço válido não há envio (RN-06)
+        if not self.preco_valido(novo_preco):
+            return False, self.MSG_PRECO_INVALIDO, None
+
         # Registra telemetria técnica de atualização de preço
         log = LogSincronizacao.objects.create(
             loja=self.conta.loja,
@@ -263,6 +267,8 @@ class ShopeeConnector(BaseMarketplaceConnector):
             return False, "Conta Shopee sem credenciais.", None
 
         # Aplica clamping matemático para impedir envio de saldos negativos ao canal (RN-06)
+        if not self.simulada:                                # sem integração real, nada foi enviado: não fingir sucesso
+            return False, "O Hub ainda não envia estoque para Shopee. Ajuste direto no canal.", None
         quantidade = max(0, int(novo_estoque))
 
         # Registra telemetria técnica de atualização de estoque
@@ -298,19 +304,23 @@ class ShopeeConnector(BaseMarketplaceConnector):
         if hasattr(produto, 'nome'):
             nome = produto.nome
             sku = produto.sku
-            preco = Decimal(str(dados_extras.get('preco') or produto.preco))
+            preco = self.resolver_preco_publicacao(produto, dados_extras)
             estoque = max(0, int(produto.estoque))
             loja = produto.loja
         # Trata entrada caso o produto seja fornecido como dicionário
         elif isinstance(produto, dict):
             nome = produto.get('title') or produto.get('nome') or 'Produto Shopee'
             sku = produto.get('sku') or 'SHP-TEMP'
-            preco = Decimal(str(produto.get('price') or produto.get('preco') or 100.00))
+            preco = self.resolver_preco_publicacao(produto)
             estoque = max(0, int(produto.get('available_quantity') or produto.get('estoque') or 0))
             loja = conta_alvo.loja if conta_alvo else None
         # Rejeita tipos incompatíveis com erro
         else:
             return False, "Produto inválido para publicação.", {}, None
+
+        # Sem preço válido não há publicação (RN-06)
+        if preco is None:
+            return False, self.MSG_PRECO_INVALIDO, {}, None
 
         # Define identificador externo prefixado com 'SHP-'
         item_id_externo = f"SHP-{sku}"

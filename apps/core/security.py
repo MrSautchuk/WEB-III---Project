@@ -4,18 +4,14 @@
 """
 O QUE FAZ: Camada criptográfica em repouso utilizando o padrão Fernet (AES-128-CBC + HMAC-SHA256).
 POR QUE FAZ: Protege chaves de API, segredos de aplicação, tokens de sessão OAuth e chaves de validação de webhooks no banco de dados.
-SEGURANÇA: Obtém a chave mestra de FIELD_ENCRYPTION_KEY ou deriva deterministicamente a partir de settings.SECRET_KEY via SHA-256.
+SEGURANÇA: A chave vem só de FIELD_ENCRYPTION_KEY, no .env. Sem ela, ou inválida, o sistema não inicia.
 """
 # Fim do bloco de documentação arquitetural do módulo
 
-# Importa o módulo nativo base64 para manipulação e codificação URL-safe de sequências de bytes
-import base64
-
-# Importa o módulo nativo hashlib para geração de resumos criptográficos via algoritmos de hash (SHA-256)
-import hashlib
+import logging
 
 # Importa a cifra simétrica Fernet e a exceção InvalidToken da biblioteca cryptography
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
 # Importa as configurações globais do projeto Django (settings.py)
 from django.conf import settings
@@ -23,56 +19,15 @@ from django.conf import settings
 # Importa o módulo de modelos ORM do Django para construção de campos customizados de banco de dados
 from django.db import models
 
-
-# Declara a função responsável por instanciar ou derivar a chave simétrica do mecanismo Fernet
-def get_fernet_instance() -> Fernet:
-    # Início do bloco de docstring que detalha o ciclo de vida da chave e o algoritmo de fallback
-    """
-    O QUE FAZ: Obtém ou inicializa a cifra simétrica Fernet.
-    POR QUE FAZ: Centraliza a derivação e validação da chave de criptografia de campos.
-    FALLBACK: Caso FIELD_ENCRYPTION_KEY não esteja configurada ou seja inválida,
-              deriva deterministicamente uma chave válida base64 URL-safe de 32 bytes aplicando SHA-256 sobre settings.SECRET_KEY.
-    """
-    # Fim do bloco de documentação da função
-
-    # Tenta recuperar a variável específica de criptografia de campos a partir das configurações do Django
-    key = getattr(settings, 'FIELD_ENCRYPTION_KEY', None)
-
-    # Caso a chave exista e seja uma string, remove possíveis espaços em branco nas extremidades
-    if key and isinstance(key, str):
-        key = key.strip()
-
-    # Se a chave informada não for vazia
-    if key:
-        # Inicia bloco protegido para validar se a chave atende aos requisitos estruturais do Fernet
-        try:
-            # Instancia o objeto Fernet convertendo a string para bytes caso necessário
-            return Fernet(key.encode('utf-8') if isinstance(key, str) else key)
-        # Captura eventuais erros de padding ou formato inválido na chave fornecida
-        except Exception:
-            # Ignora a chave inválida e prossegue para a derivação determinística de fallback
-            pass
-
-    # Derivação determinística: SHA-256 sobre SECRET_KEY codificada em URL-safe Base64 (32 bytes)
-    # Recupera a chave mestra da aplicação (settings.SECRET_KEY) ou utiliza uma constante estática de emergência
-    secret = getattr(settings, 'SECRET_KEY', 'hub-marketplaces-default-secret')
-
-    # Garante que o segredo esteja tipado em formato binário de bytes codificado em UTF-8
-    if isinstance(secret, str):
-        secret = secret.encode('utf-8')
-
-    # Calcula o hash SHA-256 sobre o segredo, obtendo um bloco exato de 32 bytes de entropia
-    key_bytes = hashlib.sha256(secret).digest()
-
-    # Converte os 32 bytes resultantes em uma representação Base64 URL-safe compatível com a especificação do Fernet
-    derived_key = base64.urlsafe_b64encode(key_bytes)
-
-    # Instancia e retorna o cifrador Fernet com a chave derivada
-    return Fernet(derived_key)
+logger = logging.getLogger(__name__)
+PREFIXO = 'gAAAA'          # todo texto cifrado pelo Fernet começa assim
 
 
-# Alias para retrocompatibilidade
-# Cria um alias de nome alternativo para manter interoperabilidade com rotinas que utilizam a nomenclatura anterior
+def get_fernet_instance() -> MultiFernet:
+    """Cifra com a primeira chave e decifra com qualquer uma da lista. A validade é conferida ao iniciar (settings)."""
+    return MultiFernet([Fernet(chave) for chave in settings.FIELD_ENCRYPTION_KEYS])
+
+
 get_fernet_cipher = get_fernet_instance
 
 
@@ -105,24 +60,11 @@ class EncryptedTextField(models.TextField):
         # Obtém o cifrador Fernet configurado para o sistema
         cipher = get_fernet_instance()
 
-        # Inicia bloco protegido para tratamento do ciclo de cifragem
-        try:
-            # Verifica se já está cifrado para evitar dupla encriptação
-            # Tenta decifrar o valor atual para avaliar se ele já se encontra criptografado
-            try:
-                cipher.decrypt(value.encode('utf-8'))
-                # Se a decifragem teve sucesso, o dado já é um ciphertext válido; retorna o próprio valor para não cifrar novamente
-                return value
-            # Caso a decifragem falhe, confirma que o conteúdo é texto plano e precisa ser cifrado
-            except (InvalidToken, Exception):
-                # Criptografa o texto em UTF-8 gerando o payload autenticado Fernet em bytes
-                encrypted_bytes = cipher.encrypt(value.encode('utf-8'))
-                # Converte os bytes criptografados de volta em string UTF-8 para persistência no banco
-                return encrypted_bytes.decode('utf-8')
-        # Em caso de qualquer falha inesperada na manipulação dos dados
-        except Exception:
-            # Retorna o valor original para evitar perda de dados por bloqueio fatal
+        # Já cifrado (ou cifrado com chave que não está no .env): grava como está, sem cifrar de novo
+        if value.startswith(PREFIXO):
             return value
+        # Falha ao cifrar interrompe a gravação: segredo nunca vai em texto puro para o banco
+        return cipher.encrypt(value.encode('utf-8')).decode('utf-8')
 
     # Método interceptor chamado pelo ORM do Django ao ler o dado bruto retornado do banco de dados
     def from_db_value(self, value, expression, connection):
@@ -144,6 +86,8 @@ class EncryptedTextField(models.TextField):
         except (InvalidToken, Exception):
             # Fallback gracioso para o valor original caso já esteja em texto plano ou legado
             # Retorna o dado tal como lido do banco, preservando dados legados não cifrados
+            if value.startswith(PREFIXO):
+                logger.error('Segredo cifrado com chave ausente no .env: rode manage.py recifrar_segredos')
             return value
 
     # Método de conversão chamado pelo Django durante validações de formulários e atribuições manuais no modelo

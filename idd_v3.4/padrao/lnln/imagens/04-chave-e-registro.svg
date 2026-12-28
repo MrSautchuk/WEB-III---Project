@@ -1,0 +1,61 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 960 458' width='960' height='458' role='img' aria-labelledby='t'>
+<title id='t'>Da chave do projeto ao tipo e ao código</title>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<text x='40.0' y='38.0' font-size='20' fill='#191919' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Da chave do projeto ao tipo e ao código</text>
+<text x='40.0' y='62.0' font-size='13' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>A chave só diferencia um projeto do outro; não é uma chave de segurança. O registro impede repetir um tipo sorteado.</text>
+<text x='40.0' y='100.0' font-size='14' fill='#191919' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Uma vez por classe ou objeto</text>
+<rect x='40.0' y='114.0' width='202.0' height='62.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='141.0' y='141.0' font-size='14' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>chave + &quot;pedido&quot;</text>
+<text x='141.0' y='161.0' font-size='12' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>LNLN_CHAVE e nome da classe</text>
+<path d='M251 139 l7 6 l-7 6' fill='none' stroke='#666666' stroke-width='2'/>
+<rect x='266.0' y='114.0' width='202.0' height='62.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='367.0' y='141.0' font-size='14' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>HMAC-SHA256</text>
+<text x='367.0' y='161.0' font-size='12' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>resto por 230</text>
+<path d='M477 139 l7 6 l-7 6' fill='none' stroke='#666666' stroke-width='2'/>
+<rect x='492.0' y='114.0' width='202.0' height='62.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='593.0' y='141.0' font-size='14' fill='#191919' font-weight='700' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Q9 está livre?</text>
+<text x='593.0' y='161.0' font-size='12' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>se não, avisa e sorteia outro</text>
+<path d='M703 139 l7 6 l-7 6' fill='none' stroke='#666666' stroke-width='2'/>
+<rect x='718.0' y='114.0' width='202.0' height='62.0' rx='6' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='819.0' y='141.0' font-size='14' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>pedido = Q9</text>
+<text x='819.0' y='161.0' font-size='12' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>gravado no registro</text>
+<text x='40.0' y='212.0' font-size='14' fill='#191919' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>A cada registro novo</text>
+<rect x='40.0' y='226.0' width='202.0' height='62.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='141.0' y='253.0' font-size='14' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>chave + Q9 + acaso</text>
+<text x='141.0' y='273.0' font-size='12' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>16 bytes do sistema operacional</text>
+<path d='M251 251 l7 6 l-7 6' fill='none' stroke='#666666' stroke-width='2'/>
+<rect x='266.0' y='226.0' width='202.0' height='62.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='367.0' y='253.0' font-size='14' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>HMAC-SHA256</text>
+<text x='367.0' y='273.0' font-size='12' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>resto por 234⁶</text>
+<path d='M477 251 l7 6 l-7 6' fill='none' stroke='#666666' stroke-width='2'/>
+<rect x='492.0' y='226.0' width='202.0' height='62.0' rx='6' fill='#fde0d0' stroke='#b9460f' stroke-width='1.5' />
+<text x='593.0' y='253.0' font-size='14' fill='#8f3409' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>+ verificador N5</text>
+<text x='593.0' y='273.0' font-size='12' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>calculado, sem a chave</text>
+<path d='M703 251 l7 6 l-7 6' fill='none' stroke='#666666' stroke-width='2'/>
+<rect x='718.0' y='226.0' width='202.0' height='62.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='819.0' y='253.0' font-size='14' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>Q9N5-S3F4-V6F3-Z3K5</text>
+<text x='819.0' y='273.0' font-size='12' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>repetiu no banco? sorteia outro</text>
+<text x='40.0' y='336.0' font-size='14' fill='#191919' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Mesmas classes, chaves diferentes</text>
+<text x='40.0' y='396.0' font-size='13' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Projeto 1</text>
+<text x='40.0' y='430.0' font-size='13' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Projeto 2</text>
+<text x='200.0' y='366.0' font-size='13' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>pedido</text>
+<rect x='178.0' y='378.0' width='44.0' height='27.0' rx='4' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='200.0' y='396.0' font-size='14' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>Q9</text>
+<rect x='178.0' y='412.0' width='44.0' height='27.0' rx='4' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='200.0' y='430.0' font-size='14' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>B3</text>
+<text x='350.0' y='366.0' font-size='13' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>cliente</text>
+<rect x='328.0' y='378.0' width='44.0' height='27.0' rx='4' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='350.0' y='396.0' font-size='14' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>A2</text>
+<rect x='328.0' y='412.0' width='44.0' height='27.0' rx='4' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='350.0' y='430.0' font-size='14' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>H3</text>
+<text x='500.0' y='366.0' font-size='13' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>produto</text>
+<rect x='478.0' y='378.0' width='44.0' height='27.0' rx='4' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='500.0' y='396.0' font-size='14' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>E5</text>
+<rect x='478.0' y='412.0' width='44.0' height='27.0' rx='4' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='500.0' y='430.0' font-size='14' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>J8</text>
+<text x='650.0' y='366.0' font-size='13' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>pagamento</text>
+<rect x='628.0' y='378.0' width='44.0' height='27.0' rx='4' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='650.0' y='396.0' font-size='14' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>P9</text>
+<rect x='628.0' y='412.0' width='44.0' height='27.0' rx='4' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='650.0' y='430.0' font-size='14' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>M1</text>
+</svg>

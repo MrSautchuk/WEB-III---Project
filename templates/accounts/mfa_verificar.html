@@ -1,0 +1,13 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "accounts/_cartao.html" %}
+{% block titulo %}Verificação em duas etapas{% endblock %}
+{% block cabecalho %}Verificação em duas etapas{% endblock %}
+{% block corpo %}
+<p>Digite o código de 6 dígitos do aplicativo autenticador. Sem o celular, use um dos seus códigos de recuperação.</p>
+<form method="post">
+    {% csrf_token %}
+    {% include "accounts/_campos.html" %}
+    <button type="submit" class="btn btn-primary w-100 justify-content-center">Verificar</button>
+</form>
+<p class="small mt-3 mb-0">Perdeu o celular e os códigos? Peça ao responsável pela sua loja para revogar a verificação.</p>
+{% endblock %}

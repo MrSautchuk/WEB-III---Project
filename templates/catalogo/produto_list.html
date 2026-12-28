@@ -13,9 +13,11 @@
 {% endblock %}
 
 {% block toolbar_actions %}
+    {% if rbac.catalogo_produto_criar %}
     <a href="{% url 'produto_create' %}" class="btn btn-primary">
         <i class="bi bi-plus-lg"></i> Novo Produto
     </a>
+    {% endif %}
     <a href="{% url 'categoria_list' %}" class="btn btn-outline-secondary">
         <i class="bi bi-tag"></i> Categorias
     </a>
@@ -23,7 +25,7 @@
 
 {% block content %}
 <!-- FILTROS COM ALPINE.JS (Reatividade no Navegador) E BUSCA AO VIVO VIA HTMX -->
-<div x-data="{ filtrosAbertos: false }" class="card mb-4 shadow-sm">
+<div x-data="gavetaFiltros" class="card mb-4 shadow-sm">
     <div class="card-body py-3">
         <form method="get" 
               hx-get="{% url 'produto_list' %}" 
@@ -44,17 +46,17 @@
                            hx-get="{% url 'produto_list' %}"
                            hx-target="#tabela-produtos"
                            hx-swap="innerHTML"
-                           hx-trigger="keyup changed delay:400ms">
+                           hx-trigger="keyup changed delay:400ms" maxlength="100">
                 </div>
             </div>
 
             <!-- Botão com Alpine.js: Alterna filtros sem ir ao servidor (Slide: interruptor do quarto) -->
             <div class="col-md-7 d-flex justify-content-end gap-2">
                 <button type="button" 
-                        @click="filtrosAbertos = !filtrosAbertos" 
+                        @click="alternar"
                         class="btn btn-outline-secondary">
                     <i class="bi bi-funnel"></i> 
-                    <span x-text="filtrosAbertos ? 'Ocultar Filtros' : 'Filtros Avançados'"></span>
+                    <span x-text="rotulo"></span>
                 </button>
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-arrow-clockwise"></i> Filtrar
@@ -67,7 +69,7 @@
             </div>
 
             <!-- Gaveta de Filtros Avançados controlada exclusivamente via Alpine.js (x-show) -->
-            <div x-show="filtrosAbertos" 
+            <div x-show="abertos"
                  x-transition 
                  class="col-12 mt-3 pt-3 border-top">
                 <div class="row g-2">
@@ -82,7 +84,7 @@
                                 hx-trigger="change">
                             <option value="">Todas as Lojas</option>
                             {% for l in lojas_disponiveis %}
-                            <option value="{{ l.id }}" {% if loja_filtro == l.id|stringformat:"s" %}selected{% endif %}>{{ l.nome }}</option>
+                            <option value="{{ l.public_id }}" {% if loja_filtro == l.public_id|stringformat:"s" %}selected{% endif %}>{{ l.nome }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -98,7 +100,7 @@
                                 hx-trigger="change">
                             <option value="">Todas as Categorias</option>
                             {% for c in categorias_disponiveis %}
-                            <option value="{{ c.id }}" {% if categoria_filtro == c.id|stringformat:"s" %}selected{% endif %}>{{ c.nome }}</option>
+                            <option value="{{ c.public_id }}" {% if categoria_filtro == c.public_id|stringformat:"s" %}selected{% endif %}>{{ c.nome }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -114,7 +116,7 @@
                             <option value="">Todo o Estoque</option>
                             <option value="disponivel" {% if estoque_filtro == 'disponivel' %}selected{% endif %}>Disponível (&gt; 0)</option>
                             <option value="zerado" {% if estoque_filtro == 'zerado' %}selected{% endif %}>Zerado (= 0)</option>
-                            <option value="negativo" {% if estoque_filtro == 'negativo' %}selected{% endif %}>Negativo (Ruptura)</option>
+                            <option value="negativo" {% if estoque_filtro == 'negativo' %}selected{% endif %}>Negativo no virtual</option>
                         </select>
                     </div>
 

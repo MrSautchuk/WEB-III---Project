@@ -4,15 +4,18 @@
 O módulo `accounts` gerencia a autenticação, segurança de login, conformidade de fluxo de redefinição de senha e o catálogo centralizado das funcionalidades do RBAC (Role-Based Access Control) do ecossistema Django.
 
 ## 2. Modelos e Escopo de Tenancy
+- `ContaSeguranca`: 2FA, senha temporária e versão da sessão de cada usuário (ADR-023). `PoliticaAcesso`: tempo de login e de inatividade, único para todas as lojas.
 - Atua diretamente com a entidade nativa `User` do Django e o perfil hierárquico `PerfilUsuario` (definido em `apps/tenancy`).
 - As atribuições operacionais possuem escopo de tenant (`Loja`), com exceção do papel mestre Desenvolvedor (Grupo 4), que possui escopo global.
 
 ## 3. Funcionalidades Reservadas do Ecossistema (Doc ① §17.5)
-O módulo registra e protege formalmente as 4 chaves normativas:
-1. `accounts.matriz`: Visualização e edição da matriz de permissões RBAC (Grupos 3 e 4; Não delegável).
+O módulo registra e protege formalmente estas chaves:
+1. `accounts.matriz`: Consulta da matriz de permissões RBAC (Grupos 3 e 4); só o Grupo 4 altera.
 2. `accounts.atribuir_perfis`: Atribuição de perfis hierárquicos a operadores (Grupos 3 e 4; Não delegável).
 3. `site.tema_editar`: Customização e alternância do tema visual do produto (Grupos 3 e 4; Delegável).
 4. `site.visibilidade_publica`: Alternância do status de visibilidade pública de páginas (Grupos 3 e 4; Delegável).
+5. `accounts.alterar_senha`: Senha temporária e revogação da 2FA de subordinados (Grupos 3 e 4).
+6. `accounts.politica_acesso`: Tempo de login e de inatividade de todas as lojas (só Grupo 4).
 
 ## 4. Diretrizes de Interface e Login (Doc ① §16.2)
 - O formulário de login (`templates/registration/login.html`) atende rigorosamente à ordem do DOM:

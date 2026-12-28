@@ -4,6 +4,11 @@
 from decimal import Decimal
 
 # Importa funções utilitárias do Django para renderizar templates, redirecionar e buscar instâncias com 404
+from apps.core.escolhas import filtrar_por_uuid, ler_uuid
+from apps.core.codigos import so_o_registro
+from apps.core.limites import ITENS_POR_LOTE
+from django.utils.functional import cached_property
+from django.http import Http404
 from django.shortcuts import render, redirect, get_object_or_404
 
 # Importa resolvedores de rota reversa dinâmica e preguiçosa (lazy)
@@ -27,9 +32,10 @@ from django.db import transaction
 from django.db.models import Q, Count
 
 # Importa a exceção de segurança que encerra a requisição retornando status HTTP 403 Forbidden
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 
 # Importa o modelo Loja que representa a entidade do tenant
+from apps.core.rede import ip_cliente as obter_ip_cliente
 from apps.tenancy.models import Loja
 
 # Importa mixins e funções utilitárias de checagem de permissões RBAC e validação de tenant
@@ -37,6 +43,17 @@ from apps.tenancy.permissions import (
     ModuloRequeridoMixin, CatalogOwnershipCheckMixin, CatalogDeletePermissionMixin,
     SyncPermissionMixin, usuario_is_dev, pode_alterar_preco, pode_ajustar_estoque_geral,
     pode_excluir_catalogo, pode_dar_baixa_avaria, pode_disparar_sincronizacao
+)
+
+# Importa a verificação da matriz RBAC exigida em cada tela
+from apps.accounts.rbac import (
+    RBACFuncionalidadeRequiredMixin, tem_funcionalidade, FUNC_ANUNCIOS_PUBLICAR,
+    FUNC_CATALOGO_CATEGORIA_GERENCIAR,
+    FUNC_CATALOGO_PRODUTO_CRIAR,
+    FUNC_CATALOGO_PRODUTO_EDITAR,
+    FUNC_CATALOGO_PRODUTO_EXCLUIR,
+    FUNC_CATALOGO_PRODUTO_VER,
+    FUNC_PEDIDOS_BAIXAR_ESTOQUE
 )
 
 # Importa os modelos de auditoria de eventos e contas de marketplace integradas
@@ -47,8 +64,10 @@ from apps.marketplaces.enums import EventoAuditoriaEnum, StatusSincronizacaoEnum
 
 # Importa a fábrica responsável por instanciar o conector correto com base na conta
 from apps.marketplaces.connectors.factory import get_connector_for_conta
+from apps.anuncios import envio_estoque
 
 # Importa os modelos de dados centrais do domínio de catálogo
+from .estoque import definir_saldo
 from .models import Categoria, Produto, AnuncioMarketplace, HistoricoPreco
 
 # Importa as funções de serviço desacopladas da camada de apresentação (elimina Fat View e IDOR)
@@ -68,8 +87,38 @@ from .forms import (
 # GESTÃO DE CATEGORIAS (RF-03 / RN-01)
 # ==============================================================================
 
+def avisar_abatimento(request, produto, abatido):
+    """A entrada cobre primeiro o negativo do estoque virtual (RN-05): sem o aviso, o saldo final pareceria errado."""
+    if abatido:
+        resta = f' Ainda restam {produto.virtual_devido} un. negativas.' if produto.virtual_devido else ''
+        messages.info(request, f'{abatido} un. cobriram vendas do estoque virtual; o estoque real ficou com {produto.estoque} un.{resta}')
+
+
+# Registra na auditoria a confirmação deliberada de preço abaixo do custo de aquisição
+def registrar_preco_abaixo_custo(request, form):
+    """
+    O QUE FAZ: Grava LogAuditoria com quem confirmou e quais valores, e repete o aviso na tela.
+    POR QUE FAZ: Dá rastreabilidade à venda abaixo do custo, que o formulário só aceita com confirmação explícita.
+    MULTI-TENANCY: O registro pertence à loja do produto.
+    """
+    if not form.confirmou_preco_abaixo_custo:
+        return
+    produto = form.instance
+    resumo = (
+        f"preço de venda ({produto.preco_formatado}) abaixo do custo de aquisição (R$ {produto.custo_aquisicao:.2f})"
+    )
+    LogAuditoria.objects.create(
+        loja=produto.loja,
+        autor=request.user,
+        evento=EventoAuditoriaEnum.ALERTA_PRECO_ABAIXO_CUSTO,
+        detalhes=f"SKU '{produto.sku}': {resumo}, com confirmação explícita do operador.",
+        ip_origem=obter_ip_cliente(request)
+    )
+    messages.warning(request, f"SKU {produto.sku} salvo com {resumo}, conforme sua confirmação.")
+
+
 # Visualização em classe para listar as categorias do tenant com suporte a filtros e busca
-class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Docstring documentando a finalidade da listagem, RBAC e particionamento horizontal
     """
     O QUE FAZ: Listagem de Categorias de Produtos com isolamento multi-tenant.
@@ -77,6 +126,8 @@ class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO (com módulo 'catalogo' ativo).
     MULTI-TENANCY: Isolamento horizontal por tenant.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_VER
 
     # Valida se a loja contratou o módulo de catálogo
     modulo_requerido = 'catalogo'
@@ -103,7 +154,7 @@ class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'loja')
         # Para operadores comuns, restringe exclusivamente às categorias da própria loja
         else:
             perfil = getattr(user, 'perfil', None)
@@ -130,7 +181,7 @@ class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         context['is_dev'] = usuario_is_dev(user)
-        context['pode_excluir'] = pode_excluir_catalogo(user)
+        context['pode_excluir'] = pode_excluir_catalogo(user) and tem_funcionalidade(user, FUNC_CATALOGO_CATEGORIA_GERENCIAR)
         context['termo_busca'] = self.request.GET.get('q', '').strip()
         context['status_filtro'] = self.request.GET.get('status', '').strip()
         context['loja_filtro'] = self.request.GET.get('loja', '').strip()
@@ -145,7 +196,7 @@ class CategoriaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
 
 
 # Visualização para criação de novas categorias com gravação de auditoria
-class CategoriaCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
+class CategoriaCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CreateView):
     # Docstring documentando criação de categoria e vínculo com o tenant
     """
     O QUE FAZ: Cadastro de nova Categoria no catálogo da Loja.
@@ -153,6 +204,8 @@ class CategoriaCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Vínculo à loja do usuário.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_CATEGORIA_GERENCIAR
 
     modulo_requerido = 'catalogo'
     model = Categoria
@@ -175,7 +228,7 @@ class CategoriaCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.CRIACAO_CATEGORIA,
                 detalhes=f"Categoria '{self.object.nome}' cadastrada na loja '{self.object.loja.nome}'.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
         messages.success(self.request, f"Categoria '{self.object.nome}' cadastrada com sucesso!")
         return response
@@ -188,7 +241,7 @@ class CategoriaCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
 
 
 # Visualização para edição de categorias com checagem de tenant (Ownership Check)
-class CategoriaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, UpdateView):
+class CategoriaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, UpdateView):
     # Docstring documentando a atualização de categoria
     """
     O QUE FAZ: Edição de Categoria existente com Ownership Check.
@@ -196,6 +249,8 @@ class CategoriaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwner
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Isolado por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_CATEGORIA_GERENCIAR
 
     modulo_requerido = 'catalogo'
     model = Categoria
@@ -220,7 +275,7 @@ class CategoriaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwner
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EDICAO_CATEGORIA,
                 detalhes=f"Categoria '{self.object.nome}' atualizada.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
         messages.success(self.request, f"Categoria '{self.object.nome}' atualizada com sucesso!")
         return response
@@ -233,7 +288,7 @@ class CategoriaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwner
 
 
 # Visualização para exclusão de categorias com barreira RBAC e validação de integridade referencial
-class CategoriaDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, CatalogDeletePermissionMixin, DeleteView):
+class CategoriaDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, CatalogDeletePermissionMixin, DeleteView):
     # Docstring documentando a proteção contra remoção indevida e bloqueio do perfil USUARIO
     """
     O QUE FAZ: Exclusão de Categoria protegida por RN-09.
@@ -241,6 +296,8 @@ class CategoriaDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwner
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR.
     MULTI-TENANCY: Isolado por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_CATEGORIA_GERENCIAR
 
     modulo_requerido = 'catalogo'
     model = Categoria
@@ -268,7 +325,7 @@ class CategoriaDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwner
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EXCLUSAO_CATEGORIA,
                 detalhes=f"Categoria '{cat_nome}' excluída da loja '{loja.nome}'.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
             messages.success(self.request, f"Categoria '{cat_nome}' excluída com sucesso.")
             return super().form_valid(form)
@@ -279,7 +336,7 @@ class CategoriaDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwner
 # ==============================================================================
 
 # Visualização em classe para exibição paginada e filtrada do inventário de produtos físicos
-class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Docstring documentando o catálogo de produtos, centralização de inventário e RBAC
     """
     O QUE FAZ: Catálogo de Produtos com suporte multicanal, filtros e controle de acesso RBAC.
@@ -287,6 +344,8 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Filtro estrito por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_VER
 
     modulo_requerido = 'catalogo'
     model = Produto
@@ -309,7 +368,7 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'loja')
         else:
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja:
@@ -319,7 +378,7 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         # Filtro por categoria
         categoria_id = self.request.GET.get('categoria', '').strip()
         if categoria_id:
-            queryset = queryset.filter(categoria_id=categoria_id)
+            queryset = filtrar_por_uuid(queryset, categoria_id, 'categoria')
 
         # Filtro por status de comercialização (ATIVO, INATIVO, RASCUNHO)
         status_filtro = self.request.GET.get('status', '').strip()
@@ -338,7 +397,7 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         elif estoque_filtro == 'disponivel':
             queryset = queryset.filter(estoque__gt=0)
         elif estoque_filtro == 'negativo':
-            queryset = queryset.filter(estoque__lt=0)
+            queryset = queryset.filter(virtual_devido__gt=0)
 
         # Busca textual por SKU, nome do produto ou ID externo do anúncio no canal
         busca = self.request.GET.get('q', '').strip()
@@ -357,8 +416,8 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         user = self.request.user
         context['is_dev'] = usuario_is_dev(user)
         context['pode_alterar_preco'] = pode_alterar_preco(user)
-        context['pode_ajustar_estoque_geral'] = pode_ajustar_estoque_geral(user)
-        context['pode_excluir'] = pode_excluir_catalogo(user)
+        context['pode_ajustar_estoque_geral'] = pode_ajustar_estoque_geral(user) and tem_funcionalidade(user, FUNC_CATALOGO_PRODUTO_EDITAR)
+        context['pode_excluir'] = pode_excluir_catalogo(user) and tem_funcionalidade(user, FUNC_CATALOGO_PRODUTO_EXCLUIR)
         context['pode_dar_baixa_avaria'] = pode_dar_baixa_avaria(user)
         context['pode_sincronizar'] = pode_disparar_sincronizacao(user)
 
@@ -387,7 +446,7 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
 
 
 # Visualização para cadastro de novo produto físico com registro de histórico inicial
-class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
+class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CreateView):
     # Docstring documentando cadastro de produto, histórico e auditoria
     """
     O QUE FAZ: Cadastro de novo Produto com gravação inicial em HistoricoPreco e LogAuditoria.
@@ -395,6 +454,8 @@ class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO (este último sem preço/estoque inicial).
     MULTI-TENANCY: Vínculo à loja do usuário.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_CRIAR
 
     modulo_requerido = 'catalogo'
     model = Produto
@@ -414,11 +475,11 @@ class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
             self.object = form.save()
 
             # Se o produto nasceu com preço ou estoque definido, cria registro de marco zero no histórico
-            if self.object.preco > Decimal('0.00') or self.object.estoque > 0:
+            if self.object.preco is not None or self.object.estoque > 0:
                 HistoricoPreco.objects.create(
                     produto=self.object,
                     loja=self.object.loja,
-                    preco_anterior=Decimal('0.00'),
+                    preco_anterior=None,
                     preco_novo=self.object.preco,
                     estoque_anterior=0,
                     estoque_novo=self.object.estoque,
@@ -433,11 +494,12 @@ class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
                 evento=EventoAuditoriaEnum.CRIACAO_PRODUTO,
                 detalhes=(
                     f"Produto '{self.object.nome}' (SKU: {self.object.sku}) cadastrado "
-                    f"com preço R$ {self.object.preco} e estoque {self.object.estoque} na loja '{self.object.loja.nome}'."
+                    f"com {self.object.preco_formatado} e estoque {self.object.estoque} na loja '{self.object.loja.nome}'."
                 ),
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
 
+        registrar_preco_abaixo_custo(self.request, form)
         messages.success(self.request, f"Produto '{self.object.nome}' (SKU: {self.object.sku}) cadastrado com sucesso!")
         return redirect(self.success_url)
 
@@ -449,7 +511,7 @@ class ProdutoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
 
 
 # Visualização para exibição detalhada de um produto físico, anúncios dependentes e fila de pendências
-class ProdutoDetailView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, DetailView):
+class ProdutoDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, DetailView):
     # Docstring documentando a tela de detalhe e gestão multicanal por SKU
     """
     O QUE FAZ: Detalhes do Produto, histórico de mutações de preços e anúncios vinculados nos marketplaces.
@@ -457,6 +519,8 @@ class ProdutoDetailView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Ownership check estrito de tenant.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_VER
 
     modulo_requerido = 'catalogo'
     model = Produto
@@ -481,24 +545,26 @@ class ProdutoDetailView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
             a for a in anuncios
             if a.status_sincronizacao == 'PENDENTE' or (
                 a.status_sincronizacao != 'CANCELADO' and (
-                    a.cota_calculada != a.estoque_publicado or a.preco_venda != self.object.preco
+                    a.cota_calculada != a.estoque_publicado
+                    or (self.object.preco is not None and a.preco_venda != self.object.preco)
                 )
             )
         ]
         # Carrega as últimas 25 alterações da trilha de auditoria
-        context['historicos'] = self.object.historico_precos.select_related('usuario').order_by('-criado_em')[:25]
+        context['historicos'] = so_o_registro(
+            self.request, self.object.historico_precos.select_related('usuario').order_by('-criado_em'))[:25]
         # Instancia formulário para vincular anúncio direto
         context['form_anuncio'] = AnuncioMarketplaceForm(produto=self.object)
         # Injeta flags de permissões RBAC
         context['pode_alterar_preco'] = pode_alterar_preco(self.request.user)
-        context['pode_ajustar_estoque_geral'] = pode_ajustar_estoque_geral(self.request.user)
+        context['pode_ajustar_estoque_geral'] = pode_ajustar_estoque_geral(self.request.user) and tem_funcionalidade(self.request.user, FUNC_CATALOGO_PRODUTO_EDITAR)
         context['pode_dar_baixa_avaria'] = pode_dar_baixa_avaria(self.request.user)
         context['pode_sincronizar'] = pode_disparar_sincronizacao(self.request.user)
         return context
 
 
 # Visualização para edição cadastral do produto, detectando mutações de saldo/preço e acionando sinais
-class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, UpdateView):
+class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, UpdateView):
     # Docstring documentando a edição com controle de histórico e restrição a operadores comuns
     """
     O QUE FAZ: Edição de Produto com detecção de mutação de preço/estoque e gravação de histórico (RN-04 / RN-09).
@@ -506,6 +572,8 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR (Total); USUARIO (Apenas descritivos).
     MULTI-TENANCY: Ownership check por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_EDITAR
 
     modulo_requerido = 'catalogo'
     model = Produto
@@ -523,13 +591,17 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
 
     # Salva o produto, identifica alterações de valor e grava os logs de auditoria correspondentes
     def form_valid(self, form):
-        # Carrega o estado anterior antes de persistir as modificações
-        produto_antigo = Produto.objects.get(pk=self.object.pk)
-        preco_anterior = produto_antigo.preco
-        estoque_anterior = produto_antigo.estoque
-
         with transaction.atomic():
+            # Trava o produto: o saldo pode ter mudado por uma venda depois que a tela foi aberta
+            produto_antigo = Produto.objects.select_for_update().get(pk=self.object.pk)
+            preco_anterior = produto_antigo.preco
+            estoque_anterior = produto_antigo.estoque
+
             self.object = form.save(commit=False)
+            novo_saldo = self.object.estoque
+            for campo in ('estoque', 'virtual_ativo', 'virtual_devido'):
+                setattr(self.object, campo, getattr(produto_antigo, campo))
+            abatido = definir_saldo(self.object, novo_saldo) if 'estoque' in form.changed_data else 0
             # Anexa o usuário executor para que os signals possam registrar autoria
             self.object._usuario_operacao = self.request.user
             self.object.save()
@@ -554,8 +626,8 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
                     loja=self.object.loja,
                     autor=self.request.user,
                     evento=EventoAuditoriaEnum.ALTERACAO_PRECO,
-                    detalhes=f"Preço do SKU '{self.object.sku}' alterado de R$ {preco_anterior} para R$ {self.object.preco}.",
-                    ip_origem=self.request.META.get('REMOTE_ADDR')
+                    detalhes=f"Preço do SKU '{self.object.sku}' alterado de {produto_antigo.preco_formatado} para {self.object.preco_formatado}.",
+                    ip_origem=obter_ip_cliente(self.request)
                 )
 
             # Audita especificamente a alteração de saldo de estoque
@@ -565,7 +637,7 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
                     autor=self.request.user,
                     evento=EventoAuditoriaEnum.AJUSTE_ESTOQUE,
                     detalhes=f"Estoque do SKU '{self.object.sku}' alterado de {estoque_anterior} para {self.object.estoque}.",
-                    ip_origem=self.request.META.get('REMOTE_ADDR')
+                    ip_origem=obter_ip_cliente(self.request)
                 )
 
             # Audita a edição cadastral geral do produto
@@ -574,9 +646,11 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EDICAO_PRODUTO,
                 detalhes=f"Dados do produto '{self.object.nome}' (SKU: {self.object.sku}) atualizados.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
 
+        registrar_preco_abaixo_custo(self.request, form)
+        avisar_abatimento(self.request, self.object, abatido)
         messages.success(self.request, f"Produto '{self.object.nome}' atualizado com sucesso!")
         return redirect(self.success_url)
 
@@ -588,7 +662,7 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
 
 
 # Visualização para exclusão definitiva de produtos com barreiras RBAC de gestores
-class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, CatalogDeletePermissionMixin, DeleteView):
+class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, CatalogDeletePermissionMixin, DeleteView):
     # Docstring documentando a proteção contra exclusão de produtos
     """
     O QUE FAZ: Exclusão de Produto protegida por RN-09.
@@ -596,6 +670,8 @@ class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR.
     MULTI-TENANCY: Isolado por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_EXCLUIR
 
     modulo_requerido = 'catalogo'
     model = Produto
@@ -606,6 +682,9 @@ class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
 
     # Remove o produto e registra o log de auditoria da exclusão
     def form_valid(self, form):
+        if self.object.virtual_devido or self.object.baixas_pedido.filter(quantidade_retida__gt=0).exists():
+            messages.error(self.request, f"O SKU '{self.object.sku}' tem pedido sem estoque aguardando tratamento e não pode ser excluído.")
+            return redirect('produto_detail', public_id=self.object.public_id)
         with transaction.atomic():
             sku = self.object.sku
             loja = self.object.loja
@@ -614,14 +693,14 @@ class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnersh
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EXCLUSAO_PRODUTO,
                 detalhes=f"Produto '{sku}' excluído da loja '{loja.nome}'.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
             messages.success(self.request, f"Produto SKU '{sku}' excluído com sucesso.")
             return super().form_valid(form)
 
 
 # Visualização para registro de baixa física por motivos operacionais de perda ou avaria
-class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, FormView):
+class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, FormView):
     # Docstring detalhando o registro de perdas com justificativa obrigatória
     """
     O QUE FAZ: Registro de baixa pontual de estoque por motivo de avaria ou perda física (RN-09).
@@ -630,18 +709,20 @@ class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogO
     MULTI-TENANCY: Isolado por loja.
     """
 
+    funcionalidade_requerida = FUNC_PEDIDOS_BAIXAR_ESTOQUE
+
     modulo_requerido = 'catalogo'
     template_name = 'catalogo/produto_baixa_estoque.html'
     form_class = ProdutoBaixaAvariaForm
 
     # Recupera a instância do produto informado na rota garantindo isolamento multi-tenant (elimina IDOR)
-    def dispatch(self, request, *args, **kwargs):
-        loja = getattr(request.user.perfil, 'loja', None) if not usuario_is_dev(request.user) else None
-        if loja:
-            self.produto = get_object_or_404(Produto, public_id=self.kwargs['public_id'], loja=loja)
-        else:
-            self.produto = get_object_or_404(Produto, public_id=self.kwargs['public_id'])
-        return super().dispatch(request, *args, **kwargs)
+    @cached_property
+    def produto(self):
+        """Buscado só depois das conferências de permissão; fora da própria loja, 404."""
+        produtos = Produto.objects.all()
+        if not usuario_is_dev(self.request.user):
+            produtos = produtos.filter(loja=self.request.user.perfil.loja_id)
+        return get_object_or_404(produtos, public_id=self.kwargs['public_id'])
 
     # Retorna o produto para validações internas de mixin
     def get_object(self, queryset=None):
@@ -659,15 +740,19 @@ class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogO
         tipo_baixa = form.cleaned_data['tipo_baixa']
         justificativa = form.cleaned_data['justificativa']
 
-        prod_locked, saldo_anterior, novo_saldo = executar_baixa_avaria_estoque(
-            produto_id=self.produto.pk,
-            loja=self.produto.loja,
-            quantidade=qtd,
-            tipo_baixa=tipo_baixa,
-            justificativa=justificativa,
-            usuario=self.request.user,
-            ip_origem=self.request.META.get('REMOTE_ADDR')
-        )
+        try:
+            prod_locked, saldo_anterior, novo_saldo = executar_baixa_avaria_estoque(
+                produto_id=self.produto.pk,
+                loja=self.produto.loja,
+                quantidade=qtd,
+                tipo_baixa=tipo_baixa,
+                justificativa=justificativa,
+                usuario=self.request.user,
+                ip_origem=obter_ip_cliente(self.request)
+            )
+        except ValidationError as erro:
+            form.add_error('quantidade', erro)
+            return self.form_invalid(form)
 
         # Emite alerta de nível WARNING caso o item não possua anúncios vinculados a sincronizar
         if prod_locked.anuncios_publicados.count() == 0:
@@ -690,7 +775,7 @@ class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogO
 
 
 # Visualização para ajuste geral do estoque (balanço de inventário) restrita a gestores
-class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, CatalogOwnershipCheckMixin, FormView):
+class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CatalogOwnershipCheckMixin, FormView):
     # Docstring documentando o ajuste geral de inventário
     """
     O QUE FAZ: Ajuste geral de saldo físico de estoque por gestores.
@@ -698,6 +783,8 @@ class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, Catalog
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR (USUARIO é bloqueado).
     MULTI-TENANCY: Isolado por loja.
     """
+
+    funcionalidade_requerida = FUNC_CATALOGO_PRODUTO_EDITAR
 
     modulo_requerido = 'catalogo'
     template_name = 'catalogo/produto_ajuste_estoque.html'
@@ -707,12 +794,15 @@ class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, Catalog
     def dispatch(self, request, *args, **kwargs):
         if not pode_ajustar_estoque_geral(request.user):
             raise PermissionDenied("Acesso negado: seu perfil não pode realizar ajuste geral de estoque (RN-09).")
-        loja = getattr(request.user.perfil, 'loja', None) if not usuario_is_dev(request.user) else None
-        if loja:
-            self.produto = get_object_or_404(Produto, public_id=self.kwargs['public_id'], loja=loja)
-        else:
-            self.produto = get_object_or_404(Produto, public_id=self.kwargs['public_id'])
         return super().dispatch(request, *args, **kwargs)
+
+    @cached_property
+    def produto(self):
+        """Buscado só depois das conferências de permissão; fora da própria loja, 404."""
+        produtos = Produto.objects.all()
+        if not usuario_is_dev(self.request.user):
+            produtos = produtos.filter(loja=self.request.user.perfil.loja_id)
+        return get_object_or_404(produtos, public_id=self.kwargs['public_id'])
 
     # Retorna o produto para os mixins
     def get_object(self, queryset=None):
@@ -724,17 +814,18 @@ class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, Catalog
         tipo_ajuste = form.cleaned_data['tipo_ajuste']
         justificativa = form.cleaned_data['justificativa']
 
-        prod_locked, saldo_anterior, novo_saldo = executar_ajuste_geral_estoque(
+        prod_locked, abatido, novo_saldo = executar_ajuste_geral_estoque(
             produto_id=self.produto.pk,
             loja=self.produto.loja,
             novo_saldo=novo_saldo,
             tipo_ajuste=tipo_ajuste,
             justificativa=justificativa,
             usuario=self.request.user,
-            ip_origem=self.request.META.get('REMOTE_ADDR')
+            ip_origem=obter_ip_cliente(self.request)
         )
 
         # Emite aviso caso não haja canais dependentes deste estoque
+        avisar_abatimento(self.request, prod_locked, abatido)
         if prod_locked.anuncios_publicados.count() == 0:
             messages.warning(
                 self.request,
@@ -755,7 +846,7 @@ class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, Catalog
 
 
 # Visualização para vinculação direta de um anúncio remoto (MLB...) ao produto local
-class AnuncioMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring documentando a vinculação de identificadores externos
     """
     O QUE FAZ: Cria e vincula um novo AnuncioMarketplace a um produto local.
@@ -763,6 +854,8 @@ class AnuncioMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, Vie
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR.
     MULTI-TENANCY: Valida loja do produto.
     """
+
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
 
     modulo_requerido = 'catalogo'
 
@@ -773,7 +866,7 @@ class AnuncioMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, Vie
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         form = AnuncioMarketplaceForm(request.POST, produto=produto)
         if form.is_valid():
@@ -788,11 +881,13 @@ class AnuncioMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, Vie
 
 
 # Visualização para desvinculação/exclusão de um anúncio direto
-class AnuncioMarketplaceDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioMarketplaceDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring explicativa
     """
     O QUE FAZ: Remove o vínculo de um anúncio de marketplace de um produto.
     """
+
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
 
     modulo_requerido = 'catalogo'
 
@@ -804,7 +899,7 @@ class AnuncioMarketplaceDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, Vie
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         item_id = anuncio.item_id_externo
         anuncio.delete()
@@ -831,7 +926,7 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         # Obtém a lista de IDs de anúncios marcados pelo operador
         selecionados_raw = request.POST.getlist('anuncios_selecionados')
@@ -840,7 +935,7 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
             return redirect('produto_detail', public_id=produto.public_id)
 
         # Converte em lista de inteiros seguros
-        selecionados_ids = [int(x) for x in selecionados_raw if str(x).isdigit()]
+        selecionados_ids = [u for x in selecionados_raw[:ITENS_POR_LOTE] if (u := ler_uuid(x))]
         if not selecionados_ids:
             messages.info(request, "Nenhum anúncio foi selecionado para envio.")
             return redirect('produto_detail', public_id=produto.public_id)
@@ -851,11 +946,11 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
         # Consulta anúncios vinculados via composição presentes na seleção
         anuncios_alvo = Anuncio.objects.filter(
             composicoes__produto=produto,
-            pk__in=selecionados_ids
+            public_id__in=selecionados_ids
         ).select_related('conta').distinct()
 
         # Consulta eventuais anúncios vinculados pelo modelo legado AnuncioMarketplace
-        anuncios_legado = produto.anuncios.filter(pk__in=selecionados_ids).select_related('conta_marketplace').all()
+        anuncios_legado = produto.anuncios.filter(public_id__in=selecionados_ids).select_related('conta_marketplace').all()
 
         total_alvo = anuncios_alvo.count() + anuncios_legado.count()
         if total_alvo == 0:
@@ -926,6 +1021,10 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
             return redirect('produto_detail', public_id=produto.public_id)
 
         # acao == 'enviar'
+        # Produto sem preço definido não é sincronizado (RN-06)
+        if produto.preco is None:
+            messages.error(request, "Defina o preço de venda antes de sincronizar o produto (RN-06).")
+            return redirect('produto_detail', public_id=produto.public_id)
         # Fluxo de envio de preço e estoque para os canais de marketplace
         sucessos = 0
         falhas = 0
@@ -999,7 +1098,10 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
             motivo_desc = f"Sincronização enviada ao canal {canal} (SKU: {sku}, ID: {anuncio.item_id_externo})"
             connector = get_connector_for_conta(conta)
             sucesso_p, msg_p, log_p = connector.atualizar_preco(anuncio.item_id_externo, produto.preco, usuario=request.user)
+            antes = envio_estoque.pendencia(conta.pk, anuncio.item_id_externo)
             sucesso_e, msg_e, log_e = connector.atualizar_estoque(anuncio.item_id_externo, produto.estoque, usuario=request.user)
+            if sucesso_e:
+                envio_estoque.quitar(antes, produto.estoque)
             if sucesso_p and sucesso_e:
                 sucessos += 1
                 anuncio.preco_sincronizado = produto.preco
@@ -1040,18 +1142,24 @@ class ProdutoSincronizarPrecoLoteView(LoginRequiredMixin, ModuloRequeridoMixin, 
 
     modulo_requerido = 'catalogo'
     form_class = ProdutoSincronizacaoLoteForm
+    http_method_names = ['post', 'options']          # não tem tela própria
 
     # Percorre cada produto e seus anúncios atualizando o preço no marketplace
     def form_valid(self, form):
         produtos_ids = form.cleaned_data['produtos_ids']
         user = self.request.user
-        qs = Produto.objects.filter(id__in=produtos_ids)
+        qs = Produto.objects.filter(public_id__in=produtos_ids)
         # Aplica isolamento de loja para operadores regulares
         if not usuario_is_dev(user):
             qs = qs.filter(loja=user.perfil.loja)
 
         total_anuncios = 0
         sucessos = 0
+        # Produtos sem preço definido ficam fora do envio e são informados ao operador (RN-06)
+        sem_preco = list(qs.filter(preco__isnull=True).values_list('sku', flat=True))
+        if sem_preco:
+            messages.warning(self.request, f"Não sincronizados por falta de preço (RN-06): {', '.join(sem_preco)}.")
+        qs = qs.filter(preco__isnull=False)
         for produto in qs:
             for anuncio in produto.anuncios.select_related('conta_marketplace').all():
                 total_anuncios += 1
@@ -1074,7 +1182,7 @@ class ProdutoSincronizarPrecoLoteView(LoginRequiredMixin, ModuloRequeridoMixin, 
 # ==============================================================================
 
 # Visualização para criar uma oferta diretamente na API do parceiro a partir do produto físico
-class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring documentando a publicação no marketplace (RF-04), restrições de permissão e multi-tenancy
     """
     O QUE FAZ: Publica um produto do catálogo como anúncio ativo em uma conta de marketplace (RF-04).
@@ -1083,14 +1191,10 @@ class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     MULTI-TENANCY: Restrito à loja do produto e conta do usuário (DEV com bypass global).
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
     template_name = 'catalogo/anuncio_publicar_form.html'
-
-    # Bloqueia operadores sem privilégios de sincronização/publicação
-    def dispatch(self, request, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user):
-            raise PermissionDenied("Acesso negado: o perfil USUARIO não possui permissão para publicar anúncios em marketplaces.")
-        return super().dispatch(request, *args, **kwargs)
 
     # Recupera o produto garantindo validação de tenant
     def get_object(self):
@@ -1106,6 +1210,10 @@ class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     # Renderiza o formulário de publicação
     def get(self, request, *args, **kwargs):
         produto = self.get_object()
+        # Produto sem preço definido não é publicado (RN-06)
+        if produto.preco is None:
+            messages.error(request, "Defina o preço de venda antes de publicar o produto (RN-06).")
+            return redirect('produto_detail', public_id=produto.public_id)
         form = PublicarAnuncioForm(produto=produto, autor=request.user)
         context = {
             'produto': produto,
@@ -1117,6 +1225,10 @@ class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     # Processa o formulário, aciona o conector e grava o registro em AnuncioMarketplace e LogAuditoria
     def post(self, request, *args, **kwargs):
         produto = self.get_object()
+        # Produto sem preço definido não é publicado (RN-06)
+        if produto.preco is None:
+            messages.error(request, "Defina o preço de venda antes de publicar o produto (RN-06).")
+            return redirect('produto_detail', public_id=produto.public_id)
         form = PublicarAnuncioForm(request.POST, produto=produto, autor=request.user)
 
         # Validações estruturais do formulário
@@ -1136,7 +1248,7 @@ class PublicarAnuncioView(LoginRequiredMixin, ModuloRequeridoMixin, View):
         # Validação multi-tenant rigorosa (produto e conta devem ser da mesma loja, a menos que DEV)
         # Validação rigorosa: impede publicação em contas de outras lojas
         if not usuario_is_dev(request.user) and produto.loja_id != conta.loja_id:
-            raise PermissionDenied("A conta de marketplace selecionada pertence a outra loja.")
+            raise Http404
 
         dados_extras = {
             'preco': preco,

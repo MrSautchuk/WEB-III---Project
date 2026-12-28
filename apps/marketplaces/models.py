@@ -4,6 +4,9 @@
 import uuid
 
 # Importa o módulo central de modelos ORM do framework Django
+from apps.core.limites import JSON_PEDIDO, JSONLimitado, TextoDeSistema
+from django.core.validators import MaxLengthValidator
+from apps.core.codigos import LNLNModel, restricao_lnln
 from django.db import models
 
 # Importa o modelo User padrão do Django para referências de autoria e usuários afetados nas auditorias
@@ -23,7 +26,7 @@ from apps.core.security import EncryptedTextField
 
 
 # Declaração do modelo principal representativo da conexão/credencial de marketplace da loja
-class ContaMarketplace(models.Model):
+class ContaMarketplace(LNLNModel):
     # Início do bloco de docstring descrevendo o propósito da conta, RBAC e integridade multi-tenant
     """
     O QUE FAZ: Representa a conexão e credenciais de uma conta de Marketplace vinculada a uma Loja (Tenant).
@@ -31,6 +34,9 @@ class ContaMarketplace(models.Model):
     PERMISSÕES RBAC: DEV (qualquer loja); ADMIN (sua própria loja); SUPERVISOR e USUARIO não gerenciam conexões.
     MULTI-TENANCY: FK obrigatória para Loja e restrição de unicidade ('loja', 'canal', 'seller_id_externo').
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'conta_marketplace'
     # Fim da documentação da classe ContaMarketplace
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
@@ -107,7 +113,7 @@ class ContaMarketplace(models.Model):
     )
 
     # Segredo privado da aplicação do lojista, gravado com criptografia Fernet em repouso
-    app_secret = EncryptedTextField(
+    app_secret = EncryptedTextField(validators=[MaxLengthValidator(4096)],
         blank=True,
         null=True,
         verbose_name="App Secret / Client Secret / Partner Key",
@@ -115,7 +121,7 @@ class ContaMarketplace(models.Model):
     )
 
     # Segredo compartilhado específico para conferência do HMAC da assinatura de webhook, protegido por Fernet
-    webhook_secret = EncryptedTextField(
+    webhook_secret = EncryptedTextField(validators=[MaxLengthValidator(4096)],
         blank=True,
         null=True,
         verbose_name="Webhook Secret",
@@ -124,12 +130,12 @@ class ContaMarketplace(models.Model):
 
     # Credenciais de Integração OAuth / API (Criptografadas em Repouso via Fernet)
     # Token de autorização para chamadas HTTP ativas, protegido em repouso
-    access_token = EncryptedTextField(
+    access_token = EncryptedTextField(validators=[MaxLengthValidator(4096)],
         blank=True, null=True, verbose_name="Access Token"
     )
 
     # Token de renovação utilizado para emitir novo access_token quando este expirar, cifrado com Fernet
-    refresh_token = EncryptedTextField(
+    refresh_token = EncryptedTextField(validators=[MaxLengthValidator(4096)],
         blank=True, null=True, verbose_name="Refresh Token"
     )
 
@@ -159,6 +165,7 @@ class ContaMarketplace(models.Model):
         verbose_name = "Conta de Marketplace"
         verbose_name_plural = "Contas de Marketplaces"
         constraints = [
+            restricao_lnln('conta_marketplace'),
             # Restringe cada loja a possuir no máximo uma única conexão ativa para cada canal de marketplace
             models.UniqueConstraint(
                 fields=['loja', 'canal'],
@@ -280,7 +287,7 @@ MarketplaceConta = ContaMarketplace
 
 
 # Modelo para persistência de telemetria técnica de comunicação com as APIs externas
-class LogSincronizacao(models.Model):
+class LogSincronizacao(LNLNModel):
     # Início do bloco de docstring detalhando o objetivo técnico e conformidade com RF-05 e RN-04
     """
     O QUE FAZ: Registro detalhado de telemetria, chamadas de API e respostas de comunicação com marketplaces externos.
@@ -288,6 +295,13 @@ class LogSincronizacao(models.Model):
     PERMISSÕES RBAC: DEV e ADMIN (leitura); gravação automática pelo sistema.
     MULTI-TENANCY: FK obrigatória para Loja com isolamento horizontal por tenant.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'log_sincronizacao'
+
+    # Identificador usado nos endereços; a busca por código abre o registro por ele
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name='ID Público (UUIDv4)')
+
     # Fim da docstring explicativa de LogSincronizacao
 
     # Loja proprietária da operação de sincronização para segregação multi-tenant
@@ -318,12 +332,12 @@ class LogSincronizacao(models.Model):
     )
 
     # Conteúdo estruturado enviado na requisição em formato JSON
-    payload_enviado = models.JSONField(
+    payload_enviado = JSONLimitado(
         default=dict, blank=True, verbose_name="Payload Enviado (JSON)"
     )
 
     # Corpo retornado pela API externa persistido em JSON
-    resposta_recebida = models.JSONField(
+    resposta_recebida = JSONLimitado(
         default=dict, blank=True, verbose_name="Resposta Recebida da API (JSON)"
     )
 
@@ -338,7 +352,7 @@ class LogSincronizacao(models.Model):
     )
 
     # Texto com a mensagem detalhada em caso de exceção de rede ou erro reportado pela API
-    mensagem_erro = models.TextField(
+    mensagem_erro = TextoDeSistema(
         blank=True, null=True, verbose_name="Mensagem de Erro / Diagnóstico"
     )
 
@@ -357,6 +371,7 @@ class LogSincronizacao(models.Model):
         verbose_name = "Log de Sincronização"
         verbose_name_plural = "Logs de Sincronização"
         ordering = ['-criado_em']
+        constraints = [restricao_lnln('log_sincronizacao')]
 
     # Representação textual legível contendo canal, evento, resultado e data/hora
     def __str__(self):
@@ -365,7 +380,7 @@ class LogSincronizacao(models.Model):
 
 
 # Modelo responsável por auditar alterações cadastrais críticas e eventos do sistema
-class LogAuditoria(models.Model):
+class LogAuditoria(LNLNModel):
     # Início do bloco de docstring documentando a conformidade com a rastreabilidade e governança
     """
     O QUE FAZ: Registro de auditoria de mutações críticas (RBAC, tenants, alterações manuais de catálogo e estoque).
@@ -373,6 +388,9 @@ class LogAuditoria(models.Model):
     PERMISSÕES RBAC: DEV (global); ADMIN e SUPERVISOR (leitura da loja); gravação automática pelo sistema.
     MULTI-TENANCY: FK para Loja com isolamento por inquilino.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'log_auditoria'
     # Fim da docstring explicativa de LogAuditoria
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
@@ -409,7 +427,7 @@ class LogAuditoria(models.Model):
     )
 
     # Descrição contextual com os detalhes das mutações ocorridas
-    detalhes = models.TextField(
+    detalhes = TextoDeSistema(
         verbose_name="Detalhes da Ação / Histórico de Alterações"
     )
 
@@ -428,6 +446,7 @@ class LogAuditoria(models.Model):
         verbose_name = "Log de Auditoria"
         verbose_name_plural = "Logs de Auditoria"
         ordering = ['-criado_em']
+        constraints = [restricao_lnln('log_auditoria')]
 
     # Representação textual amigável identificando evento, autor e timestamp
     def __str__(self):
@@ -436,13 +455,16 @@ class LogAuditoria(models.Model):
 
 
 # Modelo encarregado de registrar o ciclo de vida dos webhooks recebidos e assegurar idempotência
-class WebhookEventLog(models.Model):
+class WebhookEventLog(LNLNModel):
     # Início do bloco de docstring que detalha o tratamento contra duplicidades de baixa de estoque
     """
     O QUE FAZ: Registro de eventos de Webhook com controle estrito de idempotência e auditoria de ciclo de vida.
     POR QUE FAZ: Impede deduplicações de baixa de estoque caso o marketplace reenvie a mesma notificação (retentativas de rede, atualizações intermediárias de pedidos).
     PERMISSÕES RBAC: DEV e ADMIN (consulta); gravação automatizada pelo webhook.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'evento_webhook'
     # Fim da documentação de WebhookEventLog
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
@@ -476,7 +498,7 @@ class WebhookEventLog(models.Model):
     )
 
     # Cópia integral do JSON bruto recebido no webhook
-    payload_raw = models.JSONField(
+    payload_raw = JSONLimitado(max_bytes=JSON_PEDIDO,
         default=dict, verbose_name="Payload Bruto da Notificação"
     )
 
@@ -490,7 +512,7 @@ class WebhookEventLog(models.Model):
     )
 
     # Detalhamento de exceções caso o processamento falhe
-    error_log = models.TextField(
+    error_log = TextoDeSistema(
         null=True, blank=True, verbose_name="Log de Erro / Justificativa"
     )
 
@@ -517,6 +539,7 @@ class WebhookEventLog(models.Model):
             # Índice para expurgo e ordenação por data de recebimento
             models.Index(fields=['received_at'], name='idx_wh_received_at'),
         ]
+        constraints = [restricao_lnln('evento_webhook')]
 
     # Representação textual informando marketplace, tópico, recurso e status
     def __str__(self):

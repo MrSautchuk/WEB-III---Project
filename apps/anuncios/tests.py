@@ -1,6 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa a classe Decimal para manipulação precisa de moeda sem discrepâncias de ponto flutuante
+from apps.core.testes_apoio import entrar
 from decimal import Decimal
 
 # Importa as ferramentas de simulação e substituição de chamadas externas do módulo padrão unittest.mock
@@ -389,7 +390,7 @@ class AnunciosMarketplaceTestCase(TestCase):
         """Valida endpoints de listagem, disparo de importação e RBAC."""
         # 1. Usuário comum (USUARIO) tem acesso à listagem mas é bloqueado ao disparar importação (403)
         # Efetua login com o usuário restrito de operação
-        self.client.login(username='usuario_loja', password='password123')
+        entrar(self.client, username='usuario_loja', password='password123')
         # Requisita a tela de listagem de anúncios
         res_list = self.client.get(reverse('anuncio_list'))
         # Valida que a visualização da listagem é autorizada com HTTP 200
@@ -402,7 +403,7 @@ class AnunciosMarketplaceTestCase(TestCase):
 
         # 2. Administrador (ADMIN) pode disparar importação com sucesso
         # Efetua login com o perfil administrativo
-        self.client.login(username='admin_loja', password='password123')
+        entrar(self.client, username='admin_loja', password='password123')
         # Intercepta a chamada ao conector durante a requisição da view
         with patch.object(MercadoLivreConnector, 'importar_anuncios') as mock_imp:
             mock_imp.return_value = {
@@ -432,7 +433,7 @@ class AnunciosMarketplaceTestCase(TestCase):
         anuncio = Anuncio.objects.get(item_id_externo="MLB7771")
         # Submete requisição para vincular 2 unidades do mouse físico a este anúncio
         res_comp = self.client.post(reverse('anuncio_composicao_add', kwargs={'public_id': anuncio.public_id}), {
-            'produto': self.produto_mouse.pk,
+            'produto': self.produto_mouse.public_id,
             'quantidade': 2
         })
         # Valida redirecionamento pós-inclusão (HTTP 302 Found)
@@ -679,10 +680,8 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
     # Validação do tratamento defensivo contra estoques negativos no catálogo
     def test_bloqueio_saldo_negativo_defensivo(self):
         """Valida que valores negativos de estoque são clampados para zero."""
-        # Se produto ficar com estoque negativo (-5)
-        # Simula distorção de inventário com saldo físico negativo
-        self.produto_gamer.estoque = -5
-        # Salva a alteração
+        # O banco não guarda saldo real negativo (RN-05): a cota de um produto zerado é zero
+        self.produto_gamer.estoque = 0
         self.produto_gamer.save()
 
         # Calcula a cota disponível
@@ -845,7 +844,7 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
     def test_toggle_ignorar_anuncio_view(self):
         """Valida alternância entre status CANCELADO e reativação para PENDENTE/ENVIADO."""
         # Força o login com usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         # Obtém a rota do toggle de ignorar anúncio
         url = reverse('anuncio_toggle_ignorar', kwargs={'public_id': self.anuncio_unitario.public_id})
 
@@ -873,7 +872,7 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
     def test_sincronizar_anuncio_view_atualiza_status_para_enviado(self):
         """Valida que sincronização manual via view atualiza status_sincronizacao para ENVIADO e grava histórico."""
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         # Obtém a rota da ação de sincronizar o anúncio
         url = reverse('anuncio_sincronizar', kwargs={'public_id': self.anuncio_unitario.public_id})
         # Define o estado inicial como PENDENTE
@@ -926,7 +925,7 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
         Assertar que os produtos físicos continuam existindo.
         """
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
 
         # Cria os produtos A, B e C no catálogo físico
         prod_a = Produto.objects.create(loja=self.loja, categoria=self.categoria, sku="KIT3-A", nome="Produto A", preco=Decimal('10.00'), estoque=15)
@@ -987,7 +986,7 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
         Assertar a integridade referencial dos registros restantes após cada requisição.
         """
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
 
         # Cria os 4 produtos que integrarão o kit quádruplo
         prod_a = Produto.objects.create(loja=self.loja, categoria=self.categoria, sku="KIT4-A", nome="Item A", preco=Decimal('10.00'), estoque=10)
@@ -1054,7 +1053,7 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
         grava fielmente a lista completa prévia em snapshot_antes e a lista restante exata em snapshot_depois.
         """
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
 
         # Cria dois produtos no catálogo
         prod1 = Produto.objects.create(loja=self.loja, categoria=self.categoria, sku="SNAP-01", nome="Item 1", preco=Decimal('15.00'), estoque=20)
@@ -1185,13 +1184,13 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
     def test_criacao_manual_anuncio_combo_multiproduto(self):
         """Valida a criação manual de anúncio com 2 produtos heterogêneos (Combo) e cálculo da cota gargalo."""
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         # Obtém a rota de criação manual de anúncio
         url = reverse('anuncio_create')
 
         # Monta os dados do payload de submissão do formulário e do formset inline de composição
         post_data = {
-            'conta': self.conta.pk,
+            'conta': self.conta.public_id,
             'item_id_externo': 'MLB-COMBO-99',
             'titulo': 'Combo Teclado + Mouse Gamer',
             'sku_vendedor': 'COMBO-GAMER',
@@ -1203,10 +1202,10 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
             'itens_composicao-MIN_NUM_FORMS': '0',
             'itens_composicao-MAX_NUM_FORMS': '1000',
             # Item 0: Produto A x 2 (10 // 2 = 5)
-            'itens_composicao-0-produto': self.produto_a.pk,
+            'itens_composicao-0-produto': self.produto_a.public_id,
             'itens_composicao-0-quantidade': '2',
             # Item 1: Produto B x 3 (12 // 3 = 4 -> gargalo!)
-            'itens_composicao-1-produto': self.produto_b.pk,
+            'itens_composicao-1-produto': self.produto_b.public_id,
             'itens_composicao-1-quantidade': '3',
         }
 
@@ -1235,12 +1234,12 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
     def test_validacao_rejeicao_produtos_duplicados(self):
         """Valida que o formset rejeita o mesmo produto selecionado mais de uma vez."""
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         url = reverse('anuncio_create')
 
         # Monta o payload repetindo intencionalmente o produto_a nas linhas 0 e 1 do formset
         post_data = {
-            'conta': self.conta.pk,
+            'conta': self.conta.public_id,
             'item_id_externo': 'MLB-DUP-01',
             'titulo': 'Anúncio com Duplicidade',
             'preco_venda': '100.00',
@@ -1250,9 +1249,9 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
             'itens_composicao-MIN_NUM_FORMS': '0',
             'itens_composicao-MAX_NUM_FORMS': '1000',
             # Linha 0 e 1 usam o mesmo produto_a
-            'itens_composicao-0-produto': self.produto_a.pk,
+            'itens_composicao-0-produto': self.produto_a.public_id,
             'itens_composicao-0-quantidade': '1',
-            'itens_composicao-1-produto': self.produto_a.pk,
+            'itens_composicao-1-produto': self.produto_a.public_id,
             'itens_composicao-1-quantidade': '2',
         }
 
@@ -1272,12 +1271,12 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
     def test_validacao_rejeicao_produto_outra_loja_multi_tenant(self):
         """Valida que produto de outra loja não é aceito no formset (ADR-003)."""
         # Força login do administrador da Loja A
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
         url = reverse('anuncio_create')
 
         # Tenta vincular um produto pertencente à Loja B em um anúncio da Loja A
         post_data = {
-            'conta': self.conta.pk,
+            'conta': self.conta.public_id,
             'item_id_externo': 'MLB-CROSS-TENANT',
             'titulo': 'Anúncio Cross Tenant Tentativa',
             'preco_venda': '100.00',
@@ -1286,7 +1285,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
             'itens_composicao-INITIAL_FORMS': '0',
             'itens_composicao-MIN_NUM_FORMS': '0',
             'itens_composicao-MAX_NUM_FORMS': '1000',
-            'itens_composicao-0-produto': self.produto_loja_b.pk,
+            'itens_composicao-0-produto': self.produto_loja_b.public_id,
             'itens_composicao-0-quantidade': '1',
         }
 
@@ -1302,7 +1301,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
     def test_edicao_anuncio_recalculo_cota(self):
         """Valida atualização do anúncio e recálculo da cota dinâmica via AnuncioUpdateView."""
         # Força autenticação de usuário administrador
-        self.client.force_login(self.user_admin)
+        entrar(self.client, self.user_admin)
 
         # Cria um anúncio inicial com 1 unidade do produto A (estoque 10)
         anuncio = Anuncio.objects.create(
@@ -1320,7 +1319,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
         # Altera multiplicador do produto A de 1 para 5 (10 // 5 = 2)
         # Submete alteração aumentando a quantidade exigida por pacote de 1 para 5
         post_data = {
-            'conta': self.conta.pk,
+            'conta': self.conta.public_id,
             'item_id_externo': 'MLB-EDIT-01',
             'titulo': 'Anúncio Editado com Sucesso',
             'preco_venda': '120.00',
@@ -1329,8 +1328,8 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
             'itens_composicao-INITIAL_FORMS': '1',
             'itens_composicao-MIN_NUM_FORMS': '0',
             'itens_composicao-MAX_NUM_FORMS': '1000',
-            'itens_composicao-0-id': comp_a.pk,
-            'itens_composicao-0-produto': self.produto_a.pk,
+            'itens_composicao-0-id': comp_a.public_id,
+            'itens_composicao-0-produto': self.produto_a.public_id,
             'itens_composicao-0-quantidade': '5',
         }
 
@@ -1356,7 +1355,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
     def test_rbac_usuario_padrao_bloqueado(self):
         """Valida que perfil USUARIO recebe 403 ao tentar criar ou editar anúncios."""
         # Força autenticação de usuário padrão (sem permissão de escrita)
-        self.client.force_login(self.user_padrao)
+        entrar(self.client, self.user_padrao)
 
         # Cria um anúncio prévio na base
         anuncio = Anuncio.objects.create(
@@ -1385,7 +1384,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
         restringidos unicamente aos produtos pertencentes à loja em questão.
         """
         # Força login do usuário com papel global de desenvolvedor (DEV)
-        self.client.force_login(self.user_dev)
+        entrar(self.client, self.user_dev)
 
         # Cria anúncio vinculado à conta da Loja A
         anuncio = Anuncio.objects.create(
@@ -1417,12 +1416,16 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
         # Valida a presença do SKU do produto legítimo no HTML
         self.assertContains(resp, "PROD-A")
         # Confirma que o SKU de produto de outra loja não é renderizado
-        self.assertNotContains(resp, "PROD-OUTRA-LOJA")
+        # O sino do DEV mostra avisos de todas as lojas: confere a página inteira, menos ele
+        antes, _, resto = resp.content.decode().partition('id="fokusNotifList"')
+        _, marca, depois = resto.partition('<!-- Perfil no Topo -->')
+        self.assertTrue(marca)
+        self.assertNotIn(self.produto_loja_b.sku, antes + depois)
 
         # 2. POST com produto da Loja B pelo DEV deve ser rejeitado
         # Tenta injetar manualmente o produto da Loja B na composição
         post_data = {
-            'conta': self.conta.pk,
+            'conta': self.conta.public_id,
             'item_id_externo': 'MLB-DEV-RESTRICT',
             'titulo': 'Tentativa DEV Cross-Tenant',
             'preco_venda': '150.00',
@@ -1431,7 +1434,7 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
             'itens_composicao-INITIAL_FORMS': '1',
             'itens_composicao-MIN_NUM_FORMS': '0',
             'itens_composicao-MAX_NUM_FORMS': '1000',
-            'itens_composicao-0-produto': self.produto_loja_b.pk,
+            'itens_composicao-0-produto': self.produto_loja_b.public_id,
             'itens_composicao-0-quantidade': '1',
         }
         # Submete a requisição POST

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Temas: exemplo dinâmico</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#F1F3F5;color:#1A202C;font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:auto;padding:24px 20px}h1{font-size:24px;margin:0}h2{font-size:16px;margin:0 0 10px}p{margin:4px 0 16px;color:#4A5568}
+.g{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}@media(max-width:820px){.g{grid-template-columns:minmax(0,1fr)}}
+.c{background:#fff;border:1px solid #D5DAE0;border-radius:10px;padding:16px;margin-bottom:16px}
+.l{display:flex;align-items:center;gap:10px}.l h2{margin:0;flex:1}.l code{font:14px Consolas,monospace}
+input[type=color]{width:44px;height:32px;padding:2px;border:1px solid #8590A0;border-radius:6px;background:#fff;cursor:pointer}
+label{display:block;margin-top:12px;font-size:13px;color:#4A5568}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;border-radius:8px;border:1px solid #8590A0;margin:4px 0 0;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:26px;border-radius:5px;background:#fff;border:2px solid #1A202C}
+input[type=range]::-moz-range-thumb{width:9px;height:22px;border-radius:5px;background:#fff;border:2px solid #1A202C}
+:focus-visible{outline:3px solid #2B6CB0;outline-offset:2px}
+#aviso{min-height:44px;margin:10px 0 0;font-size:13px;color:#4A5568}
+.a{display:flex;align-items:center;gap:10px;padding:6px 0}.a i{width:30px;height:30px;border-radius:6px;border:1px solid #8590A0}.a b{flex:1}.a code{font:14px Consolas,monospace}
+#tons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#tons button{padding:0;border:2px solid #B9C1CB;border-radius:8px;overflow:hidden;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+#tons button[aria-pressed=true]{border-color:#1A202C;box-shadow:0 0 0 2px #1A202C}
+#tons span{display:block;height:9px}#tons em{display:block;font-style:normal;padding:7px 6px}#tons u{display:block;width:60%;height:9px;margin:0 6px 8px;border-radius:3px}
+#v{display:flex;border-radius:10px;overflow:hidden;border:1px solid #8590A0;min-height:290px}
+#v nav{width:128px;padding:14px 12px;font-size:14px}#v nav div{padding:5px 0}#v section{flex:1;padding:16px;min-width:0}
+#k{border-radius:8px;padding:16px;border:1px solid;margin-top:12px}#k button{font:inherit;font-weight:600;border:0;border-radius:6px;padding:8px 16px;margin-top:12px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #E2E8F0}td+td,th+th{text-align:right}.ok{color:#17693F;font-weight:600}.no{color:#B3261E;font-weight:600}
+#temas{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+#temas button{border:2px solid #B9C1CB;border-radius:8px;background:#fff;color:inherit;padding:0 0 6px;overflow:hidden;cursor:pointer;font:inherit;font-size:13px;line-height:1.35}
+#temas button[aria-pressed=true]{border-color:#1A202C;box-shadow:0 0 0 2px #1A202C}#temas span{display:flex;height:22px;margin-bottom:5px}#temas i{flex:1}
+#nota{font-size:13px;margin:8px 0 10px}#pers{font:inherit;padding:7px 14px;border:1px solid #1A202C;border-radius:6px;background:#fff;color:#1A202C;cursor:pointer}[hidden]{display:none!important}
+#n button{display:block;width:100%;text-align:left;font:inherit;background:none;color:inherit;border:0;border-left:3px solid transparent;padding:6px 8px;margin-top:4px;cursor:pointer}#n button[aria-current]{border-color:currentColor;font-weight:700}
+#k input{display:block;width:100%;font:inherit;padding:7px 9px;border:1px solid;border-radius:6px;margin-top:3px}#k label{color:inherit}#k td,#k th{text-align:left}
+#pal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#pal button{border:2px solid #B9C1CB;border-radius:6px;background:#fff;color:inherit;font:inherit;font-size:12px;line-height:1.3;padding:0 2px 4px;overflow:hidden;cursor:pointer}#pal button[aria-pressed=true]{border-color:#1A202C}#pal span{display:flex;height:14px;margin:0 -2px 3px}#pal i{flex:1}
+</style></head><body><main>
+<h1>Temas: exemplo dinâmico</h1>
+<p>Escolha o tema e o tom. T01 a T09 são prontos; no T10 você escolhe Fundos e Destaques, e Escritas e Barras variam sozinhas.</p>
+<div class="c"><h2>Tema</h2><div id="temas"></div></div>
+<div class="g"><div>
+<div class="c"><h2 id="nome"></h2><div class="a"><i id="c0"></i><b>Fundos</b><code id="x0"></code></div><div class="a"><i id="c1"></i><b>Destaques</b><code id="x1"></code></div><div class="a"><i id="c2"></i><b>Escritas</b><code id="x2"></code></div><div class="a"><i id="c3"></i><b>Barras</b><code id="x3"></code></div>
+<p id="nota"></p><button type="button" id="pers">Personalizar no T10</button></div>
+<div id="livre">
+<div class="c"><h2>Paletas sugeridas</h2><div id="pal"></div></div>
+<div class="c"><div class="l"><h2>Fundos</h2><code id="fx"></code><input type="color" id="fc" aria-label="Escolher a cor de Fundos"></div>
+<label for="fh">Cor</label><input type="range" id="fh" max="359"><label for="fs">Intensidade</label><input type="range" id="fs" max="60"></div>
+<div class="c"><div class="l"><h2>Destaques</h2><code id="dx"></code><input type="color" id="dc" aria-label="Escolher a cor de Destaques"></div>
+<label for="dh">Cor</label><input type="range" id="dh" max="359"><label for="ds">Intensidade</label><input type="range" id="ds" max="100">
+<label for="dl">Brilho (a parte listrada não atinge 4,5:1)</label><input type="range" id="dl" max="100" step="0.5" aria-describedby="aviso">
+<div id="aviso" aria-live="polite"></div></div>
+</div>
+</div><div>
+<div class="c"><h2>Tom</h2><div id="tons"></div></div>
+<div class="c"><h2>Resultado</h2><div id="v"><nav id="n" aria-label="Menu do exemplo"><strong>Menu</strong><button type="button">Início</button><button type="button">Clientes</button><button type="button">Cadastro</button></nav>
+<section id="s"><strong id="tt"></strong><div id="k"></div></section></div></div>
+<div class="c"><h2>Contraste</h2><table><thead><tr><th>Par</th><th>Razão</th><th>Mínimo</th></tr></thead><tbody id="p"></tbody></table></div>
+</div></div></main>
+<script>
+const TOM=[['Claro',97],['Tom 2',86],['Tom 3',74],['Tom 4',65],['Tom 5',30],['Escuro',8]];
+const hsl=(h,s,l)=>{s/=100;l/=100;const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return[f(0),f(8),f(4)]};
+const hex=c=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+const mix=(a,b,p)=>a.map((v,i)=>Math.round(v+(b[i]-v)*p));
+const lum=c=>{const[r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
+const raz=(a,b)=>{const x=lum(a),y=lum(b);return Math.floor((Math.max(x,y)+.05)/(Math.min(x,y)+.05)*100+1e-9)/100};
+const B=[255,255,255],P=[0,0,0];
+const perto=(h,s,l,ok)=>{for(let d=0;d<=100;d+=.5)for(const x of[l-d,l+d])if(x>=0&&x<=100){const c=hsl(h,s,x);if(ok(c))return[c,x]}return null};
+function tema(e,t){
+  const esc=t>3,topo=esc?B:P;let fl=TOM[t][1],F,S;
+  do{F=hsl(e.fh,e.fs,fl);S=mix(F,B,[1,.45,.2,.16,.09,.07][t]);fl+=esc?-1:1}while(Math.min(raz(topo,F),raz(topo,S))<6&&fl>0&&fl<100);
+  const serve=c=>raz(c,F)>=4.5&&raz(c,S)>=4.5;
+  const [D,dl]=perto(e.dh,e.ds,e.dl,serve);
+  const melhor=esc?B:P,alvo=Math.min(7,raz(melhor,F),raz(melhor,S));
+  const E=(perto(e.dh,Math.min(e.ds,35),esc?94:12,c=>raz(c,F)>=alvo&&raz(c,S)>=alvo)||[melhor])[0];
+  const bs=esc?Math.min(e.ds,75)*.5:e.ds;
+  const R=perto(e.dh,bs,esc?(t==4?14:20):Math.min(e.dl,40),c=>raz(B,c)>=(esc?4.5:7)&&raz(c,F)>=1.5)[0];
+  let G=E;for(const p of[.35,.3,.25,.2,.15,.1,.05]){const c=mix(E,F,p);if(serve(c)){G=c;break}}
+  const T=raz(B,D)>=4.5?B:P;
+  return{esc,F,S,D,dl,E,R,G,T,serve,pares:[['Escritas × Fundos',raz(E,F)],['Texto suave × Fundos',raz(G,F)],['Destaques × Fundos',raz(D,F)],['Destaques × cartão',raz(D,S)],['Texto do botão × Destaques',raz(T,D)],['Texto do menu × Barras',raz(B,R)]]};
+}
+/* Gerado de temas.py por: python catalogo.py --exemplo */
+const PRONTOS={"T01":{"nome":"Profissional","tons":[["#F8FAF8","#1B4D3E","#1A202C","#1B4D3E","#FFFFFF","#686C73","#1B4D3E","#1B4D3E","#FFFFFF","#FFFFFF","#FFFFFF","#DADCDA","#8E8F8E"],["#D3D6D4","#1B4D3E","#1A202C","#1B4D3E","#E7E8E7","#484E56","#1B4D3E","#1B4D3E","#FFFFFF","#FFFFFF","#E7E8E7","#B3B6B4","#7D7F7E"],["#B0B6B3","#1B4D3E","#191F2B","#1B4D3E","#C0C5C2","#373D46","#194638","#1B4D3E","#FFFFFF","#FFFFFF","#D2D5D3","#909593","#656867"],["#989E9B","#1B4D3E","#000000","#1B4D3E","#A8AEAB","#262827","#123228","#1B4D3E","#FFFFFF","#FFFFFF","#C0C5C3","#7D827F","#545755"],["#48514E","#6DB99E","#FFFFFF","#20322C","#58615E","#EDEEED","#D5EBE3","#6DB99E","#111827","#FFFFFF","#5E6663","#6D7471","#BDC0BF"],["#121816","#3FA37F","#E6ECE9","#2A423B","#232826","#9CA29F","#50AB8B","#3FA37F","#111827","#FFFFFF","#2A2F2D","#3D4240","#797D7B"]]},"T02":{"nome":"Sofisticado","tons":[["#FAF8FB","#6B21A8","#2E1065","#6B21A8","#FFFFFF","#75619A","#6B21A8","#6B21A8","#FFFFFF","#FFFFFF","#FFFFFF","#DCDADD","#8F8E90"],["#D6D3D7","#6B21A8","#2E1065","#6B21A8","#E8E7E9","#584182","#6B21A8","#6B21A8","#FFFFFF","#FFFFFF","#E8E7E9","#B6B3B7","#817F82"],["#B6B0BC","#6B21A8","#240C4F","#6B21A8","#C5C0C9","#412D65","#581B8A","#6B21A8","#FFFFFF","#FFFFFF","#D5D2D8","#95909A","#68656C"],["#A098A7","#661FA0","#000000","#6B21A8","#AFA8B5","#28262A","#3F1363","#661FA0","#FFFFFF","#FFFFFF","#C5C0CA","#837D89","#58545C"],["#52495C","#C68FFA","#FFFFFF","#382647","#62596B","#E5E4E7","#EDDCFD","#C68FFA","#111827","#FFFFFF","#675F70","#756D7D","#C0BCC3"],["#17131D","#A855F7","#F3E8FF","#48315B","#27242D","#A69DB0","#BB7AF9","#924AD7","#FFFFFF","#FFFFFF","#2E2B34","#413D46","#7C797F"]]},"T03":{"nome":"Sóbrio","tons":[["#F8FAFC","#334155","#0F172A","#334155","#FFFFFF","#616674","#334155","#334155","#FFFFFF","#FFFFFF","#FFFFFF","#DADCDE","#8E8F90"],["#D3D6DA","#334155","#0F172A","#334155","#E7E8EB","#4A505F","#334155","#334155","#FFFFFF","#FFFFFF","#E7E8EB","#B3B6B9","#7D7F82"],["#B0B4BC","#334155","#0F172A","#334155","#C0C3C9","#373E4F","#313F52","#334155","#FFFFFF","#FFFFFF","#D2D4D8","#90949A","#63666A"],["#979DA6","#334155","#000000","#334155","#A8ADB4","#26272A","#232D3B","#334155","#FFFFFF","#FFFFFF","#C0C4C9","#7C8188","#53565B"],["#474F5E","#9DAABE","#FFFFFF","#2C3037","#585F6C","#EDEDEF","#E4E7ED","#9DAABE","#111827","#FFFFFF","#5D6471","#6C727E","#BDC0C5"],["#0F172A","#94A3B8","#F8FAFC","#373C45","#202739","#A6ABB3","#94A3B8","#94A3B8","#111827","#FFFFFF","#272E3F","#3A4150","#777C86"]]},"T04":{"nome":"Animado","tons":[["#FFF5F8","#BE185D","#4C0519","#AB1654","#FFFFFF","#8B5967","#BE185D","#BE185D","#FFFFFF","#FFFFFF","#FFFFFF","#E0D8DA","#928C8E"],["#DBD1D4","#BE185D","#4C0519","#AB1654","#EBE6E7","#774251","#A31550","#BE185D","#FFFFFF","#FFFFFF","#EBE6E7","#BAB2B4","#847E80"],["#C0ADB4","#AB1654","#3E0415","#AB1654","#CDBDC3","#5F2E3D","#780F3B","#AB1654","#FFFFFF","#FFFFFF","#DBCFD4","#9D8E94","#6C6266"],["#AB969D","#8B1244","#000000","#AB1654","#B8A7AD","#2B2627","#580B2B","#8B1244","#FFFFFF","#FFFFFF","#CCC0C4","#8C7B81","#5E5256"],["#5E4750","#F88498","#FFFFFF","#452231","#6C5860","#E7E3E5","#FDDDE2","#F88498","#111827","#FFFFFF","#715D65","#7E6C73","#C4BBBF"],["#1E1216","#F43F5E","#FFE4E6","#5A2D40","#2E2326","#B09B9D","#F66981","#F44764","#111827","#FFFFFF","#352A2D","#473D40","#80797B"]]},"T05":{"nome":"Alegre","tons":[["#FCF9F5","#D96B0A","#292524","#8B4406","#FFFFFF","#686563","#AB5508","#D96B0A","#111827","#FFFFFF","#FFFFFF","#DEDBD8","#908E8C"],["#D8D5D1","#B25808","#292524","#8B4406","#EAE8E6","#55514F","#874306","#AE5608","#FFFFFF","#FFFFFF","#EAE8E6","#B8B5B2","#817F7D"],["#BEB6AD","#914807","#24201F","#8B4406","#CBC5BD","#433E3B","#673305","#914807","#FFFFFF","#FFFFFF","#DAD5CF","#9C958E","#6D6863"],["#AA9F96","#773B06","#020202","#8B4406","#B8AEA7","#2C2927","#4D2604","#773B06","#FFFFFF","#FFFFFF","#CCC5C0","#8B827B","#5F5854"],["#5E5248","#EEA051","#FFFFFF","#433121","#6C6258","#EFEEED","#FBEBDA","#EEA051","#111827","#FFFFFF","#71675E","#7E756D","#C9C5C2"],["#1A1715","#EA8A28","#F5F5F4","#4F3A27","#2A2725","#A8A7A6","#EA8A28","#EA8A28","#111827","#FFFFFF","#312E2C","#43413F","#7D7C7B"]]},"T06":{"nome":"Luxuoso","tons":[["#FAF8F5","#8A6A1F","#292524","#6E5519","#FFFFFF","#686463","#87681E","#8A6A1F","#FFFFFF","#FFFFFF","#FFFFFF","#DCDAD8","#8F8E8C"],["#D6D4D1","#8A6A1F","#292524","#6E5519","#E8E7E6","#54514F","#695118","#8A6A1F","#FFFFFF","#FFFFFF","#E8E7E6","#B6B4B2","#7F7E7D"],["#B9B5AE","#715719","#221F1E","#6E5519","#C7C4BE","#403D3B","#4F3D12","#715719","#FFFFFF","#FFFFFF","#D7D5D0","#98948F","#696663"],["#A39F96","#5C4715","#000000","#6E5519","#B2AEA7","#292826","#3A2D0D","#5C4715","#FFFFFF","#FFFFFF","#C8C5C0","#86827B","#5B5854"],["#565148","#D5A63B","#FFFFFF","#38301F","#656158","#EEEEED","#F5E9CE","#D5A63B","#111827","#FFFFFF","#6A665E","#78746D","#C4C2BF"],["#1A1713","#D4A437","#FEF9C3","#443B26","#2A2724","#AEAA85","#D4A437","#D4A437","#111827","#FFFFFF","#312E2B","#43413D","#7D7C79"]]},"T07":{"nome":"SoftClean","tons":[["#F0F7FF","#0284C7","#0C4A6E","#015E8D","#FFFFFF","#3A6D8B","#0270A9","#0275B1","#FFFFFF","#FFFFFF","#FFFFFF","#D3D9E0","#8B8F94"],["#CCD3DC","#0275B1","#0B4262","#015E8D","#E3E7EC","#285874","#025885","#0275B1","#FFFFFF","#FFFFFF","#E3E7EC","#ADB3BB","#7B7F85"],["#A7B6C2","#015F8F","#05202F","#015E8D","#B9C5CE","#253E4C","#014263","#015F8F","#FFFFFF","#FFFFFF","#CDD5DC","#89959F","#60686F"],["#8EA0AE","#014E75","#000000","#015E8D","#A0AFBB","#24282C","#013049","#014E75","#FFFFFF","#FFFFFF","#BBC5CE","#74838F","#4E5860"],["#405464","#38BDF8","#FFFFFF","#203641","#516372","#ECEEF0","#D1F0FD","#38BDF8","#111827","#FFFFFF","#576977","#667683","#BDC4CA"],["#0C1824","#38BDF8","#E0F2FE","#263F4C","#1D2833","#96A6B2","#38BDF8","#38BDF8","#111827","#FFFFFF","#242F3A","#38424B","#767D83"]]},"T08":{"nome":"Noturno","tons":[["#F5F6FC","#4338CA","#1E1B4B","#4338CA","#FFFFFF","#696889","#4338CA","#4338CA","#FFFFFF","#FFFFFF","#FFFFFF","#D8D8DE","#8F8F93"],["#D0D2DA","#4338CA","#1E1B4B","#4338CA","#E5E6EB","#4B496F","#4338CA","#4338CA","#FFFFFF","#FFFFFF","#E5E6EB","#B1B3B9","#7E7F83"],["#AFB1C1","#4338CA","#19163E","#4338CA","#BFC1CD","#373558","#322A98","#4338CA","#FFFFFF","#FFFFFF","#D1D2DB","#90919E","#63646D"],["#9899AD","#3B31B2","#000000","#4338CA","#A8A9BA","#26262B","#241E6D","#3B31B2","#FFFFFF","#FFFFFF","#C0C1CD","#7D7D8E","#54545F"],["#494B65","#96A0F9","#FFFFFF","#2C2A47","#595B73","#E4E4E8","#DEE2FD","#96A0F9","#111827","#FFFFFF","#5F6177","#6D6F84","#BCBDC6"],["#101426","#818CF8","#EEF2FF","#39365C","#212435","#A0A4B3","#858FF8","#818CF8","#111827","#FFFFFF","#282C3C","#3B3E4D","#787A84"]]},"T09":{"nome":"Acessível","tons":[["#FFFFFF","#0047AB","#000000","#0047AB","#FFFFFF","#595959","#0047AB","#0047AB","#FFFFFF","#FFFFFF","#FFFFFF","#E0E0E0","#8F8F8F"],["#D8D8D8","#0047AB","#000000","#0047AB","#EAEAEA","#414141","#0047AB","#0047AB","#FFFFFF","#FFFFFF","#EAEAEA","#B8B8B8","#818181"],["#B5B7BA","#00409A","#000000","#0047AB","#C4C5C8","#242525","#003C8F","#00409A","#FFFFFF","#FFFFFF","#D5D5D7","#949699","#66686A"],["#9C9FA2","#003074","#000000","#0047AB","#ACAEB1","#101010","#002B68","#003074","#FFFFFF","#FFFFFF","#C3C5C7","#808285","#57585A"],["#43474D","#82BFFF","#FFFFFF","#0F2544","#54585D","#FFFFFF","#C2E0FF","#82BFFF","#111827","#FFFFFF","#5A5D62","#696C71","#B4B6B8"],["#0A0A0A","#4DA3FF","#FFFFFF","#163664","#1B1B1B","#A9A9A9","#4DA3FF","#4DA3FF","#111827","#FFFFFF","#232323","#363636","#727272"]]}};
+const PALETAS=[["P01","Oceano","#ADBCCD","#0B5FA5"],["P02","Floresta","#B7C3B7","#1F6B3A"],["P03","Terracota","#C9BCB0","#B4502B"],["P04","Lavanda","#B7ADCD","#6D3FC4"],["P05","Grafite","#BCBCBE","#3F3F46"],["P06","Areia","#C8C0B2","#9A6B1F"],["P07","Cereja","#CDADB0","#B3123A"],["P08","Menta","#B1C8C2","#0F766E"],["P09","Céu","#ADBECD","#0369A1"],["P10","Pôr do sol","#CDBEAD","#C2410C"],["P11","Ameixa","#C3B7C3","#7A2E7E"],["P12","Esmeralda noturna","#B3C6C1","#34D399"],["P13","Índigo noturno","#B1B7C9","#8AB4FF"],["P14","Bordô e creme","#CDBEAD","#7B1E3A"],["P15","Rosa chá","#CDADB3","#BE185D"],["P16","Turquesa","#ADCCCA","#0E7490"],["P17","Oliva","#C2C4B6","#5B6B1F"],["P18","Cobalto","#ADB5CD","#1D4ED8"],["P19","Névoa","#B6BBC3","#4B6584"],["P20","Alto contraste","#BDBDBD","#0033A0"]];
+const INICIAL=["#5E7FBF","#2F7BFF"];
+const TOM_LIVRE=5;
+const $=i=>document.getElementById(i),e={};let tom=2;
+const paraHsl=x=>{const[r,g,b]=[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)/255),M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m,l=(M+m)/2;
+  const h=!d?0:M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4;return[Math.round(h*60)%360,d?Math.round(d/(1-Math.abs(2*l-1))*100):0,Math.round(l*200)/2]};
+const faixa=(n,f)=>'linear-gradient(90deg,'+Array.from({length:n+1},(_,i)=>hex(f(i/n))).join()+')';
+const usa=(f,d)=>{const[h,s]=paraHsl(f);e.fh=h;e.fs=Math.min(s,60);[e.dh,e.ds,e.dl]=paraHsl(d);par=f+d};let par='';usa(...INICIAL);
+let modelo='T01',tela=0,t10Visto=false;
+const cor=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));
+/* [fundo, destaque, escrita, barra, cartão, suave, link, botão, texto do botão, texto da barra, campo, borda, borda do campo] */
+const livre=i=>{const t=tema(e,i);let bc=t.E;for(let p=.2;p<1;p+=.05){const c=mix(t.S,t.E,p);if(raz(c,t.S)>=3.2){bc=c;break}}
+  return[t.F,t.D,t.E,t.R,t.S,t.G,t.D,t.D,t.T,B,t.S,mix(t.S,t.E,.2),bc].map(hex)};
+const cores=(m,i)=>m==='T10'?livre(i):PRONTOS[m].tons[i];
+const novo=(pai,html,acao)=>{const b=document.createElement('button');b.type='button';b.innerHTML=html;b.onclick=acao;$(pai).append(b)};
+for(const m of[...Object.keys(PRONTOS),'T10'])novo('temas','<span><i></i><i></i><i></i><i></i></span>'+m+'<br>'+(m==='T10'?'Outro':PRONTOS[m].nome),()=>{if(m==='T10'&&!t10Visto){t10Visto=true;tom=TOM_LIVRE}modelo=m;pinta()});
+TOM.forEach(([n],i)=>novo('tons','<span></span><em>'+n+'</em><u></u>',()=>{tom=i;pinta()}));
+PALETAS.forEach(([i,n,f,d])=>{novo('pal',`<span><i style="background:${f}"></i><i style="background:${d}"></i></span>${n}`,()=>{usa(f,d);pinta()});$('pal').lastChild.dataset.p=f+d});
+const TELAS=[['Painel','<strong>Cliente Exemplo</strong><div class="su">Texto suave, usado em detalhes</div><div class="li" style="text-decoration:underline">Link do sistema</div><button type="button">Salvar</button>'],
+['Clientes','<table><tr><th>Nome</th><th>Situação</th></tr><tr><td class="li">Cliente Um</td><td class="su">Ativo</td></tr><tr><td class="li">Cliente Dois</td><td class="su">Inativo</td></tr></table><button type="button">Novo cliente</button>'],
+['Cadastro','<label>Nome<input value="Cliente Exemplo"></label><label>Cidade<input value="São Paulo"></label><button type="button">Salvar</button>']];
+[...$('n').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{tela=i;pinta()});
+function seletores(){
+  [...$('pal').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===par));
+  const t=tema(e,tom),h=o=>hex(t[o]);
+  for(const k of['fh','fs','dh','ds'])$(k).value=e[k];$('dl').value=t.dl;
+  $('fx').textContent=$('fc').value=h('F');$('dx').textContent=$('dc').value=h('D');
+  $('fh').style.background=faixa(12,x=>hsl(x*359,Math.max(e.fs,25),70));$('fs').style.background=faixa(4,x=>hsl(e.fh,x*60,TOM[tom][1]));
+  $('dh').style.background=faixa(12,x=>hsl(x*359,Math.max(e.ds,40),50));$('ds').style.background=faixa(4,x=>hsl(e.dh,x*100,t.dl));
+  let g=[];for(let i=0;i<100;i++){const c=hsl(e.dh,e.ds,i+.5);g.push((t.serve(c)?hex(c):i%4<2?'#C9CED6':'#8C95A3')+` ${i}% ${i+1}%`)}
+  $('dl').style.background='linear-gradient(90deg,'+g.join()+')';
+  $('aviso').textContent=Math.abs(t.dl-e.dl)<.5?'O brilho escolhido passa neste tom.':`O brilho pedido (${hex(hsl(e.dh,e.ds,e.dl))}) não passa neste tom. Usado o mais próximo que passa: ${h('D')}.`;
+}
+function pinta(){
+  const t10=modelo==='T10',c=cores(modelo,tom),[F,D,E,R,S,G,L,O,TO,TB,C,BO,BC]=c,aaa=modelo==='T09';
+  $('livre').hidden=!t10;$('pers').hidden=t10;if(t10)seletores();
+  $('nome').textContent=`${modelo} ${t10?'Outro':PRONTOS[modelo].nome}, ${TOM[tom][0]}`;
+  $('nota').textContent=t10?'Fundos e Destaques são seus. Escritas e Barras são calculadas.':'Tema pronto: as cores não são editáveis. Para mudar, personalize no T10.';
+  for(let i=0;i<4;i++){$('c'+i).style.background=c[i];$('x'+i).textContent=c[i]}
+  [...$('temas').children].forEach(b=>{const m=b.textContent.slice(0,3),x=cores(m,tom);b.setAttribute('aria-pressed',m===modelo);[0,1,2,3].forEach(i=>b.querySelectorAll('i')[i].style.background=x[i])});
+  [...$('tons').children].forEach((b,i)=>{const x=cores(modelo,i);b.setAttribute('aria-pressed',i===tom);b.style.background=x[0];b.style.color=x[2];b.children[0].style.background=x[3];b.children[2].style.background=x[1]});
+  $('n').style.cssText=`background:${R};color:${TB}`;$('s').style.cssText=`background:${F};color:${E}`;
+  [...$('n').querySelectorAll('button')].forEach((b,i)=>i===tela?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  $('tt').textContent=TELAS[tela][0];const k=$('k');k.innerHTML=TELAS[tela][1];k.style.background=S;k.style.borderColor=BO;
+  k.querySelectorAll('td,th').forEach(x=>x.style.borderColor=BO);k.querySelectorAll('.su').forEach(x=>x.style.color=G);k.querySelectorAll('.li').forEach(x=>x.style.color=L);
+  k.querySelectorAll('button').forEach(x=>x.style.cssText=`background:${O};color:${TO}`);k.querySelectorAll('input').forEach(x=>x.style.cssText=`background:${C};color:${E};border-color:${BC}`);
+  const r=(a,b)=>raz(cor(a),cor(b)),m=aaa?7:4.5;
+  $('p').innerHTML=[['Escritas × Fundos',r(E,F),m],['Escritas × cartão',r(E,S),m],['Texto suave × cartão',r(G,S),m],['Destaques × Fundos',r(D,F),t10||aaa?4.5:3],['Link × cartão',r(L,S),4.5],['Texto do botão × botão',r(TO,O),4.5],['Texto do menu × Barras',r(TB,R),4.5],['Borda do campo × cartão',r(BC,S),3]]
+    .map(([n,v,x])=>{const f=y=>String(y).replace('.',',')+':1';return`<tr><td>${n}</td><td class="${v>=x?'ok':'no'}">${f(v.toFixed(2))} ${v>=x?'passa':'não passa'}</td><td>${f(x)}</td></tr>`}).join('');
+}
+$('pers').onclick=()=>{const c=cores(modelo,tom);usa(c[0],c[1]);t10Visto=true;modelo='T10';pinta();$('fh').focus()};
+for(const k in e)$(k).oninput=()=>{e[k]=+$(k).value;par='';pinta()};
+$('fc').oninput=()=>{const[h,s]=paraHsl($('fc').value);e.fh=h;e.fs=Math.min(s,60);par='';pinta()};
+$('dc').oninput=()=>{[e.dh,e.ds,e.dl]=paraHsl($('dc').value);par='';pinta()};
+pinta();
+</script></body></html>

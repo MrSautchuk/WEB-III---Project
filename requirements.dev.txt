@@ -1,0 +1,18 @@
+# Os códigos foram gerados com auxilio de I.A.
+# Desenvolvimento e CI: tudo o que a produção usa e mais as ferramentas abaixo. Nunca instalar em produção.
+-r requirements.txt
+
+# Depuração e comandos extras do Django
+django-extensions==4.1
+Werkzeug==3.1.9
+
+# Qualidade de código (US-32)
+ruff==0.17.8
+
+# Testes automatizados (US-33 / US-34)
+pytest==9.2.0
+pytest-django==4.14.0
+pytest-cov==7.1.0
+
+# Auditoria de vulnerabilidades nas dependências
+pip-audit==2.10.1

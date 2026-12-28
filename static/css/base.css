@@ -2,23 +2,29 @@
 /* static/css/base.css — Estrutura Estática e Eixos de Estilo (Doc ① §11.4, §11.10 e Anexo A.4) */
 
 :root {
-  /* Fallback = T05 Profissional. A rota /tema.css redefine estes valores com base no modelo ativo */
-  --tema-fundo: #F8FAFC;
-  --tema-destaque: #1E3A8A;
-  --tema-escrita: #0F172A;
-  --tema-destaque-rgb: 30, 58, 138;
+  /* Reserva, para página sem /tema.css: T10 no Claro com a paleta do projeto. O /tema.css redefine todas */
+  --tema-fundo: #F4F6FB;
+  --tema-destaque: #0A64FF;
+  --tema-escrita: #141C29;
+  --tema-barra: #004BCC;
   --tema-superficie: #FFFFFF;
-  --tema-borda: #E2E8F0;
-  --tema-escrita-suave: #475569;
-  --tema-destaque-hover: #1A3278;
-  --tema-sobre-destaque: #FFFFFF;
-
-  /* Semânticas: fora das três cores (Doc ① §11.7) */
-  --sem-sucesso: #16A34A;
-  --sem-sucesso-hover: #15803D;
-  --sem-perigo: #DC2626;
-  --sem-perigo-hover: #B91C1C;
-  --sem-alerta: #D97706;
+  --tema-superficie-alt: #EAECF1;
+  --tema-borda: #D7D8DD;
+  --tema-campo: #FFFFFF;
+  --tema-borda-campo: #8E8F92;
+  --tema-escrita-suave: #626873;
+  --tema-link: #0A5FF2;
+  --tema-tinta: #E7F0FF;
+  --tema-botao: #0A62FA;
+  --tema-sobre-botao: #FFFFFF;
+  --tema-botao-hover: #0956DC;
+  --tema-sobre-barra: #FFFFFF;
+  --tema-sobre-barra-suave: #CCDBF5;
+  --tema-sucesso: #167A54;
+  --tema-perigo: #C13936;
+  --tema-alerta: #9B5C09;
+  --tema-info: #0369A1;
+  --tema-destaque-rgb: 10, 100, 255;
 
   /* Eixos de estilo: valores-padrão; os atributos data-* ajustam dinamicamente */
   --raio: .375rem;
@@ -27,19 +33,25 @@
   --duracao: .15s;
 
   /* Mapeamento para o Bootstrap 5.3 */
-  --bs-primary: var(--tema-destaque);
+  --bs-primary: var(--tema-botao);
   --bs-primary-rgb: var(--tema-destaque-rgb);
-  --bs-secondary: var(--tema-escrita-suave);
-  --bs-success: var(--sem-sucesso);
-  --bs-danger: var(--sem-perigo);
-  --bs-warning: var(--sem-alerta);
+  --bs-success: var(--tema-sucesso);
+  --bs-danger: var(--tema-perigo);
+  --bs-warning: var(--tema-alerta);
+  --bs-info: var(--tema-info);
   --bs-body-bg: var(--tema-fundo);
   --bs-body-color: var(--tema-escrita);
+  --bs-emphasis-color: var(--tema-escrita);
+  --bs-secondary-color: var(--tema-escrita-suave);
+  --bs-secondary-bg: var(--tema-superficie-alt);
+  --bs-tertiary-bg: var(--tema-superficie-alt);
   --bs-border-color: var(--tema-borda);
-  --bs-link-color: var(--tema-destaque);
-  --bs-link-color-rgb: var(--tema-destaque-rgb);
+  --bs-link-color: var(--tema-link);
+  --bs-link-hover-color: var(--tema-link);
   --bs-border-radius: var(--raio);
 }
+
+a:not([class]) { color: var(--tema-link); }
 
 /* Eixos de estilo: Raio dos Cantos (Doc ① §11.10) */
 [data-raio="reto"] {
@@ -130,42 +142,142 @@
 
 /* No Bootstrap 5.3 os botões usam variáveis próprias: remapear explicitamente */
 .btn-primary {
-  --bs-btn-color: var(--tema-sobre-destaque);
-  --bs-btn-hover-color: var(--tema-sobre-destaque);
-  --bs-btn-bg: var(--tema-destaque);
-  --bs-btn-border-color: var(--tema-destaque);
-  --bs-btn-hover-bg: var(--tema-destaque-hover);
-  --bs-btn-hover-border-color: var(--tema-destaque-hover);
-  --bs-btn-active-bg: var(--tema-destaque-hover);
-  --bs-btn-active-border-color: var(--tema-destaque-hover);
-  --bs-btn-disabled-bg: var(--tema-destaque);
-  --bs-btn-disabled-border-color: var(--tema-destaque);
+  --bs-btn-color: var(--tema-sobre-botao);
+  --bs-btn-hover-color: var(--tema-sobre-botao);
+  --bs-btn-active-color: var(--tema-sobre-botao);
+  --bs-btn-disabled-color: var(--tema-sobre-botao);
+  --bs-btn-bg: var(--tema-botao);
+  --bs-btn-border-color: var(--tema-botao);
+  --bs-btn-hover-bg: var(--tema-botao-hover);
+  --bs-btn-hover-border-color: var(--tema-botao-hover);
+  --bs-btn-active-bg: var(--tema-botao-hover);
+  --bs-btn-active-border-color: var(--tema-botao-hover);
+  --bs-btn-disabled-bg: var(--tema-botao);
+  --bs-btn-disabled-border-color: var(--tema-botao);
 }
 
+/* Botão de estado: o texto usa a cor da superfície, porque nos tons escuros a cor de estado é clara */
 .btn-success {
-  --bs-btn-color: #fff;
-  --bs-btn-hover-color: #fff;
-  --bs-btn-bg: var(--sem-sucesso);
-  --bs-btn-border-color: var(--sem-sucesso);
-  --bs-btn-hover-bg: var(--sem-sucesso-hover);
-  --bs-btn-hover-border-color: var(--sem-sucesso-hover);
-  --bs-btn-active-bg: var(--sem-sucesso-hover);
-  --bs-btn-active-border-color: var(--sem-sucesso-hover);
-  --bs-btn-disabled-bg: var(--sem-sucesso);
-  --bs-btn-disabled-border-color: var(--sem-sucesso);
+  --bs-btn-color: var(--tema-superficie);
+  --bs-btn-hover-color: var(--tema-superficie);
+  --bs-btn-active-color: var(--tema-superficie);
+  --bs-btn-disabled-color: var(--tema-superficie);
+  --bs-btn-bg: var(--tema-sucesso);
+  --bs-btn-border-color: var(--tema-sucesso);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--tema-sucesso) 85%, var(--tema-escrita));
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--tema-sucesso) 85%, var(--tema-escrita));
+  --bs-btn-active-bg: color-mix(in srgb, var(--tema-sucesso) 85%, var(--tema-escrita));
+  --bs-btn-active-border-color: color-mix(in srgb, var(--tema-sucesso) 85%, var(--tema-escrita));
+  --bs-btn-disabled-bg: var(--tema-sucesso);
+  --bs-btn-disabled-border-color: var(--tema-sucesso);
 }
 
 .btn-danger {
-  --bs-btn-color: #fff;
-  --bs-btn-hover-color: #fff;
-  --bs-btn-bg: var(--sem-perigo);
-  --bs-btn-border-color: var(--sem-perigo);
-  --bs-btn-hover-bg: var(--sem-perigo-hover);
-  --bs-btn-hover-border-color: var(--sem-perigo-hover);
-  --bs-btn-active-bg: var(--sem-perigo-hover);
-  --bs-btn-active-border-color: var(--sem-perigo-hover);
-  --bs-btn-disabled-bg: var(--sem-perigo);
-  --bs-btn-disabled-border-color: var(--sem-perigo);
+  --bs-btn-color: var(--tema-superficie);
+  --bs-btn-hover-color: var(--tema-superficie);
+  --bs-btn-active-color: var(--tema-superficie);
+  --bs-btn-disabled-color: var(--tema-superficie);
+  --bs-btn-bg: var(--tema-perigo);
+  --bs-btn-border-color: var(--tema-perigo);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--tema-perigo) 85%, var(--tema-escrita));
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--tema-perigo) 85%, var(--tema-escrita));
+  --bs-btn-active-bg: color-mix(in srgb, var(--tema-perigo) 85%, var(--tema-escrita));
+  --bs-btn-active-border-color: color-mix(in srgb, var(--tema-perigo) 85%, var(--tema-escrita));
+  --bs-btn-disabled-bg: var(--tema-perigo);
+  --bs-btn-disabled-border-color: var(--tema-perigo);
+}
+
+.btn-secondary {
+  --bs-btn-color: var(--tema-escrita);
+  --bs-btn-hover-color: var(--tema-escrita);
+  --bs-btn-active-color: var(--tema-escrita);
+  --bs-btn-disabled-color: var(--tema-escrita);
+  --bs-btn-bg: var(--tema-superficie-alt);
+  --bs-btn-hover-bg: var(--tema-borda);
+  --bs-btn-active-bg: var(--tema-borda);
+  --bs-btn-disabled-bg: var(--tema-superficie-alt);
+  --bs-btn-border-color: var(--tema-borda-campo);
+  --bs-btn-hover-border-color: var(--tema-borda-campo);
+  --bs-btn-active-border-color: var(--tema-borda-campo);
+  --bs-btn-disabled-border-color: var(--tema-borda-campo);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--tema-link);
+  --bs-btn-border-color: var(--tema-link);
+  --bs-btn-hover-color: var(--tema-superficie);
+  --bs-btn-hover-bg: var(--tema-link);
+  --bs-btn-hover-border-color: var(--tema-link);
+  --bs-btn-active-color: var(--tema-superficie);
+  --bs-btn-active-bg: var(--tema-link);
+  --bs-btn-active-border-color: var(--tema-link);
+  --bs-btn-disabled-color: var(--tema-link);
+  --bs-btn-disabled-border-color: var(--tema-link);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--tema-escrita-suave);
+  --bs-btn-border-color: var(--tema-escrita-suave);
+  --bs-btn-hover-color: var(--tema-superficie);
+  --bs-btn-hover-bg: var(--tema-escrita-suave);
+  --bs-btn-hover-border-color: var(--tema-escrita-suave);
+  --bs-btn-active-color: var(--tema-superficie);
+  --bs-btn-active-bg: var(--tema-escrita-suave);
+  --bs-btn-active-border-color: var(--tema-escrita-suave);
+  --bs-btn-disabled-color: var(--tema-escrita-suave);
+  --bs-btn-disabled-border-color: var(--tema-escrita-suave);
+}
+
+.btn-outline-success {
+  --bs-btn-color: var(--tema-sucesso);
+  --bs-btn-border-color: var(--tema-sucesso);
+  --bs-btn-hover-color: var(--tema-superficie);
+  --bs-btn-hover-bg: var(--tema-sucesso);
+  --bs-btn-hover-border-color: var(--tema-sucesso);
+  --bs-btn-active-color: var(--tema-superficie);
+  --bs-btn-active-bg: var(--tema-sucesso);
+  --bs-btn-active-border-color: var(--tema-sucesso);
+  --bs-btn-disabled-color: var(--tema-sucesso);
+  --bs-btn-disabled-border-color: var(--tema-sucesso);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--tema-perigo);
+  --bs-btn-border-color: var(--tema-perigo);
+  --bs-btn-hover-color: var(--tema-superficie);
+  --bs-btn-hover-bg: var(--tema-perigo);
+  --bs-btn-hover-border-color: var(--tema-perigo);
+  --bs-btn-active-color: var(--tema-superficie);
+  --bs-btn-active-bg: var(--tema-perigo);
+  --bs-btn-active-border-color: var(--tema-perigo);
+  --bs-btn-disabled-color: var(--tema-perigo);
+  --bs-btn-disabled-border-color: var(--tema-perigo);
+}
+
+.btn-outline-warning {
+  --bs-btn-color: var(--tema-alerta);
+  --bs-btn-border-color: var(--tema-alerta);
+  --bs-btn-hover-color: var(--tema-superficie);
+  --bs-btn-hover-bg: var(--tema-alerta);
+  --bs-btn-hover-border-color: var(--tema-alerta);
+  --bs-btn-active-color: var(--tema-superficie);
+  --bs-btn-active-bg: var(--tema-alerta);
+  --bs-btn-active-border-color: var(--tema-alerta);
+  --bs-btn-disabled-color: var(--tema-alerta);
+  --bs-btn-disabled-border-color: var(--tema-alerta);
+}
+
+.btn-outline-info {
+  --bs-btn-color: var(--tema-info);
+  --bs-btn-border-color: var(--tema-info);
+  --bs-btn-hover-color: var(--tema-superficie);
+  --bs-btn-hover-bg: var(--tema-info);
+  --bs-btn-hover-border-color: var(--tema-info);
+  --bs-btn-active-color: var(--tema-superficie);
+  --bs-btn-active-bg: var(--tema-info);
+  --bs-btn-active-border-color: var(--tema-info);
+  --bs-btn-disabled-color: var(--tema-info);
+  --bs-btn-disabled-border-color: var(--tema-info);
 }
 
 body {
@@ -345,165 +457,145 @@ footer {
   color: #ffffff !important;
 }
 
-/* Cores sólidas do Hub para botões e destaques */
+/* Botões e destaques sólidos do Hub: seguem a cor Destaques do tema */
 .btn-hub-solid {
-  background-color: #0f2b48 !important;
-  border-color: #0f2b48 !important;
-  color: #ffffff !important;
+  background-color: var(--tema-botao) !important;
+  border-color: var(--tema-botao) !important;
+  color: var(--tema-sobre-botao) !important;
   font-weight: 600;
   transition: all 0.15s ease-in-out;
 }
 
 .btn-hub-solid:hover,
-.btn-hub-solid:focus {
-  background-color: #173d63 !important;
-  border-color: #173d63 !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(15, 43, 72, 0.25);
-}
-
+.btn-hub-solid:focus,
 .btn-hub-solid:active {
-  background-color: #0a1e33 !important;
-  border-color: #0a1e33 !important;
-  color: #ffffff !important;
+  background-color: var(--tema-botao-hover) !important;
+  border-color: var(--tema-botao-hover) !important;
 }
 
-.btn-hub-solid:disabled {
-  background-color: #4b6b8b !important;
-  border-color: #4b6b8b !important;
-  color: #e2e8f0 !important;
-  opacity: 0.7;
-}
-
-.text-hub-solid {
-  color: #0f2b48 !important;
-}
-
-.border-hub-solid {
-  border-color: #0f2b48 !important;
-}
-
-.bg-hub-solid {
-  background-color: #0f2b48 !important;
-  color: #ffffff !important;
-}
-
-[data-bs-theme="dark"] .text-hub-solid {
-  color: #5c93c4 !important;
-}
+.btn-hub-solid:disabled { opacity: 0.7; }
 
 /* ==============================================================================
-   ESTRUTURA E ADAPTAÇÃO PARA MODO ESCURO (data-bs-theme="dark")
+   CLASSES DO BOOTSTRAP COM COR FIXA: passam a seguir o tema, em qualquer tom
    ============================================================================== */
-[data-bs-theme="dark"] .card {
-  background-color: var(--tema-superficie) !important;
-  color: var(--tema-escrita) !important;
-  border-color: var(--tema-borda) !important;
-}
+.text-hub-solid,
+.text-primary { color: var(--tema-link) !important; }
+.text-dark,
+.text-body { color: var(--tema-escrita) !important; }
+.text-muted,
+.text-secondary { color: var(--tema-escrita-suave) !important; }
+.text-success { color: var(--tema-sucesso) !important; }
+.text-danger { color: var(--tema-perigo) !important; }
+.text-warning,
+.text-warning-emphasis { color: var(--tema-alerta) !important; }
+.text-info { color: var(--tema-info) !important; }
+.border { border-color: var(--tema-borda) !important; }
+.border-hub-solid,
+.border-primary { border-color: var(--tema-botao) !important; }
 
-[data-bs-theme="dark"] .bg-white,
-[data-bs-theme="dark"] .card.bg-white,
-[data-bs-theme="dark"] .module-access-card.bg-white,
-[data-bs-theme="dark"] .journey-step-card.bg-white {
-  background-color: var(--tema-superficie) !important;
-  color: var(--tema-escrita) !important;
-}
+.bg-hub-solid,
+.bg-primary { background-color: var(--tema-botao) !important; color: var(--tema-sobre-botao) !important; }
+.bg-white,
+.card.bg-white { background-color: var(--tema-superficie) !important; color: var(--tema-escrita); }
+.bg-body { background-color: var(--tema-fundo) !important; }
+.bg-light,
+.bg-secondary-subtle,
+.bg-success-subtle,
+.bg-danger-subtle,
+.bg-warning-subtle,
+.bg-info-subtle { background-color: var(--tema-superficie-alt) !important; color: var(--tema-escrita); }
+.bg-primary-subtle { background-color: var(--tema-tinta) !important; }
 
-[data-bs-theme="dark"] .module-access-card,
-[data-bs-theme="dark"] .journey-step-card {
-  background-color: var(--tema-superficie) !important;
-  border-color: var(--tema-borda) !important;
-}
+/* Etiquetas de fundo vivo e fixo: o texto é fixo também */
+.bg-success { background-color: #146c43 !important; }
+.bg-danger { background-color: #b02a37 !important; }
+.badge.bg-success, .badge.bg-danger, .badge.bg-secondary { color: #ffffff; }
+.bg-warning, .bg-info,
+.bg-warning.text-dark, .bg-info.text-dark { color: #111827 !important; }
 
-[data-bs-theme="dark"] .module-access-card:hover,
-[data-bs-theme="dark"] .journey-step-card:hover {
-  background-color: rgba(255, 255, 255, 0.05) !important;
-  border-color: var(--tema-borda) !important;
-}
+.card { color: var(--tema-escrita); --bs-card-cap-bg: var(--tema-superficie-alt); }
 
-[data-bs-theme="dark"] .app-toolbar {
-  background-color: var(--tema-superficie) !important;
-  border-bottom-color: var(--tema-borda) !important;
-}
-
-[data-bs-theme="dark"] footer {
-  background-color: var(--tema-superficie) !important;
-  border-top-color: var(--tema-borda) !important;
-  color: var(--tema-escrita-suave) !important;
-}
-
-[data-bs-theme="dark"] .text-dark {
-  color: var(--tema-escrita) !important;
-}
-
-[data-bs-theme="dark"] .text-muted,
-[data-bs-theme="dark"] .text-secondary {
-  color: var(--tema-escrita-suave) !important;
-}
-
-[data-bs-theme="dark"] .table {
+.table {
   --bs-table-color: var(--tema-escrita);
   --bs-table-bg: transparent;
   --bs-table-border-color: var(--tema-borda);
+  --bs-table-hover-color: var(--tema-escrita);
+  --bs-table-hover-bg: var(--tema-superficie-alt);
 }
 
-[data-bs-theme="dark"] .dropdown-menu {
-  background-color: var(--tema-superficie) !important;
-  border-color: var(--tema-borda) !important;
-  color: var(--tema-escrita) !important;
+/* Listas com botões: em tela estreita a tabela rola, e a última coluna (Ações) continua visível */
+.tabela-acoes > thead > tr > th:last-child,
+.tabela-acoes > tbody > tr > td:last-child:not([colspan]) {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  white-space: nowrap;
+  background-color: var(--tema-superficie);
 }
 
-[data-bs-theme="dark"] .dropdown-item {
-  color: var(--tema-escrita) !important;
+.tabela-acoes > thead > tr > th:last-child { background-color: var(--tema-superficie-alt); }
+
+.nav-pills {
+  --bs-nav-pills-link-active-color: var(--tema-sobre-botao);
+  --bs-nav-pills-link-active-bg: var(--tema-botao);
 }
 
-[data-bs-theme="dark"] .dropdown-item:hover,
-[data-bs-theme="dark"] .dropdown-item:focus {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  color: #ffffff !important;
+.nav-tabs {
+  --bs-nav-tabs-border-color: var(--tema-borda);
+  --bs-nav-tabs-link-active-color: var(--tema-escrita);
+  --bs-nav-tabs-link-active-bg: var(--tema-superficie);
 }
 
-[data-bs-theme="dark"] .dropdown-header {
-  color: var(--tema-escrita-suave) !important;
+.nav-link { --bs-nav-link-color: var(--tema-link); --bs-nav-link-hover-color: var(--tema-link); }
+
+code { color: var(--tema-link); }
+
+.table-light {
+  --bs-table-color: var(--tema-escrita);
+  --bs-table-bg: var(--tema-superficie-alt);
+  --bs-table-border-color: var(--tema-borda);
 }
 
-[data-bs-theme="dark"] .modal-content {
-  background-color: var(--tema-superficie) !important;
-  color: var(--tema-escrita) !important;
-  border-color: var(--tema-borda) !important;
+.dropdown-menu {
+  --bs-dropdown-bg: var(--tema-superficie);
+  --bs-dropdown-color: var(--tema-escrita);
+  --bs-dropdown-border-color: var(--tema-borda);
+  --bs-dropdown-divider-bg: var(--tema-borda);
+  --bs-dropdown-header-color: var(--tema-escrita-suave);
+  --bs-dropdown-link-color: var(--tema-escrita);
+  --bs-dropdown-link-hover-color: var(--tema-escrita);
+  --bs-dropdown-link-hover-bg: var(--tema-superficie-alt);
+  --bs-dropdown-link-active-color: var(--tema-sobre-botao);
+  --bs-dropdown-link-active-bg: var(--tema-botao);
 }
 
-[data-bs-theme="dark"] .modal-header,
-[data-bs-theme="dark"] .modal-footer {
-  border-color: var(--tema-borda) !important;
+.modal-content {
+  --bs-modal-bg: var(--tema-superficie);
+  --bs-modal-color: var(--tema-escrita);
+  --bs-modal-border-color: var(--tema-borda);
 }
 
-[data-bs-theme="dark"] .modal-footer.bg-light {
-  background-color: rgba(255, 255, 255, 0.03) !important;
+.form-control,
+.form-select,
+.input-group-text {
+  background-color: var(--tema-campo);
+  color: var(--tema-escrita);
+  border-color: var(--tema-borda-campo);
 }
 
-[data-bs-theme="dark"] .form-control,
-[data-bs-theme="dark"] .form-select {
-  background-color: var(--tema-fundo) !important;
-  color: var(--tema-escrita) !important;
-  border-color: var(--tema-borda) !important;
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--tema-campo);
+  color: var(--tema-escrita);
 }
 
-[data-bs-theme="dark"] .form-control:focus,
-[data-bs-theme="dark"] .form-select:focus {
-  background-color: var(--tema-fundo) !important;
-  color: var(--tema-escrita) !important;
-  border-color: var(--tema-destaque) !important;
-}
+.form-control:disabled,
+.form-control[readonly],
+.form-select:disabled { background-color: var(--tema-superficie-alt); }
 
-[data-bs-theme="dark"] .bg-light {
-  background-color: rgba(255, 255, 255, 0.04) !important;
-  color: var(--tema-escrita) !important;
-}
-
-[data-bs-theme="dark"] .border {
-  border-color: var(--tema-borda) !important;
-}
+.form-control::placeholder { color: var(--tema-escrita-suave); opacity: 1; }
+.form-check-input { background-color: var(--tema-campo); border-color: var(--tema-borda-campo); }
+.form-check-input:checked { background-color: var(--tema-botao); border-color: var(--tema-botao); }
 
 
 /* ===== LOGIN FOKUS (ESTILO SPLIT-CARD) ===== */
@@ -1057,3 +1149,6 @@ footer {
     align-items: flex-start;
   }
 }
+
+/* Código LNLN do registro: um clique seleciona o código inteiro para copiar */
+.codigo-lnln { display: block; width: max-content; max-width: 100%; font-family: var(--bs-font-monospace); font-size: .72rem; font-weight: 400; letter-spacing: .02em; color: var(--tema-escrita-suave); white-space: nowrap; user-select: all; }

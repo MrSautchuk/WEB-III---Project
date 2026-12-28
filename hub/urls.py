@@ -20,12 +20,20 @@ Including another URLconf
 # Fim do bloco de documentação inicial das URLs
 
 # Importa o módulo do painel administrativo integrado do Django
+from django.conf import settings
 from django.contrib import admin
+from django.contrib.auth.decorators import login_not_required
 
 # Importa as funções 'path' (mapeamento de rota) e 'include' (delegação para URLs de outros módulos)
+from django.contrib.auth import views as auth_views
 from django.urls import path, include
+from django.views.generic import RedirectView
+
+from apps.accounts import views_conta
+from apps.core.relatorios import relatorio_csp
 
 # Importa as visualizações baseadas em classe (CBVs) focadas em testes de carga, concorrência e integridade do app core
+from apps.core.views_codigo import buscar_por_codigo
 from apps.core.views_testes import (
     # Painel central para execução e monitoramento de testes manuais e de estresse
     TestesDashboardView,
@@ -41,21 +49,32 @@ from apps.core.views_testes import (
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularRedocView,
-    SpectacularSwaggerView,
+    SpectacularSwaggerSplitView,
 )
 
 # Lista de padrões de roteamento avaliada sequencialmente a cada requisição HTTP recebida
 urlpatterns = [
     # Documentação Interativa da API (Swagger / OpenAPI 3.0) (US-29)
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
-    path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
-    path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+    path('api/docs/', SpectacularSwaggerSplitView.as_view(url_name='schema', template_name='api/swagger.html'), name='swagger-ui'),
+    path('api/redoc/', SpectacularRedocView.as_view(url_name='schema', template_name='api/redoc.html'), name='redoc'),
 
     # Mapeia a rota do console administrativo nativo do Django para auditoria e gestão direta do banco
-    path('admin/', admin.site.urls),
+    path('seguranca/relatorios/csp/', relatorio_csp, name='relatorio_csp'),
+    path('codigos/buscar/', buscar_por_codigo, name='buscar_codigo'),
+    path(f'{settings.ADMIN_URL}/password_change/', RedirectView.as_view(pattern_name='accounts:senha_trocar')),
+    path(f'{settings.ADMIN_URL}/', admin.site.urls),
     
     # Mapeia as rotas padrão de autenticação do Django (login, logout, recuperação e reset de senha)
-    path('auth/', include('django.contrib.auth.urls')),
+    path('auth/login/', views_conta.EntrarView.as_view(), name='login'),
+    path('auth/logout/', views_conta.SairView.as_view(), name='logout'),
+    path('auth/password_change/', RedirectView.as_view(pattern_name='accounts:senha_trocar'), name='password_change'),
+    path('auth/password_reset/', views_conta.RecuperarSenhaView.as_view(), name='password_reset'),
+    path('auth/password_reset/done/', auth_views.PasswordResetDoneView.as_view(
+        template_name='accounts/recuperar_enviado.html'), name='password_reset_done'),
+    path('auth/reset/<uidb64>/<token>/', views_conta.RedefinirPeloLinkView.as_view(), name='password_reset_confirm'),
+    path('auth/reset/done/', auth_views.PasswordResetCompleteView.as_view(
+        template_name='accounts/redefinir_concluido.html'), name='password_reset_complete'),
 
     # Conecta o app site (rota raiz '/', '/tema.css' e apresentação/landing)
     path('', include('apps.site.urls')),
@@ -101,7 +120,6 @@ urlpatterns = [
 ]
 
 # Entrega resiliente de arquivos estáticos nativos (Django Admin e Hub) em ambiente de desenvolvimento local
-from django.conf import settings
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 
 urlpatterns += staticfiles_urlpatterns()
@@ -112,7 +130,11 @@ if not settings.DEBUG:
     from django.contrib.staticfiles.views import serve as static_serve
     from django.urls import re_path
     urlpatterns += [
-        re_path(r'^static/(?P<path>.*)$', static_serve, {'insecure': True}),
+        re_path(r'^static/(?P<path>.*)$', login_not_required(static_serve), {'insecure': True}),
     ]
 
-
+# Páginas de erro (Doc ① §20)
+handler400 = 'apps.core.erros.erro_400'
+handler403 = 'apps.core.erros.erro_403'
+handler404 = 'apps.core.erros.erro_404'
+handler500 = 'apps.core.erros.erro_500'

@@ -1,0 +1,11 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "accounts/_cartao.html" %}
+{% block titulo %}Códigos de recuperação{% endblock %}
+{% block cabecalho %}Códigos de recuperação{% endblock %}
+{% block corpo %}
+<div class="alert alert-warning small">Guarde estes códigos agora: eles <strong>não serão mostrados de novo</strong>. Cada um vale uma única vez e serve para entrar se você perder o celular.</div>
+<ul class="list-unstyled row row-cols-2 g-2">
+    {% for c in codigos %}<li class="col"><code class="fs-6 user-select-all">{{ c }}</code></li>{% endfor %}
+</ul>
+<a class="btn btn-primary w-100 justify-content-center" href="{% url 'home' %}">Já guardei os códigos</a>
+{% endblock %}

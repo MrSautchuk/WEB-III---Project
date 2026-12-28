@@ -24,7 +24,7 @@
                 <i class="bi bi-box-seam me-2 text-primary"></i>Dados Cadastrais do Produto
             </div>
             <div class="card-body p-4">
-                <form method="post" novalidate>
+                <form method="post">
                     {% csrf_token %}
 
                     <div class="row g-3">
@@ -62,7 +62,7 @@
                         <h6 class="fw-bold text-secondary mb-2">Comercialização, Estoque e Custos</h6>
 
                         <div class="col-md-4">
-                            <label class="form-label">Preço de Venda (R$) *</label>
+                            <label class="form-label">Preço de Venda (R$)</label>
                             {{ form.preco }}
                             {% if form.preco.help_text %}<small class="text-muted d-block mt-1">{{ form.preco.help_text }}</small>{% endif %}
                             {% if form.preco.errors %}<div class="text-danger small mt-1">{{ form.preco.errors.0 }}</div>{% endif %}
@@ -78,17 +78,20 @@
                         <div class="col-md-4">
                             <label class="form-label">Status de Venda</label>
                             {{ form.status }}
+                            {% for erro in form.status.errors %}<div class="text-danger small mt-1" role="alert">{{ erro }}</div>{% endfor %}
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label">Custo de Aquisição / CMV (R$)</label>
                             {{ form.custo_aquisicao }}
+                            {% for erro in form.custo_aquisicao.errors %}<div class="text-danger small mt-1" role="alert">{{ erro }}</div>{% endfor %}
                             {% if form.custo_aquisicao.help_text %}<small class="text-muted d-block mt-1">{{ form.custo_aquisicao.help_text }}</small>{% endif %}
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label">Custo de Embalagem (R$)</label>
                             {{ form.custo_embalagem }}
+                            {% for erro in form.custo_embalagem.errors %}<div class="text-danger small mt-1" role="alert">{{ erro }}</div>{% endfor %}
                             {% if form.custo_embalagem.help_text %}<small class="text-muted d-block mt-1">{{ form.custo_embalagem.help_text }}</small>{% endif %}
                         </div>
 
@@ -99,6 +102,24 @@
                             </div>
                         </div>
                     </div>
+
+                    {% if form.aviso_preco_abaixo_custo %}
+                    <div class="alert alert-warning mt-4 mb-0" role="alert">
+                        <p class="fw-bold mb-2"><i class="bi bi-exclamation-triangle me-1"></i>Preço abaixo do custo de aquisição</p>
+                        <p class="mb-2">
+                            Preço de venda: <strong>R$ {{ form.aviso_preco_abaixo_custo.preco|floatformat:2 }}</strong>.
+                            Custo de aquisição: <strong>R$ {{ form.aviso_preco_abaixo_custo.custo|floatformat:2 }}</strong>.
+                            <strong>O produto ainda não foi salvo.</strong> Corrija o valor ou confirme abaixo.
+                        </p>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="id_confirmar_preco_abaixo_custo"
+                                   name="confirmar_preco_abaixo_custo" value="{{ form.aviso_preco_abaixo_custo.codigo }}">
+                            <label class="form-check-label" for="id_confirmar_preco_abaixo_custo">
+                                Confirmo que quero salvar este preço, abaixo do custo de aquisição.
+                            </label>
+                        </div>
+                    </div>
+                    {% endif %}
 
                     <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
                         <a href="{% url 'produto_list' %}" class="btn btn-outline-secondary">Cancelar</a>

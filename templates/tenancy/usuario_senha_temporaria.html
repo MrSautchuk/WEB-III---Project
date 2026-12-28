@@ -1,0 +1,15 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "base.html" %}
+{% block title %}Senha temporária — Hub Marketplaces{% endblock %}
+{% block page_title %}Senha temporária{% endblock %}
+{% block page_subtitle %}{{ dados.usuario }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-8">
+<div class="card shadow-sm"><div class="card-body p-4 text-center">
+    <div class="alert alert-warning small">Anote agora: ela <strong>não será mostrada de novo</strong>. Entregue pessoalmente ou por telefone, nunca por e-mail ou mensagem.</div>
+    <p><code class="fs-3 user-select-all">{{ dados.senha }}</code></p>
+    <p class="small text-muted">Vale por {{ horas }} horas. No primeiro acesso, {{ dados.usuario }} escolhe a própria senha.</p>
+    <a class="btn btn-primary" href="{% url 'usuario_list' %}">Já anotei</a>
+</div></div>
+</div></div>
+{% endblock %}

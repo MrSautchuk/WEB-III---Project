@@ -1,13 +1,14 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo nativo json para serialização de cargas úteis enviadas nas requisições HTTP simuladas
+from unittest.mock import patch
 import json
 
 # Importa a classe Decimal para asserções e manipulação de valores financeiros exatos
 from decimal import Decimal
 
 # Importa a classe TestCase para testes atômicos com rollback e Client para simulação de requisições HTTP
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 
 # Importa o modelo User nativo do Django para autenticação e vínculos de perfil
 from django.contrib.auth.models import User
@@ -16,6 +17,7 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 
 # Importa as entidades tenant Loja e PerfilUsuario
+from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado, entrar
 from apps.tenancy.models import Loja, PerfilUsuario
 
 # Importa os papéis de controle de acesso RBAC
@@ -41,6 +43,8 @@ from apps.pedidos.services import ProcessamentoPedidoService
 
 
 # Declaração da classe de casos de teste para a rotina de pedidos, concorrência e integridade de estoque
+@override_settings(MELI_GLOBAL_WEBHOOK_SECRET=SEGREDO_TESTE, SHOPEE_GLOBAL_WEBHOOK_SECRET=SEGREDO_TESTE,
+                   MAGALU_GLOBAL_WEBHOOK_SECRET=SEGREDO_TESTE)
 class PedidosAndAtomicStockTestCase(TestCase):
     # Início do bloco de docstring documentando a responsabilidade dos testes, conformidade com RN-05 e governança multi-tenant
     """
@@ -183,7 +187,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
 
     # Valida detecção de estoque negativo e geração automática de alerta de auditoria
     def test_stock_rupture_detection_and_audit_alert(self):
-        """Valida que venda com quantidade superior ao saldo gera alerta de ruptura e flag de saldo negativo (RN-05)."""
+        """Valida que venda com quantidade superior ao saldo gera alerta e retém o pedido, sem saldo real negativo (RN-05)."""
         # Solicita 8 unidades quando o saldo em estoque é de apenas 5
         payload = {
             'order_id': 'ORD-RUPTURA',
@@ -203,13 +207,13 @@ class PedidosAndAtomicStockTestCase(TestCase):
         self.assertTrue(sucesso)
         self.assertTrue(pedido.teve_ruptura_estoque)
 
-        # Valida que o saldo físico resultante ficou negativo (-3)
+        # Sem estoque virtual, o real para em zero e o pedido espera a decisão do seller
         self.produto.refresh_from_db()
-        self.assertEqual(self.produto.estoque, -3)  # 5 - 8 = -3
+        self.assertEqual((self.produto.estoque, self.produto.virtual_devido, pedido.status), (0, 0, 'RETIDO'))
 
-        # Verifica se foi gerado o LogAuditoria com o evento ALERTA_RUPTURA_ESTOQUE
+        # Verifica se foi gerado o LogAuditoria com o evento PEDIDO_RETIDO
         log_ruptura = LogAuditoria.objects.filter(
-            loja=self.loja, evento=EventoAuditoriaEnum.ALERTA_RUPTURA_ESTOQUE
+            loja=self.loja, evento=EventoAuditoriaEnum.PEDIDO_RETIDO
         ).exists()
         self.assertTrue(log_ruptura)
 
@@ -226,11 +230,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
         }
 
         # Emite requisição POST no endpoint do webhook
-        response = self.client.post(
-            reverse('webhook_mercadolivre'),
-            data=json.dumps(payload),
-            content_type='application/json'
-        )
+        response = post_assinado(self.client, reverse('webhook_mercadolivre'), payload)
         # Confirma resposta HTTP 200 OK
         self.assertEqual(response.status_code, 200)
 
@@ -240,21 +240,17 @@ class PedidosAndAtomicStockTestCase(TestCase):
     # Valida as rotas de webhook dedicadas da Shopee e Magazine Luiza
     def test_webhook_shopee_and_magalu_endpoints(self):
         """Valida os endpoints de webhooks dos canais Shopee e Magalu."""
+        for canal, vendedor in ((CanalMarketplaceEnum.SHOPEE, 'shp-1'), (CanalMarketplaceEnum.MAGALU, 'mag-1')):
+            ContaMarketplace.objects.create(
+                loja=self.loja, canal=canal, apelido_conta=f'Conta {vendedor}', seller_id_externo=vendedor
+            )
         # Testa endpoint da Shopee
-        res_shopee = self.client.post(
-            reverse('webhook_shopee'),
-            data=json.dumps({'order_sn': 'SHP_ORDER_99', 'total_amount': 150.00}),
-            content_type='application/json'
-        )
+        res_shopee = post_assinado(self.client, reverse('webhook_shopee'), {'order_sn': 'SHP_ORDER_99', 'shop_id': 'shp-1', 'total_amount': 150.00})
         self.assertEqual(res_shopee.status_code, 200)
         self.assertTrue(PedidoVenda.objects.filter(pedido_id_externo='SHP_ORDER_99').exists())
 
         # Testa endpoint do Magazine Luiza
-        res_magalu = self.client.post(
-            reverse('webhook_magalu'),
-            data=json.dumps({'code': 'MAG_ORDER_88', 'total_amount': 300.00}),
-            content_type='application/json'
-        )
+        res_magalu = post_assinado(self.client, reverse('webhook_magalu'), {'code': 'MAG_ORDER_88', 'seller_id': 'mag-1', 'total_amount': 300.00})
         self.assertEqual(res_magalu.status_code, 200)
         self.assertTrue(PedidoVenda.objects.filter(pedido_id_externo='MAG_ORDER_88').exists())
 
@@ -305,11 +301,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
         }
 
         # Envia webhook via rota de pedidos
-        response = self.client.post(
-            reverse('webhook_mercadolivre'),
-            data=json.dumps(payload),
-            content_type='application/json'
-        )
+        response = post_assinado(self.client, reverse('webhook_mercadolivre'), payload)
         self.assertEqual(response.status_code, 200)
 
         # 1. Estoque físico reduzido de 5 para 3
@@ -333,7 +325,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
         self.assertEqual(item.estoque_posterior, 3)
 
         # 3. Visível na tela /pedidos/
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         res_tela = self.client.get(reverse('pedido_list'))
         self.assertEqual(res_tela.status_code, 200)
         self.assertContains(res_tela, '40000012345678')
@@ -451,13 +443,15 @@ class PedidosAndAtomicStockTestCase(TestCase):
         }
 
         # Processa o pedido do Combo
-        sucesso, msg, pedido = ProcessamentoPedidoService.processar_pedido_venda(
-            loja=self.loja,
-            canal=CanalMarketplaceEnum.MERCADOLIVRE,
-            pedido_id_externo="ORD-COMBO-01",
-            dados_pedido=payload,
-            conta=self.conta_ml
-        )
+        with patch("apps.marketplaces.connectors.mercadolivre.MercadoLivreConnector.atualizar_estoque", return_value=(True, "OK", None)), \
+                self.captureOnCommitCallbacks(execute=True):
+            sucesso, msg, pedido = ProcessamentoPedidoService.processar_pedido_venda(
+                loja=self.loja,
+                canal=CanalMarketplaceEnum.MERCADOLIVRE,
+                pedido_id_externo="ORD-COMBO-01",
+                dados_pedido=payload,
+                conta=self.conta_ml
+            )
 
         self.assertTrue(sucesso)
         self.assertFalse(pedido.teve_ruptura_estoque)
@@ -501,21 +495,21 @@ class PedidosAndAtomicStockTestCase(TestCase):
         )
 
         # 1. ADMIN da própria loja acessa com sucesso
-        self.client.login(username='admin_pedidos', password='password123')
+        entrar(self.client, username='admin_pedidos', password='password123')
         res = self.client.get(reverse('pedido_detail', kwargs={'public_id': pedido.public_id}))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "PED-DETAIL-001")
         self.assertContains(res, "Cliente Teste Detail")
 
-        # 2. Usuário de outra loja tenta acessar e recebe 403 Forbidden
+        # 2. Usuário de outra loja tenta acessar e recebe 404
         loja_outra = Loja.objects.create(nome="Outra Loja", slug="outra-loja", cnpj="88.888.888/0001-88")
         loja_outra.garantir_modulos_padrao()
         user_outro = User.objects.create_user(username='outro_admin', password='password123')
         PerfilUsuario.objects.create(usuario=user_outro, papel=PapelUsuarioEnum.ADMIN, loja=loja_outra)
 
-        self.client.login(username='outro_admin', password='password123')
+        entrar(self.client, username='outro_admin', password='password123')
         res_cross = self.client.get(reverse('pedido_detail', kwargs={'public_id': pedido.public_id}))
-        self.assertEqual(res_cross.status_code, 403)
+        self.assertEqual(res_cross.status_code, 404)
 
     def test_webhook_mercadolivre_view_with_valid_and_invalid_slug(self):
         """Valida WebhookMercadoLivreView com slug de loja (Task #64 / US #17 & US #14)."""
@@ -529,11 +523,11 @@ class PedidosAndAtomicStockTestCase(TestCase):
                 {'item': {'id': 'MLB776655'}, 'quantity': 1, 'unit_price': 250.00}
             ]
         }
-        res_ok = self.client.post(url_valid_slug, data=json.dumps(payload), content_type='application/json')
+        res_ok = post_assinado(self.client, url_valid_slug, payload)
         self.assertEqual(res_ok.status_code, 200)
 
         # Rota com slug inexistente retorna 404 (Fail-Closed)
         url_invalid = reverse('webhook_mercadolivre_slug', kwargs={'slug': 'slug-inexistente-xyz'})
-        res_invalid = self.client.post(url_invalid, data=json.dumps(payload), content_type='application/json')
+        res_invalid = post_assinado(self.client, url_invalid, payload)
         self.assertEqual(res_invalid.status_code, 404)
 

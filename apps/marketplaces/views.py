@@ -1,9 +1,13 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo json da biblioteca padrão para serialização e desserialização de payloads
-import json
+import secrets
 
 # Importa funções atalhos do Django para renderização de templates, redirecionamento e recuperação com 404
+from apps.core.escolhas import filtrar_por_uuid
+from apps.core.codigos import so_o_registro
+from apps.core.limites import JSON_PEDIDO, ler_json
+from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render, redirect, get_object_or_404
 
 # Importa utilitários para resolução reversa de URLs de maneira síncrona ou tardia (lazy)
@@ -19,7 +23,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 
 # Importa classes de resposta HTTP especializadas para retorno em formato JSON e métodos não permitidos (405)
-from django.http import JsonResponse, HttpResponseNotAllowed
+from django.http import Http404, JsonResponse, HttpResponseNotAllowed
 
 # Importa mixin nativo que restringe o acesso de views a usuários previamente autenticados na sessão
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -40,6 +44,8 @@ from django.core.exceptions import PermissionDenied
 from django.conf import settings
 
 # Importa o serviço especialista em recepção, validação e baixa de estoque de webhooks do Mercado Livre
+from apps.core.rede import ip_cliente as obter_ip_cliente
+from apps.marketplaces.security_webhook import webhook_assinado
 from .services import MercadoLivreWebhookService
 
 # Importa o modelo central de organização tenant
@@ -48,10 +54,11 @@ from apps.tenancy.models import Loja
 # Importa mixins de permissão e funções utilitárias do sistema de autorização RBAC
 from apps.tenancy.permissions import (
     ModuloRequeridoMixin, IntegracaoConfigPermissionMixin, usuario_is_dev,
-    usuario_is_admin, pode_configurar_integracao
+    pode_configurar_integracao
 )
 from apps.accounts.rbac import (
-    tem_funcionalidade,
+    RBACFuncionalidadeRequiredMixin,
+    FUNC_MARKETPLACES_CONECTOR_VER,
     FUNC_CORE_AUDITORIA_VER,
     FUNC_CORE_LOGS_VER
 )
@@ -105,7 +112,7 @@ def get_base_url(request) -> str:
 
 
 # View responsável por listar os canais e conexões ativas na interface do dashboard
-class CanalListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class CanalListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Início do bloco de docstring que documenta a finalidade, RBAC e governança multi-tenant da tela
     """
     O QUE FAZ: Dashboard central multicanal listando todas as contas e canais integrados da Loja.
@@ -113,6 +120,8 @@ class CanalListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO (com módulo 'marketplaces' ativo).
     MULTI-TENANCY: Filtra as contas vinculadas à loja do usuário logado (ou todas se DEV).
     """
+
+    funcionalidade_requerida = FUNC_MARKETPLACES_CONECTOR_VER
     # Fim do bloco de documentação estrutural
 
     # Define o módulo do sistema exigido pelo ModuloRequeridoMixin para autorizar o acesso
@@ -139,7 +148,7 @@ class CanalListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'loja')
         # Para usuários operacionais e administrativos comuns, restringe estritamente à loja vinculada no perfil
         else:
             perfil = getattr(user, 'perfil', None)
@@ -220,7 +229,7 @@ class ContaMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.CRIACAO_CONTA,
                 detalhes=f"Conta '{self.object.apelido_conta}' ({self.object.get_canal_display()}) conectada à loja '{self.object.loja.nome}'.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
         # Notifica o usuário com mensagem de sucesso na interface
         messages.success(self.request, f"Conta '{self.object.apelido_conta}' cadastrada com sucesso!")
@@ -228,12 +237,11 @@ class ContaMarketplaceCreateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
 
     # Enriquece o contexto com metadados de canais, segredos e URLs públicas dinâmicas
     def get_context_data(self, **kwargs):
-        import json
         from apps.marketplaces.constants import CANAL_REGISTRY
         context = super().get_context_data(**kwargs)
         context['modo_edicao'] = False
         context['canal_registry'] = CANAL_REGISTRY
-        context['canal_registry_json'] = json.dumps(CANAL_REGISTRY)
+        context['canal_registry'] = CANAL_REGISTRY
 
         # Resolve e expõe a URL base e o callback OAuth considerando túneis e proxies
         base_url = get_base_url(self.request)
@@ -270,7 +278,7 @@ class ContaMarketplaceUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
         if not usuario_is_dev(user):
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja or obj.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: esta conta de marketplace pertence a outra loja.")
+                raise Http404
         return obj
 
     # Encaminha o usuário logado para o formulário
@@ -288,20 +296,19 @@ class ContaMarketplaceUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EDICAO_CONTA,
                 detalhes=f"Credenciais da conta '{self.object.apelido_conta}' ({self.object.get_canal_display()}) atualizadas.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
         messages.success(self.request, f"Conta '{self.object.apelido_conta}' atualizada com sucesso!")
         return response
 
     # Constrói o contexto com URLs específicas e verificação de pings de webhook anteriores
     def get_context_data(self, **kwargs):
-        import json
         from apps.marketplaces.constants import CANAL_REGISTRY, get_canal_config
         context = super().get_context_data(**kwargs)
         context['modo_edicao'] = True
         context['conta'] = self.object
         context['canal_registry'] = CANAL_REGISTRY
-        context['canal_registry_json'] = json.dumps(CANAL_REGISTRY)
+        context['canal_registry'] = CANAL_REGISTRY
 
         # Monta endpoints dinâmicos seguros para webhook e callback OAuth
         base_url = get_base_url(self.request)
@@ -345,7 +352,7 @@ class ContaMarketplaceDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
         if not usuario_is_dev(user):
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja or obj.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
         return obj
 
     # Processa a deleção transacional e registra log de auditoria correspondente
@@ -358,7 +365,7 @@ class ContaMarketplaceDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
                 autor=self.request.user,
                 evento=EventoAuditoriaEnum.EXCLUSAO_CONTA,
                 detalhes=f"Conta '{apelido}' desconectada da loja '{loja.nome}'.",
-                ip_origem=self.request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(self.request)
             )
             messages.success(self.request, f"Conta '{apelido}' removida com sucesso.")
             return super().form_valid(form)
@@ -385,7 +392,7 @@ class ContaMarketplaceTestarView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         # Obtém o conector concreto e aciona o teste de conexão
         connector = conta.get_connector()
@@ -410,7 +417,7 @@ class ContaMarketplaceTestarView(LoginRequiredMixin, ModuloRequeridoMixin, Integ
 
 
 # View que apresenta os relatórios técnicos de telemetria de chamadas de API e eventos de webhooks
-class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Início do bloco de docstring documentando as abas e governança da telemetria
     """
     O QUE FAZ: Relatório e visualização de telemetria e logs de chamadas externas de integração e eventos de Webhook.
@@ -418,6 +425,8 @@ class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListVie
     PERMISSÕES RBAC: DEV (todas as lojas); ADMIN, SUPERVISOR e USUARIO (leitura na própria loja).
     MULTI-TENANCY: Filtro obrigatório por loja para não-DEV.
     """
+
+    funcionalidade_requerida = FUNC_CORE_LOGS_VER
     # Fim da docstring explicativa
 
     modulo_requerido = 'marketplaces'
@@ -448,9 +457,11 @@ class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListVie
                 loja_id = self.request.GET.get('loja', '').strip()
                 if loja_id:
                     seller_ids = list(
-                        ContaMarketplace.objects.filter(loja_id=loja_id).values_list('seller_id_externo', flat=True)
+                        filtrar_por_uuid(ContaMarketplace.objects, loja_id, 'loja').values_list('seller_id_externo', flat=True)
                     )
                     queryset = queryset.filter(user_id__in=[s for s in seller_ids if s])
+
+            queryset = so_o_registro(self.request, queryset)
 
             # Filtra por status de processamento de webhook (RECEBIDO, PROCESSANDO, PROCESSADO, IGNORADO, ERRO)
             status_filtro = self.request.GET.get('status', '').strip()
@@ -476,12 +487,14 @@ class LogSincronizacaoListView(LoginRequiredMixin, ModuloRequeridoMixin, ListVie
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'loja')
         else:
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja:
                 return LogSincronizacao.objects.none()
             queryset = queryset.filter(loja=perfil.loja)
+
+        queryset = so_o_registro(self.request, queryset)
 
         # Filtro por marketplace
         canal_filtro = self.request.GET.get('canal', '').strip()
@@ -557,11 +570,11 @@ class WebhookEventReplayView(LoginRequiredMixin, ModuloRequeridoMixin, Integraca
                 ContaMarketplace.objects.filter(loja=perfil.loja).values_list('seller_id_externo', flat=True)
             )
             if event_log.user_id not in [s for s in seller_ids if s]:
-                raise PermissionDenied("Acesso negado: este evento pertence a outra loja.")
+                raise Http404
 
         # Reúso estrito da mesma função de processamento do serviço (Ajuste 3)
         # Dispara novamente a lógica oficial de processamento utilizando o payload bruto original
-        status_code, resposta = MercadoLivreWebhookService.processar_notificacao(event_log.payload_raw)
+        status_code, resposta = MercadoLivreWebhookService.processar_notificacao(event_log.payload_raw, replay=True)
 
         # Notifica o usuário na interface com base no status do reprocessamento
         if status_code == 200 and resposta.get('status') in ['ok', 'ignored']:
@@ -599,7 +612,7 @@ class MercadoLivreAutorizarView(LoginRequiredMixin, ModuloRequeridoMixin, Integr
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: esta conta pertence a outra loja.")
+                raise Http404
 
         # Se for conta mockada, respeita a feature flag de simulação
         # Trata lojas de demonstração ou testes locais que operam em ambiente mockado
@@ -620,7 +633,7 @@ class MercadoLivreAutorizarView(LoginRequiredMixin, ModuloRequeridoMixin, Integr
                     conta_marketplace=conta,
                     canal=CanalMarketplaceEnum.MERCADOLIVRE,
                     evento=EventoAuditoriaEnum.TESTE_CONEXAO,
-                    payload_enviado={"conta_id": conta.pk},
+                    payload_enviado={"conta_id": str(conta.public_id)},
                     resposta_recebida={"error": "unauthorized", "message": "Não autorizado: credenciais ausentes ou inválidas no marketplace"},
                     status_http=401,
                     sucesso=False,
@@ -643,7 +656,7 @@ class MercadoLivreAutorizarView(LoginRequiredMixin, ModuloRequeridoMixin, Integr
 
 
 # View que recebe a resposta do redirecionamento do portal de consentimento do Mercado Livre
-class MercadoLivreCallbackView(View):
+class MercadoLivreCallbackView(LoginRequiredMixin, View):
     # Início do bloco de docstring documentando a validação de state e troca de authorization code
     """
     O QUE FAZ: Recebe o callback OAuth 2.0 do Mercado Livre com o authorization code e executa a troca por tokens.
@@ -670,58 +683,23 @@ class MercadoLivreCallbackView(View):
             return redirect('canal_list')
 
         # Validação do state efêmero contra a sessão (proteção contra CSRF)
-        # Recupera o token de segurança state da sessão do usuário
-        session_state = request.session.get('oauth_state')
-        conta_id_origem = request.session.pop('oauth_conta_id', None)
-
+        # Só vale o retorno da autorização iniciada nesta sessão, por esta pessoa e para esta conta
+        session_state = request.session.get('oauth_state', '')
+        conta_id_origem = request.session.get('oauth_conta_id')
         conta = None
-        # Validação estrita do token anti-CSRF caso ele tenha sido gerado previamente na sessão
-        if session_state:
-            # Quando a sessão possui um state registrado, a resposta DEVE obrigatoriamente coincidir
-            if state != session_state:
-                messages.error(request, "Parâmetro 'state' inválido ou expirado. Possível tentativa de CSRF.")
-                return redirect('canal_list')
-            if conta_id_origem:
-                conta = ContaMarketplace.objects.filter(pk=conta_id_origem).first()
-            # Consome o state efêmero da sessão (uso único)
+        if session_state and conta_id_origem and secrets.compare_digest(state.encode(), session_state.encode()):
+            conta = ContaMarketplace.objects.filter(pk=conta_id_origem).select_related('loja').first()
+            # Uso único: o state correto só vale uma vez
             request.session.pop('oauth_state', None)
-        # Fallback para execução de testes automatizados com identificador prefixado no próprio state
-        elif state and state.startswith('conta_'):
-            # Fallback para testes automatizados com state prefixado
-            try:
-                conta_id = int(state.replace('conta_', ''))
-                conta = ContaMarketplace.objects.filter(pk=conta_id).first()
-            except ValueError:
-                pass
-        # Fallback para testes automatizados em ambiente DEBUG
-        elif (code and code.startswith(('MOCK_', 'TEST_'))) or getattr(settings, 'DEBUG', False):
-            # Fallback em modo de teste/debug quando o state não foi originado de sessão web
-            if conta_id_origem:
-                conta = ContaMarketplace.objects.filter(pk=conta_id_origem).first()
-            elif request.user.is_authenticated:
-                perfil = getattr(request.user, 'perfil', None)
-                if perfil and perfil.loja:
-                    conta = ContaMarketplace.objects.filter(
-                        loja=perfil.loja, canal=CanalMarketplaceEnum.MERCADOLIVRE
-                    ).first()
-            if not conta:
-                conta = ContaMarketplace.objects.filter(canal=CanalMarketplaceEnum.MERCADOLIVRE).first()
-        # Se nenhuma validação de state foi atendida, bloqueia com mensagem amigável
-        else:
+            request.session.pop('oauth_conta_id', None)
+        if not conta:
             messages.error(request, "Parâmetro 'state' inválido ou expirado. Possível tentativa de CSRF.")
             return redirect('canal_list')
-
-        # Fallback adicional caso a instância de conta ainda não tenha sido resolvida
-        if not conta and request.user.is_authenticated:
+        if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
-            if perfil and perfil.loja:
-                conta = ContaMarketplace.objects.filter(
-                    loja=perfil.loja, canal=CanalMarketplaceEnum.MERCADOLIVRE
-                ).first()
+            if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
+                raise Http404
 
-        # Último fallback para garantir um objeto de conta de referência
-        if not conta:
-            conta = ContaMarketplace.objects.filter(canal=CanalMarketplaceEnum.MERCADOLIVRE).first()
 
         # Executa a troca síncrona do 'code' temporário por 'access_token' e 'refresh_token' via conector
         sucesso, msg, res_json, log = MercadoLivreConnector.trocar_code_por_token(
@@ -740,7 +718,7 @@ class MercadoLivreCallbackView(View):
                     autor=request.user if request.user.is_authenticated else None,
                     evento=EventoAuditoriaEnum.CRIACAO_CONTA,
                     detalhes=f"Conta '{conta.apelido_conta}' autorizada com sucesso via OAuth 2.0 no Mercado Livre (Seller ID: {conta.seller_id_externo}).",
-                    ip_origem=request.META.get('REMOTE_ADDR')
+                    ip_origem=obter_ip_cliente(request)
                 )
 
             # Prepara contexto e renderiza a tela comemorativa de conexão concluída
@@ -778,7 +756,7 @@ class ContaMarketplaceDesconectarView(LoginRequiredMixin, ModuloRequeridoMixin, 
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: esta conta pertence a outra loja.")
+                raise Http404
 
         # Executa limpeza dos campos de credenciais de forma transacional
         with transaction.atomic():
@@ -796,7 +774,7 @@ class ContaMarketplaceDesconectarView(LoginRequiredMixin, ModuloRequeridoMixin, 
                 autor=request.user,
                 evento=EventoAuditoriaEnum.EDICAO_CONTA,
                 detalhes=f"Tokens da conta '{conta.apelido_conta}' ({conta.get_canal_display()}) foram limpos/desconectados.",
-                ip_origem=request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(request)
             )
 
         messages.success(request, f"Conta '{conta.apelido_conta}' desconectada com sucesso.")
@@ -808,7 +786,7 @@ class ContaMarketplaceDesconectarView(LoginRequiredMixin, ModuloRequeridoMixin, 
 # ==============================================================================
 
 # View pública e isenta de CSRF para recebimento direto de webhooks legados do Mercado Livre
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator([csrf_exempt, login_not_required], name='dispatch')
 class MercadoLivreWebhookView(View):
     # Início do bloco de docstring
     """
@@ -821,15 +799,19 @@ class MercadoLivreWebhookView(View):
     # Método POST que recebe a notificação enviada pelo marketplace parceiro
     def post(self, request, *args, **kwargs):
         # Validação do corpo da requisição e desserialização do JSON
-        try:
-            if not request.body:
-                return JsonResponse({'error': 'Corpo da requisição vazio.'}, status=400)
-            payload = json.loads(request.body.decode('utf-8'))
-        except (ValueError, json.JSONDecodeError):
-            return JsonResponse({'error': 'Payload JSON malformado.'}, status=400)
+        payload = ler_json(request, JSON_PEDIDO)
+        if payload is None:
+            return JsonResponse({'error': 'Payload JSON vazio, malformado ou grande demais.'}, status=400)
 
         # Encaminha o payload para processamento atômico no serviço
-        status_code, resposta = MercadoLivreWebhookService.processar_notificacao(payload)
+        # O segredo é o da conta avisada; sem assinatura válida, o pedido é confirmado na API
+        vendedor = str(payload.get('user_id', '')).strip() if isinstance(payload, dict) else ''
+        conta = ContaMarketplace.objects.filter(
+            canal=CanalMarketplaceEnum.MERCADOLIVRE, seller_id_externo=vendedor
+        ).first() if vendedor else None
+        status_code, resposta = MercadoLivreWebhookService.processar_notificacao(
+            payload, confiavel=webhook_assinado(request, 'mercadolivre', conta)
+        )
         return JsonResponse(resposta, status=status_code)
 
     # Bloqueia métodos HTTP que não sejam POST com 405 Method Not Allowed
@@ -851,7 +833,7 @@ class MercadoLivreWebhookView(View):
 # ==============================================================================
 
 # View unificada para ingestão de webhooks multi-tenant suportando rotas globais ou individualizadas por UUID
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator([csrf_exempt, login_not_required], name='dispatch')
 class WebhookIngestionView(View):
     # Início do bloco de docstring descrevendo o fail-fast criptográfico e roteamento híbrido
     """
@@ -866,7 +848,7 @@ class WebhookIngestionView(View):
 
     def post(self, request, canal: str, webhook_uuid=None, *args, **kwargs):
         # Importa funções de conferência de assinatura HMAC e consulta ao registro de canais
-        from apps.marketplaces.security_webhook import validar_assinatura_e_anti_replay
+        from apps.marketplaces.security_webhook import segredo_global, validar_assinatura_e_anti_replay
         from apps.marketplaces.constants import get_canal_config
 
         # Normaliza o canal informado na rota
@@ -901,28 +883,30 @@ class WebhookIngestionView(View):
                 valido, status_code, motivo = validar_assinatura_e_anti_replay(request, secret=secret, canal=canal_key)
                 if not valido:
                     return JsonResponse({'error': motivo}, status=status_code)
+            # Só o Mercado Livre segue sem segredo, porque o pedido é confirmado na API
+            elif canal_key != 'mercadolivre':
+                return JsonResponse({'error': 'Webhook sem segredo configurado.'}, status=401)
 
             # 3. Parse seguro do corpo
             # Decodifica o payload JSON após confirmação de integridade criptográfica
-            try:
-                if not request.body:
-                    return JsonResponse({'error': 'Corpo da requisição vazio.'}, status=400)
-                payload = json.loads(request.body.decode('utf-8'))
-            except (ValueError, json.JSONDecodeError):
-                return JsonResponse({'error': 'Payload JSON malformado.'}, status=400)
+            payload = ler_json(request, JSON_PEDIDO)
+            if payload is None:
+                return JsonResponse({'error': 'Payload JSON vazio, malformado ou grande demais.'}, status=400)
 
             # 4. Despacha processamento para o respectivo canal
             # Encaminha para o processador específico do Mercado Livre informando a conta de contexto
             if canal_key == 'mercadolivre':
-                status_code, resposta = MercadoLivreWebhookService.processar_notificacao(payload, conta=conta)
+                status_code, resposta = MercadoLivreWebhookService.processar_notificacao(
+                    payload, conta=conta, confiavel=bool(secret)
+                )
                 return JsonResponse(resposta, status=status_code)
             # Para outros canais integrados, devolve confirmação de recepção em formato padrão
             else:
                 return JsonResponse({
                     'status': 'received',
                     'canal': canal_key,
-                    'conta_id': conta.id,
-                    'loja_id': conta.loja_id
+                    'conta_id': str(conta.public_id),
+                    'loja_id': str(conta.loja.public_id)
                 }, status=200)
 
         # ----------------------------------------------------------------------
@@ -932,11 +916,7 @@ class WebhookIngestionView(View):
         else:
             # 1. Extrai chave global da memória (.env / settings)
             # Obtém a chave secreta global do Mercado Livre parametrizada no settings
-            global_secret = (
-                getattr(settings, 'MELI_GLOBAL_WEBHOOK_SECRET', '')
-                or getattr(settings, 'MERCADOLIVRE_CLIENT_SECRET', '')
-                if canal_key == 'mercadolivre' else ''
-            )
+            global_secret = segredo_global(canal_key)
 
             # 2. Valida timestamp (< 300s) e HMAC antes de qualquer consulta ao banco
             # Executa fail-fast criptográfico prevenindo consumo indevido de banco em ataques de negação
@@ -944,20 +924,21 @@ class WebhookIngestionView(View):
                 valido, status_code, motivo = validar_assinatura_e_anti_replay(request, secret=global_secret, canal=canal_key)
                 if not valido:
                     return JsonResponse({'error': motivo}, status=status_code)
+            elif canal_key != 'mercadolivre':
+                return JsonResponse({'error': 'Webhook sem segredo configurado.'}, status=401)
 
             # 3. Parse do payload
             # Converte o corpo para dicionário Python
-            try:
-                if not request.body:
-                    return JsonResponse({'error': 'Corpo da requisição vazio.'}, status=400)
-                payload = json.loads(request.body.decode('utf-8'))
-            except (ValueError, json.JSONDecodeError):
-                return JsonResponse({'error': 'Payload JSON malformado.'}, status=400)
+            payload = ler_json(request, JSON_PEDIDO)
+            if payload is None:
+                return JsonResponse({'error': 'Payload JSON vazio, malformado ou grande demais.'}, status=400)
 
             # 4. Despacha processamento
             # Encaminha o webhook global para identificação do seller e baixa atômica
             if canal_key == 'mercadolivre':
-                status_code, resposta = MercadoLivreWebhookService.processar_notificacao(payload)
+                status_code, resposta = MercadoLivreWebhookService.processar_notificacao(
+                    payload, confiavel=bool(global_secret)
+                )
                 return JsonResponse(resposta, status=status_code)
             else:
                 return JsonResponse({'status': 'received', 'canal': canal_key}, status=200)
@@ -980,28 +961,19 @@ class WebhookIngestionView(View):
 # AUDITORIA GERAL DO SISTEMA (HISTÓRICO DE MUTAÇÕES, RBAC E EVENTOS CRÍTICOS)
 # ==============================================================================
 
-class LogAuditoriaListView(LoginRequiredMixin, ListView):
+class LogAuditoriaListView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, ListView):
     """
     O QUE FAZ: Painel de auditoria de eventos, mutações de permissões e governança RBAC.
     POR QUE FAZ: Rastreabilidade e conformidade com RN-04 (Fonte única da verdade e auditoria).
-    PERMISSÕES RBAC: DEV e ADMIN (ou usuários com permissão core.auditoria_ver / core.logs_ver). Bloqueia USUARIO operacional.
+    PERMISSÕES RBAC: core.auditoria_ver (por padrão, DEV, ADMIN e SUPERVISOR).
     MULTI-TENANCY: DEV tem visão global; ADMIN visualiza os eventos da sua própria loja.
     """
+
+    funcionalidade_requerida = FUNC_CORE_AUDITORIA_VER
     model = LogAuditoria
     template_name = 'marketplaces/log_auditoria_list.html'
     context_object_name = 'logs_auditoria'
     paginate_by = 25
-
-    def dispatch(self, request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect('login')
-        user = request.user
-        if not (usuario_is_dev(user) or
-                usuario_is_admin(user) or
-                tem_funcionalidade(user, FUNC_CORE_AUDITORIA_VER) or
-                tem_funcionalidade(user, FUNC_CORE_LOGS_VER)):
-            raise PermissionDenied("Acesso negado: seu perfil não possui autorização para consultar logs de auditoria.")
-        return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
         user = self.request.user
@@ -1010,7 +982,7 @@ class LogAuditoriaListView(LoginRequiredMixin, ListView):
         if usuario_is_dev(user):
             loja_uuid = self.request.GET.get('loja', '').strip()
             if loja_uuid:
-                qs = qs.filter(loja__public_id=loja_uuid)
+                qs = filtrar_por_uuid(qs, loja_uuid, 'loja')
         else:
             perfil = getattr(user, 'perfil', None)
             if perfil and perfil.loja:
@@ -1018,6 +990,7 @@ class LogAuditoriaListView(LoginRequiredMixin, ListView):
             else:
                 return LogAuditoria.objects.none()
 
+        qs = so_o_registro(self.request, qs)
         evento = self.request.GET.get('evento', '').strip()
         if evento:
             qs = qs.filter(evento=evento)

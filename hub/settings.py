@@ -16,20 +16,28 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 # Importa o módulo 'os' da biblioteca padrão para interações com variáveis de ambiente e o sistema operacional
 import os
+import re
 
 # Importa o módulo 'sys' para permitir manipulação da lista de caminhos de busca de módulos do interpretador Python
 import sys
 
 # Importa a biblioteca de terceiros 'environ' (django-environ) para realizar a leitura tipada de variáveis do arquivo .env
+import base64
 import environ
+from cryptography.fernet import Fernet
 
 # Importa a classe orientada a objetos 'Path' do módulo 'pathlib' para manipulação segura de caminhos de arquivos e pastas
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 from django.contrib.messages import constants as messages
+from django.utils.csp import CSP
 
 # Define a raiz do projeto (onde está o arquivo .env)
 # Resolve o caminho absoluto do diretório-pai da pasta atual (hub), apontando para a raiz do repositório
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Pasta da documentação, com a versão do padrão no nome (Doc ① §0.4)
+IDD_DIR = BASE_DIR / 'idd_v3.4'
 
 # Adiciona o diretório apps ao sys.path para resolução transparente de módulos
 # Constrói o caminho completo até o diretório interno 'apps' a partir da raiz do projeto
@@ -62,7 +70,10 @@ DEBUG = env.bool('DEBUG', default=False)
 MESSAGE_TAGS = {messages.ERROR: 'danger'}
 
 # Contrato neutro de Tenancy (Doc ① §10.6 e Anexo A.5)
-TENANCY_MODE = env('TENANCY_MODE', default='single')
+# 'row': um banco só, com cada registro ligado à sua loja. O código só atende este modo (check core.E010)
+TENANCY_MODE = env('TENANCY_MODE', default='row')
+# ADR que registra a decisão, em idd_v3.4/projeto/design/
+TENANCY_ADR = 'ADR-003'
 
 # Lê LOGIN_DEBUG do .env estritamente condicionado a DEBUG=True (US #16 / CWE-200)
 LOGIN_DEBUG = env.bool('LOGIN_DEBUG', default=False) and DEBUG
@@ -80,8 +91,70 @@ LOGIN_DEBUG_EMAIL = env.str('LOGIN_DEBUG_EMAIL', default='devmaster@hub.local')
 # Define quais domínios e IPs têm autorização para se comunicar com esta instância Django, incluindo túneis ngrok
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['127.0.0.1', 'localhost', 'testserver', 'material-playing-outshoot.ngrok-free.dev', '.ngrok-free.dev'])
 
+# Trava: DEBUG=True mostra código e configurações a quem acessa, então só vale para endereços desta máquina
+_HOSTS_LOCAIS = {'localhost', '127.0.0.1', '[::1]', '::1', 'testserver'}
+_hosts_externos = sorted(set(ALLOWED_HOSTS) - _HOSTS_LOCAIS)
+if DEBUG and _hosts_externos:
+    raise ImproperlyConfigured(
+        f"DEBUG=True não é permitido com endereço externo em ALLOWED_HOSTS ({', '.join(_hosts_externos)}). "
+        "Use DEBUG=False ou deixe só localhost e 127.0.0.1."
+    )
+
+IS_TESTING = (
+    'test' in sys.argv
+    or 'pytest' in sys.modules
+    or any('pytest' in arg for arg in sys.argv)
+    or os.environ.get('TESTING') == 'True'
+)
+
+# HTTPS (Doc ① §12.3): obrigatório sempre que houver endereço externo; só a própria máquina usa HTTP.
+# Não há chave para desligar: quem decide é o ALLOWED_HOSTS
+HTTPS_OBRIGATORIO = bool(_hosts_externos) and not IS_TESTING
+SECURE_SSL_REDIRECT = HTTPS_OBRIGATORIO
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = HTTPS_OBRIGATORIO
+SESSION_COOKIE_HTTPONLY = CSRF_COOKIE_HTTPONLY = True          # o JavaScript lê o token do formulário, não do cookie
+SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = 'Lax'         # Lax: o retorno do OAuth precisa da sessão
+if HTTPS_OBRIGATORIO:                                          # __Host-: subdomínio não consegue plantar cookie
+    SESSION_COOKIE_NAME = '__Host-sessionid'
+    CSRF_COOKIE_NAME = '__Host-csrftoken'
+SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=3600) if HTTPS_OBRIGATORIO else 0     # meta: 31536000
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False)
+SECURE_HSTS_PRELOAD = env.bool('SECURE_HSTS_PRELOAD', default=False)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+
+# Endereço do Admin: em servidor publicado, use um caminho próprio (o robô que procura /admin/ não o encontra)
+ADMIN_URL = env('ADMIN_URL', default='').strip('/') or 'admin'
+
+# CSP (cabeçalho de segurança.md §3): uma política só para todas as lojas; host novo só com registro no Doc ② §10.3
+_CDN = 'https://cdn.jsdelivr.net'
+SECURE_CSP = {
+    'default-src': [CSP.SELF],
+    'script-src': [CSP.SELF, CSP.NONCE, _CDN],
+    'style-src': [CSP.SELF, CSP.NONCE, _CDN, 'https://fonts.googleapis.com'],
+    'img-src': [CSP.SELF, 'data:', 'https://http2.mlstatic.com'],          # fotos dos anúncios do Mercado Livre
+    'font-src': [CSP.SELF, _CDN, 'https://fonts.gstatic.com'],
+    'connect-src': [CSP.SELF],
+    'object-src': [CSP.NONE],
+    'base-uri': [CSP.SELF],
+    'form-action': [CSP.SELF],
+    'frame-ancestors': [CSP.NONE],
+    'frame-src': [CSP.NONE],
+    'worker-src': [CSP.SELF],
+    'manifest-src': [CSP.SELF],
+    'upgrade-insecure-requests': HTTPS_OBRIGATORIO,
+    'report-uri': ['/seguranca/relatorios/csp/'],                          # o Firefox ainda só usa report-uri
+}
+SEGURANCA_REPORTING_ENDPOINTS = {}
+if HTTPS_OBRIGATORIO:
+    SECURE_CSP['report-to'] = 'csp'
+    SEGURANCA_REPORTING_ENDPOINTS = {'csp': '/seguranca/relatorios/csp/'}     # relativo: vale em qualquer domínio
+
 # Lista de URLs de origens seguras confiáveis para validação dos cabeçalhos CSRF em requisições POST externas
-CSRF_TRUSTED_ORIGINS = ['https://material-playing-outshoot.ngrok-free.dev']
+# Só é preciso quando o endereço do formulário difere do endereço do site; declare no .env, com https://
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
 
 # Permite que o Django reconheça HTTPS vindo do Ngrok / Reverse Proxy
 # Instrução para inspecionar o cabeçalho 'HTTP_X_FORWARDED_PROTO' e confirmar se o cliente acessou via protocolo HTTPS
@@ -136,13 +209,19 @@ INSTALLED_APPS = [
     'apps.mockar_dados.apps.MockarDadosConfig',
     
     # bibliotecas de terceiros
-    # Registra conjunto de ferramentas extras para desenvolvimento (shell estendido, comandos adicionais)
-    'django_extensions',
     'rest_framework',
     'corsheaders',
     'django_filters',
     'drf_spectacular',
+    # Limite de tentativas (Doc ① §19)
+    'django_ratelimit',
+    # E-mails de conta (Doc ① §16.9)
+    'anymail',
 ]
+
+# Ferramentas do requirements.dev.txt: não existem em produção
+if DEBUG:
+    INSTALLED_APPS += ['django_extensions']
 
 # Lista sequencial de middlewares que interceptam e processam cada requisição e resposta HTTP
 MIDDLEWARE = [
@@ -150,6 +229,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Middleware do Whitenoise para entrega e compressão de arquivos estáticos em produção (US-31)
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    # Recusa endereço longo demais ou com caractere nulo
+    'apps.core.limites.LimiteEnderecoMiddleware',
     # Camada que recupera ou instancia o objeto de sessão vinculado ao cookie da requisição
     'django.contrib.sessions.middleware.SessionMiddleware',
     # Middleware de CORS (Cross-Origin Resource Sharing)
@@ -160,10 +241,21 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     # Camada que associa a instância de usuário logado ao objeto da requisição (request.user)
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Toda rota exige login; a pública declara @login_not_required e entra em apps/core/test_rotas.py
+    'apps.core.erros.LoginObrigatorioMiddleware',
+    # Limite de requisições por rota (LIMITES_ROTAS); depois do usuário, porque a chave pode ser ele
+    'apps.core.ratelimit.LimiteRotasMiddleware',
     # Camada que carrega mensagens de notificação salvas na sessão para a requisição atual
     'django.contrib.messages.middleware.MessageMiddleware',
+    # Expiração do login, 2FA e troca obrigatória de senha; depois de sessão, usuário e mensagens
+    'apps.accounts.middleware.SessaoSeguraMiddleware',
+    # Cabeçalhos complementares de segurança e CSP com nonce (cabeçalho de segurança.md)
+    'apps.core.middleware.CabecalhosSegurancaMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
     # Camada que insere cabeçalhos X-Frame-Options para impedir exibição indevida da página em iframes
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Responde 429 quando o login é barrado por excesso de tentativas
+    'apps.core.ratelimit.LimiteLoginMiddleware',
 ]
 
 # Especifica o módulo Python que contém a definição das rotas raiz de URLs da aplicação
@@ -184,12 +276,15 @@ TEMPLATES = [
             'context_processors': [
                 # Permite referenciar o próprio objeto request dentro das tags do template
                 'django.template.context_processors.request',
+                'django.template.context_processors.csp',
                 # Injeta as permissões e o usuário logado nas variáveis auth e user no HTML
                 'django.contrib.auth.context_processors.auth',
                 # Torna a coleção de mensagens flash disponível para renderização nas páginas
                 'django.contrib.messages.context_processors.messages',
                 # Injeta dados e módulos habilitados da loja/inquilino atual no contexto do HTML
                 'apps.tenancy.context_processors.modulos_loja_context',
+                # Injeta as permissões do usuário na matriz RBAC para menus e botões
+                'apps.accounts.context_processors.permissoes_rbac',
                 # Injeta atalhos e credenciais rápidas de depuração no rodapé/painel de templates
                 'apps.mockar_dados.context_processors.login_debug_context',
                 # Injeta tokens visuais do tema desacoplado, shell e menus filtrados por RBAC (Anexo A.5)
@@ -231,6 +326,12 @@ else:
 # Comentário de seção referenciando as validações de integridade de senha de usuários
 
 # Validadores executados ao cadastrar ou alterar senhas de acesso
+AUTHENTICATION_BACKENDS = [
+    # Precisa ser o primeiro: barra a tentativa antes de conferir a senha
+    'apps.core.ratelimit.LimiteLoginBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         # Valida e bloqueia senhas muito parecidas com atributos do perfil (como username ou e-mail)
@@ -239,6 +340,7 @@ AUTH_PASSWORD_VALIDATORS = [
     {
         # Valida e exige que a senha tenha uma extensão mínima aceitável de caracteres
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 10},
     },
     {
         # Valida e rejeita senhas populares ou óbvias presentes em dicionários conhecidos
@@ -286,12 +388,14 @@ STATICFILES_DIRS = [
 # Whitenoise - Armazenamento de arquivos estáticos com suporte a compressão em produção (US-31)
 # Em ambiente de teste automatizado (pytest/manage.py test), usa StaticFilesStorage padrão
 # para não exigir manifesto estático gerado por collectstatic durante a renderização de views nos testes.
-IS_TESTING = (
-    'test' in sys.argv
-    or 'pytest' in sys.modules
-    or any('pytest' in arg for arg in sys.argv)
-    or os.environ.get('TESTING') == 'True'
-)
+
+WHITENOISE_ALLOW_ALL_ORIGINS = False                  # sem Access-Control-Allow-Origin: * nos estáticos (CORS fechado)
+
+
+def WHITENOISE_ADD_HEADERS_FUNCTION(headers, path, url):          # noqa: N802 — nome exigido pelo WhiteNoise
+    """O WhiteNoise responde antes do CabecalhosSegurancaMiddleware; aqui entra o que faltaria nos arquivos."""
+    headers['Cross-Origin-Resource-Policy'] = 'same-origin'
+
 
 STORAGES = {
     "default": {
@@ -313,6 +417,18 @@ STORAGES = {
 # Define a rota de destino padrão caso uma página exija autenticação e o usuário seja anônimo
 LOGIN_URL = 'login'
 
+# Tamanho máximo do que o sistema recebe (Doc ① §15.4); acima, página 400
+DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 500
+DATA_UPLOAD_MAX_NUMBER_FILES = 10
+
+# Destino do botão de cada página de erro (Doc ① §20.5): só rota interna
+CSRF_FAILURE_VIEW = 'apps.core.erros.falha_csrf'
+ERROS_DESTINO = {
+    'anonimo': {401: 'redirecionar:login', 403: 'pagina:site:raiz', 404: 'pagina:site:raiz', 429: 'pagina:site:raiz'},
+    'autenticado': {403: 'pagina:home', 404: 'pagina:home', 429: 'pagina:home'},
+}
+
 # Define para qual rota o usuário autenticado deve ser direcionado após realizar login
 LOGIN_REDIRECT_URL = 'home'
 
@@ -324,14 +440,53 @@ LOGOUT_REDIRECT_URL = 'login'
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 # Comentário de seção para configuração de despacho e transporte de correio eletrônico
 
-# Mapeia as configurações de saída de e-mails do sistema
+EMAIL_PROVEDOR = env('EMAIL_PROVEDOR', default='') or 'console'     # console, smtp ou um provedor do anymail
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='') or 'nao-responda@localhost'
+SITE_DOMINIO = env('SITE_DOMINIO', default='') or '127.0.0.1:8000'  # domínio dos links; nunca vem do cabeçalho Host
+ACCOUNTS_RECUPERACAO_EMAIL = env.bool('ACCOUNTS_RECUPERACAO_EMAIL', default=True)
+_BACKENDS_EMAIL = {
+    'console': 'django.core.mail.backends.console.EmailBackend',
+    'smtp': 'django.core.mail.backends.smtp.EmailBackend',
+}
 MAILERS = {
-    # Configura o backend padrão de e-mails
     'default': {
-        # Redireciona a impressão dos e-mails diretamente para a saída de texto do terminal/console
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': _BACKENDS_EMAIL.get(EMAIL_PROVEDOR, f'anymail.backends.{EMAIL_PROVEDOR}.EmailBackend'),
     },
 }
+if EMAIL_PROVEDOR == 'smtp':
+    MAILERS['default']['OPTIONS'] = {
+        'host': env('EMAIL_HOST'),
+        'port': env.int('EMAIL_PORT', default=587),
+        'username': env('EMAIL_HOST_USER', default=''),
+        'password': env('EMAIL_HOST_PASSWORD', default=''),
+        'use_tls': env.bool('EMAIL_USE_TLS', default=True),
+        'timeout': 10,
+    }
+ANYMAIL = {k.removeprefix('ANYMAIL_'): v for k, v in os.environ.items() if k.startswith('ANYMAIL_') and v}
+
+# ==============================================================================
+# SENHAS, 2FA E SESSÃO (Doc ① §16)
+# ==============================================================================
+PASSWORD_HASHERS = [
+    'apps.accounts.hashers.Argon2PepperPasswordHasher',
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+]
+# KMS sempre que possível: função (versao, dados) -> bytes. Sem KMS, a chave vem de PASSWORD_PEPPERS, no .env
+PEPPER_PROVEDOR = env('PEPPER_PROVEDOR', default='') or 'apps.accounts.pepper.local'
+PEPPER_VERSAO = env('PEPPER_VERSAO', default='') or 'v1'
+PASSWORD_PEPPERS = env.dict('PASSWORD_PEPPERS', default={})
+HMAC_KEY = env('HMAC_KEY', default='')
+if IS_TESTING:      # valores sem uso real, para os testes não dependerem do .env
+    PASSWORD_PEPPERS = {'v1': 'pepper-usado-somente-nos-testes-automatizados'}
+    HMAC_KEY = 'chave-hmac-usada-somente-nos-testes-automatizados'
+if len(HMAC_KEY) < 32:
+    raise ImproperlyConfigured('HMAC_KEY ausente ou com menos de 32 caracteres no .env (passo a passo no README.md).')
+MFA_OBRIGATORIA = env.bool('MFA_OBRIGATORIA', default=True)          # False só vale com DEBUG=True
+SENHA_TEMPORARIA_HORAS = 24
+PASSWORD_RESET_TIMEOUT = 900                                        # 15 minutos
+SESSION_COOKIE_AGE = 7200 * 60                                      # teto técnico; os limites reais são da PoliticaAcesso
 
 # ==============================================================================
 # MERCADO LIVRE - OAUTH 2.0 & CRIPTOGRAFIA DE DADOS EM REPOUSO
@@ -357,7 +512,72 @@ MERCADOLIVRE_REDIRECT_URI = os.getenv(
 )
 
 # Chave criptográfica usada para cifrar tokens de acesso e dados sensíveis antes de salvar no banco de dados
-FIELD_ENCRYPTION_KEY = os.getenv("FIELD_ENCRYPTION_KEY", "")
+# Obrigatória, sem reserva. Para trocar: nova na frente, antiga depois da vírgula, e manage.py recifrar_segredos
+FIELD_ENCRYPTION_KEYS = [c.strip() for c in env.list('FIELD_ENCRYPTION_KEY', default=[]) if c.strip()]
+if IS_TESTING:      # valor sem uso real, para os testes não dependerem do .env
+    FIELD_ENCRYPTION_KEYS = [base64.urlsafe_b64encode(b'chave-fernet-so-para-os-testes!!').decode()]
+try:
+    if not [Fernet(c) for c in FIELD_ENCRYPTION_KEYS]:
+        raise ValueError
+except ValueError:
+    raise ImproperlyConfigured(
+        'FIELD_ENCRYPTION_KEY ausente ou inválida no .env. Gere uma: python -c "from cryptography.fernet import Fernet; '
+        'print(Fernet.generate_key().decode())". Se o banco já tem dados, rode depois: python manage.py recifrar_segredos.'
+    ) from None
+
+
+# Código LNLN dos registros (Doc ① §10.4 e §19.4). A chave só sorteia; não protege dado nem sessão
+LNLN_CHAVE = env('LNLN_CHAVE', default='')
+if IS_TESTING:      # valor sem uso real, para os testes não dependerem do .env
+    LNLN_CHAVE = '0123456789abcdef' * 4
+if not re.fullmatch('[0-9a-fA-F]{64}', LNLN_CHAVE):
+    raise ImproperlyConfigured('LNLN_CHAVE ausente ou inválida no .env. Gere uma: python libs/lnln/registro.py chave')
+LNLN_REGISTRO = BASE_DIR / 'tipos.json'
+LNLN_ENTRADAS = ['buscar_codigo']                                   # toda rota que recebe LNLN no corpo
+LNLN_BUSCA_MODO = env('LNLN_BUSCA_MODO', default='') or 'bloquear'  # 'observar' só durante a calibração
+if LNLN_BUSCA_MODO not in ('bloquear', 'observar'):
+    raise ImproperlyConfigured("LNLN_BUSCA_MODO aceita 'bloquear' ou 'observar'.")
+LNLN_ALERTA_TOTAL = env.int('LNLN_ALERTA_TOTAL', default=100)       # não encontrados por minuto, somando todos
+LNLN_EVENTOS_DIAS = env.int('LNLN_EVENTOS_DIAS', default=90)        # guarda usuário e rede das buscas que falharam
+
+
+def _segredo_webhook(nome):
+    """Segredo global do canal. O valor de exemplo do .env.example é público e vale como ausente."""
+    valor = os.getenv(nome, '').strip()
+    return '' if valor.startswith('seu_webhook_secret') else valor
+
+
+MELI_GLOBAL_WEBHOOK_SECRET = _segredo_webhook('MERCADOLIVRE_GLOBAL_WEBHOOK_SECRET')
+SHOPEE_GLOBAL_WEBHOOK_SECRET = _segredo_webhook('SHOPEE_GLOBAL_WEBHOOK_SECRET')
+MAGALU_GLOBAL_WEBHOOK_SECRET = _segredo_webhook('MAGALU_GLOBAL_WEBHOOK_SECRET')
+
+# Limite de tentativas e IP do cliente (Doc ① §19). Em produção, REDIS_URL é obrigatória.
+CACHES = {'default': env.cache('REDIS_URL', default='locmemcache://')}
+if IS_TESTING:
+    # Os testes não dependem do Redis nem apagam os contadores reais
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+RATELIMIT_ENABLE = env.bool('RATELIMIT_ENABLE', default=True)
+RATELIMIT_USE_CACHE = 'default'
+RATELIMIT_FAIL_OPEN = False
+RATELIMIT_IP_META_KEY = 'apps.core.rede.ip_cliente'
+# (escopo): (chave, [(máximo, janela em segundos)]). Rotas de cada escopo em apps/core/ratelimit.py
+LIMITES_ROTAS_PADRAO = {
+    'publica': ('rede', [(120, 60)]),
+    'webhook': ('rede', [(300, 60)]),            # um canal avisa todas as lojas pelos mesmos IPs
+    'oauth': ('rede', [(20, 60)]),
+    'api': ('usuario', [(60, 60)]),
+    'integracao': ('usuario', [(30, 60)]),       # um pedido por vez à API do marketplace
+    'pesada': ('usuario', [(5, 60), (30, 3600)]),
+}
+LIMITES_ROTAS = {} if IS_TESTING else LIMITES_ROTAS_PADRAO          # a suíte faz milhares de pedidos por minuto
+PROXIES_CONFIAVEIS = env.list('PROXIES_CONFIAVEIS', default=[])
+CONEXAO_DIRETA = env.bool('CONEXAO_DIRETA', default=False)
+SILENCED_SYSTEM_CHECKS = []
+if CACHES['default']['BACKEND'] == 'django.core.cache.backends.redis.RedisCache':
+    SILENCED_SYSTEM_CHECKS += ['django_ratelimit.W001']
+elif DEBUG or IS_TESTING:
+    # Cache por processo: aceito só no ambiente local e nos testes
+    SILENCED_SYSTEM_CHECKS += ['django_ratelimit.E003', 'django_ratelimit.W001']
 
 # ==============================================================================
 # FEATURE FLAG: SIMULAÇÃO DE ROTAS MOCK (OAUTH & APIS DE MARKETPLACES)
@@ -375,9 +595,7 @@ from datetime import timedelta
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
         'rest_framework.authentication.SessionAuthentication',
-        'rest_framework.authentication.BasicAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
@@ -399,25 +617,27 @@ SPECTACULAR_SETTINGS = {
     'DESCRIPTION': 'Documentação interativa dos endpoints REST da plataforma Hub Central de Marketplaces (FATEC Web III).',
     'VERSION': '3.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
+    'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
     'COMPONENT_SPLIT_REQUEST': True,
+    # Versões exatas: com @latest, a CDN trocaria o código da página sem ninguém testar
+    'SWAGGER_UI_DIST': 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0',
+    'SWAGGER_UI_FAVICON_HREF': '/static/images/fokus-logo.png',
+    'REDOC_DIST': 'https://cdn.jsdelivr.net/npm/redoc@2.5.4',
+    'REDOC_UI_SETTINGS': {'disableSearch': True},          # a busca usa um worker que a CSP bloqueia
 }
 
-SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=int(os.getenv('JWT_ACCESS_TOKEN_LIFETIME_MINUTES', 60))),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=int(os.getenv('JWT_REFRESH_TOKEN_LIFETIME_DAYS', 7))),
-    'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': False,
-    'SIGNING_KEY': os.getenv('JWT_SECRET_KEY', SECRET_KEY),
-    'AUTH_HEADER_TYPES': ('Bearer',),
-}
+# ==============================================================================
+# JWT: DESLIGADO. Nenhuma rota emite token. Antes de ligar (JWTAuthentication e rota de emissão), a emissão
+# precisa exigir a 2FA, com token de até 15 minutos, revogação (token_blacklist) e JWT_SIGNING_KEY própria,
+# nunca a SECRET_KEY (Doc ① §18.2).
+# ==============================================================================
 
 # Configuração de CORS (Cross-Origin Resource Sharing)
-CORS_ALLOW_ALL_ORIGINS = DEBUG
-CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
-    'http://localhost:3000',
-    'http://localhost:8000',
-    'http://127.0.0.1:8000',
-])
+# Fechada por padrão, também com DEBUG=True. Só a API, e só para origens exatas declaradas no .env
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
+CORS_URLS_REGEX = r'^/api/.*$'
+CORS_ALLOW_CREDENTIALS = False
+CORS_PREFLIGHT_MAX_AGE = 600
 
 # ==============================================================================
 # BANCO DE DADOS NOSQL MONGODB ATLAS (US-30)

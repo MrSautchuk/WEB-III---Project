@@ -1,5 +1,6 @@
 <!-- Os códigos foram gerados com auxilio de I.A. -->
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{{ produto.sku }} — {{ produto.nome }} — Hub Marketplaces{% endblock %}
 
@@ -7,7 +8,7 @@
 {% block page_subtitle %}Código SKU: {{ produto.sku }} | Loja: {{ produto.loja.nome }}{% endblock %}
 
 {% block toolbar_actions %}
-    {% if pode_alterar_preco or pode_ajustar_estoque_geral or pode_sincronizar %}
+    {% if pode_sincronizar %}
         <span class="d-inline-block" data-bs-toggle="tooltip" data-bs-placement="bottom" title="{% if anuncios_pendentes_sync %}{{ anuncios_pendentes_sync|length }} ação(ões) de sincronização aguardando decisão (Envio ou Cancelamento){% else %}Nenhuma pendência de sincronização no momento{% endif %}">
             <button type="button" class="btn btn-warning" id="btnSyncGlobal" data-bs-toggle="modal" data-bs-target="#modalSyncGlobal">
                 <i class="bi bi-arrow-repeat me-1"></i> Sincronizar Preço e Estoque no Canal
@@ -27,13 +28,17 @@
             <i class="bi bi-box-arrow-down"></i> Baixa por Avaria
         </a>
     {% endif %}
+    {% if rbac.catalogo_produto_editar %}
     <a href="{% url 'produto_update' public_id=produto.public_id %}" class="btn btn-primary">
         <i class="bi bi-pencil"></i> Editar
     </a>
+    {% endif %}
     <a href="{% url 'produto_list' %}" class="btn btn-outline-secondary">
         <i class="bi bi-arrow-left"></i> Voltar
     </a>
 {% endblock %}
+
+{% block codigo_registro %}{% include 'includes/codigo.html' with de=produto %}{% endblock %}
 
 {% block content %}
 <div class="row g-4">
@@ -69,7 +74,7 @@
                                         </span>
                                         <strong>{{ a.conta.apelido_conta }}</strong>
                                         {% if a.eh_kit %}
-                                            <span class="badge bg-purple ms-1" style="background-color: #6f42c1; color: white;" title="Anúncio composto por Kit">Kit</span>
+                                            <span class="e-background-color-6f42c1-color-white badge bg-purple ms-1" title="Anúncio composto por Kit">Kit</span>
                                         {% endif %}
                                     </td>
                                     <td>
@@ -80,7 +85,7 @@
                                         {% else %}
                                             <code>{{ a.item_id_externo }}</code>
                                         {% endif %}
-                                        <div class="small text-muted text-truncate" style="max-width: 200px;" title="{{ a.titulo }}">{{ a.titulo }}</div>
+                                        <div class="e-max-width-200px small text-muted text-truncate" title="{{ a.titulo }}">{{ a.titulo }}</div>
                                     </td>
                                     <td class="font-monospace fw-bold text-success">
                                         R$ {{ a.preco_venda|floatformat:2 }}
@@ -125,6 +130,7 @@
                 </div>
 
                 <!-- FORM VINCULAR NOVO ANÚNCIO -->
+                {% if rbac.anuncios_anuncio_publicar %}
                 <div class="p-3 bg-light rounded border">
                     <h6 class="fw-bold mb-2"><i class="bi bi-plus-circle me-1"></i>Vincular Novo Anúncio de Marketplace</h6>
                     <form method="post" action="{% url 'anuncio_marketplace_create' public_id=produto.public_id %}" class="row g-2 align-items-end">
@@ -142,16 +148,17 @@
                         </div>
                     </form>
                 </div>
+                {% endif %}
             </div>
         </div>
 
         <!-- HISTÓRICO DE ALTERAÇÕES DE PREÇO E ESTOQUE -->
         <div class="card shadow-sm">
             <div class="card-header fw-bold">
-                <i class="bi bi-clock-history text-primary me-2"></i>Histórico de Alterações de Preço e Estoque
+                <i class="bi bi-clock-history text-primary me-2"></i>Histórico de Alterações de Preço e Estoque{% if request.GET.registro %}<a class="small fw-normal ms-2" href="{{ request.path }}">Mostrando só o registro buscado. Ver todos</a>{% endif %}
             </div>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" style="font-size: 0.875rem;">
+                <table class="e-font-size-0p875rem table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
                             <th>Data / Hora</th>
@@ -166,7 +173,7 @@
                     <tbody>
                         {% for h in historicos %}
                             <tr>
-                                <td class="text-muted">{{ h.criado_em|date:"d/m/Y H:i:s" }}</td>
+                                <td class="text-muted">{{ h.criado_em|date:"d/m/Y H:i:s" }}{% include 'includes/codigo.html' with de=h %}</td>
                                 <td class="font-monospace text-muted">
                                     {% if h.preco_anterior is not None %}
                                         R$ {{ h.preco_anterior|floatformat:2 }}
@@ -221,7 +228,8 @@
                     <li class="mb-2"><strong>Categoria:</strong> {{ produto.categoria.nome }}</li>
                     <li class="mb-2">
                         <strong>Preço de Venda:</strong>
-                        <span class="h5 fw-bold text-success font-monospace">R$ {{ produto.preco|floatformat:2 }}</span>
+                        <span class="h5 fw-bold text-success font-monospace">{% if produto.preco is not None %}R$ {{ produto.preco|floatformat:2 }}{% else %}A definir{% endif %}</span>
+                        {% if produto.preco_abaixo_do_custo %}<span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1"></i>Abaixo do custo de aquisição</span>{% endif %}
                     </li>
                     <li class="mb-2">
                         <strong>Estoque Físico:</strong>
@@ -229,6 +237,12 @@
                             {{ produto.estoque }} unidades
                         </span>
                     </li>
+                    {% if produto.virtual_ativo or produto.virtual_devido %}
+                    <li class="mb-2">
+                        <strong>Estoque Virtual:</strong>
+                        <span class="badge {% if produto.virtual_devido %}bg-danger{% else %}bg-secondary{% endif %} font-monospace">{% if produto.virtual_devido %}-{% endif %}{{ produto.virtual_devido }} unidades</span>
+                    </li>
+                    {% endif %}
                     <li class="mb-2"><strong>Status:</strong> <span class="badge bg-secondary">{{ produto.get_status_display }}</span></li>
                     <li class="mb-2"><strong>Status Sincronização:</strong> <span class="badge {{ produto.status_sincronizacao_consolidado_badge }}">{{ produto.status_sincronizacao_consolidado }}</span></li>
                     <li class="mb-0 text-muted small"><strong>Criado em:</strong> {{ produto.criado_em|date:"d/m/Y H:i" }}</li>
@@ -290,7 +304,7 @@
                             <table class="table table-sm table-striped align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th style="width: 35px;" class="text-center">
+                                        <th class="e-width-35px text-center">
                                             <input type="checkbox" id="selectAllAnuncios" class="form-check-input" checked title="Selecionar / Desmarcar Todos">
                                         </th>
                                         <th>Canal / Conta</th>
@@ -304,11 +318,11 @@
                                     {% for a in anuncios_pendentes_sync %}
                                         <tr>
                                             <td class="text-center">
-                                                <input type="checkbox" name="anuncios_selecionados" value="{{ a.pk }}" class="form-check-input check-anuncio" checked>
+                                                <input type="checkbox" name="anuncios_selecionados" value="{{ a.public_id }}" class="form-check-input check-anuncio" checked>
                                             </td>
                                             <td>{{ a.conta.get_canal_display }} ({{ a.conta.apelido_conta }})</td>
                                             <td><code>{{ a.item_id_externo }}</code></td>
-                                            <td class="font-monospace text-success fw-bold">R$ {{ produto.preco|floatformat:2 }}</td>
+                                            <td class="font-monospace text-success fw-bold">{% if produto.preco is not None %}R$ {{ produto.preco|floatformat:2 }}{% else %}A definir{% endif %}</td>
                                             <td class="font-monospace fw-bold">{{ a.calcular_cota_disponivel }} un.</td>
                                             <td>
                                                 <span class="badge bg-warning text-dark"><i class="bi bi-clock-history me-1"></i>Pendente</span>
@@ -338,17 +352,5 @@
     </div>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
-    const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
-
-    const selectAll = document.getElementById('selectAllAnuncios');
-    if (selectAll) {
-        selectAll.addEventListener('change', function() {
-            document.querySelectorAll('.check-anuncio').forEach(cb => cb.checked = selectAll.checked);
-        });
-    }
-});
-</script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/produto-detail.js' %}?v=20261228"></script>
 {% endblock %}

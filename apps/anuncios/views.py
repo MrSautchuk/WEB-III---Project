@@ -1,6 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa atalhos do Django para renderização de páginas, redirecionamento e recuperação de instâncias com 404 automático
+from django.http import Http404
 from django.shortcuts import render, redirect, get_object_or_404
 
 # Importa utilitários de resolução reversa de URLs (síncrona e preguiçosa/lazy)
@@ -25,11 +26,20 @@ from django.db.models import Q
 from django.core.exceptions import PermissionDenied
 
 # Importa a entidade Loja representativa da organização/tenant do lojista
+from apps.core.escolhas import filtrar_por_uuid
+from apps.core.codigos import so_o_registro
 from apps.tenancy.models import Loja
 
 # Importa funções e mixins customizados de controle de acesso (RBAC) e verificação de contratos
 from apps.tenancy.permissions import (
     ModuloRequeridoMixin, usuario_is_dev, pode_disparar_sincronizacao
+)
+
+# Importa a verificação da matriz RBAC exigida em cada tela
+from apps.accounts.rbac import (
+    RBACFuncionalidadeRequiredMixin, FUNC_ANUNCIOS_PUBLICAR,
+    FUNC_ANUNCIOS_VER,
+    FUNC_MARKETPLACES_SINCRONIZAR
 )
 
 # Importa a entidade representativa da credencial e canal de integração do marketplace
@@ -42,14 +52,14 @@ from apps.catalogo.models import Produto
 from apps.anuncios.models import Anuncio, AnuncioComposicao, HistoricoSincronizacaoAnuncio
 
 # Importa o serviço encarregado da ingestão e conciliação de anúncios remotos
-from apps.anuncios.services import AnuncioImportacaoService
+from apps.anuncios.services import AnuncioCicloService, AnuncioImportacaoService
 
 # Importa os formulários e o formset inline para validação da ficha técnica do anúncio
 from apps.anuncios.forms import AnuncioForm, AnuncioComposicaoInlineFormSet, AnuncioComposicaoForm
 
 
 # Visualização baseada em classe que lista os anúncios com isolamento multi-tenant e paginação
-class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Docstring documentando a responsabilidade, filtros e barreiras de permissão da tela de listagem
     """
     O QUE FAZ: Catálogo comercial multicanal com listagem de anúncios importados e seus respectivos kits.
@@ -58,6 +68,8 @@ class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Isolamento restrito por Loja do usuário logado (ou todas se DEV).
     """
+
+    funcionalidade_requerida = FUNC_ANUNCIOS_VER
 
     # Define o módulo funcional exigido pelo tenant ('marketplaces') para autorizar o acesso à view
     modulo_requerido = 'marketplaces'
@@ -92,7 +104,7 @@ class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
             loja_id = self.request.GET.get('loja', '').strip()
             # Se o ID da loja foi fornecido na query string, aplica o filtro da loja
             if loja_id:
-                queryset = queryset.filter(conta__loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'conta__loja')
         # Regra para usuários comuns e operadores regulares da plataforma
         else:
             # Recupera o perfil vinculado ao usuário
@@ -106,7 +118,7 @@ class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         # Filtro opcional por conta de marketplace específica
         conta_id = self.request.GET.get('conta', '').strip()
         if conta_id:
-            queryset = queryset.filter(conta_id=conta_id)
+            queryset = filtrar_por_uuid(queryset, conta_id, 'conta')
 
         # Filtro opcional pelo status da publicação externa (active, paused, closed)
         status_filtro = self.request.GET.get('status', '').strip()
@@ -157,11 +169,13 @@ class AnuncioListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
 
 
 # Visualização para detalhamento individual do anúncio, exibindo componentes físicos e histórico
-class AnuncioDetailView(LoginRequiredMixin, ModuloRequeridoMixin, DetailView):
+class AnuncioDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, DetailView):
     # Docstring descritiva do escopo de visualização dos detalhes do anúncio
     """
     O QUE FAZ: Exibe detalhes do anúncio e permite gerenciar os produtos da composição (Kit).
     """
+
+    funcionalidade_requerida = FUNC_ANUNCIOS_VER
 
     # Módulo requerido para verificação de permissão contratual
     modulo_requerido = 'marketplaces'
@@ -183,7 +197,7 @@ class AnuncioDetailView(LoginRequiredMixin, ModuloRequeridoMixin, DetailView):
             # Se o usuário não tiver perfil ou se a loja da conta do anúncio for diferente da loja do lojista
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
                 # Dispara HTTP 403 Forbidden impedindo a inspeção de ofertas de terceiros
-                raise PermissionDenied("Acesso negado: este anúncio pertence a outra loja.")
+                raise Http404
 
         # Retorna o anúncio autorizado
         return anuncio
@@ -195,8 +209,13 @@ class AnuncioDetailView(LoginRequiredMixin, ModuloRequeridoMixin, DetailView):
         context['form_composicao'] = AnuncioComposicaoForm(anuncio=self.object)
         # Calcula a cota física disponível a partir do inventário atual
         context['cota_calculada'] = self.object.calcular_cota_disponivel()
+        context['composicao_dados'] = [
+            {'id': str(i.public_id), 'nome': i.produto.nome, 'sku': i.produto.sku,
+             'estoque': i.produto.estoque or 0, 'quantidade': i.quantidade}
+            for i in self.object.itens_composicao.select_related('produto')]
         # Carrega os últimos 30 registros da trilha de auditoria do ciclo de sincronização
-        context['historicos_ciclo'] = self.object.historico_ciclo.select_related('usuario').order_by('-criado_em')[:30]
+        context['historicos_ciclo'] = so_o_registro(
+            self.request, self.object.historico_ciclo.select_related('usuario').order_by('-criado_em'))[:30]
         return context
 
 
@@ -210,7 +229,6 @@ def _adicionar_mapa_lojas_e_produtos(context, loja_fixa=None):
                  os dados à loja em questão, impedindo que dados de outros tenants apareçam no HTML ou no DOM.
     """
     # Importações pontuais de dependências necessárias para geração do mapa JSON
-    import json
     from apps.catalogo.enums import StatusProdutoEnum
     from apps.catalogo.models import Produto
     from apps.marketplaces.models import ContaMarketplace
@@ -227,28 +245,28 @@ def _adicionar_mapa_lojas_e_produtos(context, loja_fixa=None):
 
     # Dicionário relacionando o ID da conta ao ID da respectiva loja
     contas_map = {
-        str(c.pk): str(c.loja_id)
-        for c in contas_qs
+        str(c.public_id): str(c.loja.public_id)
+        for c in contas_qs.select_related('loja')
     }
 
     # Dicionário agrupando produtos ativos por loja com rótulos formatados para preenchimento via JS
     produtos_map = {}
     for l in lojas_qs.prefetch_related('produtos'):
-        produtos_map[str(l.pk)] = [
+        produtos_map[str(l.public_id)] = [
             {
-                'id': p.pk,
-                'label': f"[{p.sku}] {p.nome} — R$ {p.preco:.2f} (Estoque: {p.estoque})"
+                'id': str(p.public_id),
+                'label': f"[{p.sku}] {p.nome} — {p.preco_formatado} (Estoque: {p.estoque})"
             }
             for p in l.produtos.filter(status=StatusProdutoEnum.ATIVO).order_by('nome')
         ]
 
-    # Serializa os dicionários em formato string JSON para consumo seguro no template
-    context['contas_lojas_json'] = json.dumps(contas_map)
-    context['produtos_por_loja_json'] = json.dumps(produtos_map)
+    # O filtro json_script do template faz a serialização e o escape
+    context['contas_lojas'] = contas_map
+    context['produtos_por_loja'] = produtos_map
 
 
 # Visualização para criação manual de anúncios com submissão de formset inline para kits
-class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
+class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, CreateView):
     # Docstring que resume os pilares arquiteturais de criação direta de anúncios e conformidade com ADRs
     """
     O QUE FAZ: Criação manual direta de anúncios com suporte a múltiplos produtos na composição (Kits e Combos).
@@ -257,19 +275,12 @@ class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
     MULTI-TENANCY: Garante isolamento estrito por Loja do usuário logado.
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
     model = Anuncio
     form_class = AnuncioForm
     template_name = 'anuncios/anuncio_form.html'
-
-    # Interceptador inicial de requisições que bloqueia perfis sem privilégios de sincronização/criação
-    def dispatch(self, request, *args, **kwargs):
-        # Se o usuário não possuir papel administrativo/supervisão nem for desenvolvedor
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            # Rejeita o acesso imediatamente com código HTTP 403
-            raise PermissionDenied("Acesso negado: seu perfil não tem permissão para criar anúncios.")
-        # Segue com o ciclo padrão da requisição
-        return super().dispatch(request, *args, **kwargs)
 
     # Identifica a loja de destino da operação para balizar o queryset do formset
     def get_loja_alvo(self):
@@ -282,7 +293,7 @@ class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
         # Para DEV, busca a conta enviada no formulário (POST ou GET) para inferir a loja correspondente
         conta_id = self.request.POST.get('conta') or self.request.GET.get('conta')
         if conta_id:
-            conta = ContaMarketplace.objects.filter(pk=conta_id).select_related('loja').first()
+            conta = filtrar_por_uuid(ContaMarketplace.objects.select_related('loja'), conta_id).first()
             if conta:
                 return conta.loja
 
@@ -300,7 +311,7 @@ class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
         elif usuario_is_dev(self.request.user):
             primeira_conta = ContaMarketplace.objects.filter(ativo=True).first()
             if primeira_conta:
-                initial['conta'] = primeira_conta.pk
+                initial['conta'] = primeira_conta
         return initial
 
     # Injeta a referência do usuário autenticado no construtor do formulário principal
@@ -396,7 +407,7 @@ class AnuncioCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateView):
 
 
 # Visualização para alteração cadastral e gerenciamento dos componentes físicos de um anúncio
-class AnuncioUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateView):
+class AnuncioUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, UpdateView):
     # Docstring documentando a edição integrada de anúncio e ficha técnica
     """
     O QUE FAZ: Edição de dados do anúncio e gerenciamento completo de sua composição de produtos físicos (Kits e Combos).
@@ -406,18 +417,14 @@ class AnuncioUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateView):
     RESTRIÇÃO DE COMPOSIÇÃO: Mesmo para usuário DEV, os produtos da composição são restritos rigorosamente à loja do anúncio.
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
     model = Anuncio
     slug_field = 'public_id'
     slug_url_kwarg = 'public_id'
     form_class = AnuncioForm
     template_name = 'anuncios/anuncio_form.html'
-
-    # Bloqueia operadores sem privilégios antes de carregar o fluxo
-    def dispatch(self, request, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado: seu perfil não tem permissão para editar anúncios.")
-        return super().dispatch(request, *args, **kwargs)
 
     # Recupera o anúncio aplicando validação de tenant rigorosa
     def get_object(self, queryset=None):
@@ -426,7 +433,7 @@ class AnuncioUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateView):
         if not usuario_is_dev(user):
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: este anúncio pertence a outra loja.")
+                raise Http404
         return anuncio
 
     # Repassa a referência do usuário autenticado para o formulário
@@ -516,7 +523,7 @@ class AnuncioUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateView):
 
 
 # Visualização que processa o comando de importação de anúncios remotos de uma conta integrada
-class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring documentando a funcionalidade de carga sob demanda de anúncios
     """
     O QUE FAZ: Dispara a importação e atualização de anúncios de uma ContaMarketplace específica via conector.
@@ -525,14 +532,12 @@ class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     MULTI-TENANCY: Garante que o lojista só dispare importação para contas da sua própria loja.
     """
 
+    funcionalidade_requerida = FUNC_MARKETPLACES_SINCRONIZAR
+
     modulo_requerido = 'marketplaces'
 
     # Processa requisições do tipo POST disparadas pelo botão de importação
     def post(self, request, public_id, *args, **kwargs):
-        # Validação de permissões de sincronização
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado: seu perfil não tem permissão para importar anúncios.")
-
         # Obtém a conta alvo pelo public_id ou dispara 404
         conta = get_object_or_404(ContaMarketplace, public_id=public_id)
 
@@ -540,7 +545,7 @@ class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: esta conta pertence a outra loja.")
+                raise Http404
 
         # Dispara a rotina de importação via camada de serviço
         resultado = AnuncioImportacaoService.importar_anuncios_da_conta(
@@ -556,28 +561,27 @@ class AnuncioImportarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
             messages.error(request, f"[{conta.get_canal_display()}] Falha na importação: {resultado.get('mensagem')}")
 
         # Redireciona para a listagem de anúncios mantendo o filtro ativo na conta importada
-        return redirect(f"{reverse('anuncio_list')}?conta={conta.pk}")
+        return redirect(f"{reverse('anuncio_list')}?conta={conta.public_id}")
 
 
 # Visualização para adição pontual de produto na composição (usada geralmente em janelas modais)
-class AnuncioComposicaoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioComposicaoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring explicativa
     """
     O QUE FAZ: Adiciona um produto à composição do anúncio (Kit).
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
 
     # Processa a inclusão via requisição POST
     def post(self, request, public_id, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado.")
-
         anuncio = get_object_or_404(Anuncio, public_id=public_id)
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         # Instancia e valida o formulário pontual de composição
         form = AnuncioComposicaoForm(request.POST, anuncio=anuncio)
@@ -602,19 +606,18 @@ class AnuncioComposicaoCreateView(LoginRequiredMixin, ModuloRequeridoMixin, View
 
 
 # Visualização para exclusão de um componente físico da ficha técnica de um anúncio
-class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring detalhando a blindagem transacional e a captura de snapshots de auditoria
     """
     O QUE FAZ: Remove um item da composição de um anúncio com blindagem transacional e snapshots de auditoria.
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
 
     # Executa a remoção do vínculo em resposta a um comando POST
     def post(self, request, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado.")
-
         # Localiza o registro de composição considerando o anúncio_public_id caso presente na rota
         anuncio_public_id = self.kwargs.get('anuncio_public_id')
         comp_public_id = self.kwargs.get('public_id')
@@ -628,7 +631,7 @@ class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, View
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado.")
+                raise Http404
 
         # Inicia transação atômica para registro dos snapshots de auditoria antes e depois da exclusão
         with transaction.atomic():
@@ -636,7 +639,7 @@ class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, View
             snapshot_antes = [
                 {
                     'composicao_id': str(comp.public_id),
-                    'produto_id': comp.produto_id,
+                    'produto_id': str(comp.produto.public_id),
                     'sku': comp.produto.sku,
                     'nome': comp.produto.nome,
                     'quantidade': comp.quantidade,
@@ -655,7 +658,7 @@ class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, View
             snapshot_depois = [
                 {
                     'composicao_id': str(comp.public_id),
-                    'produto_id': comp.produto_id,
+                    'produto_id': str(comp.produto.public_id),
                     'sku': comp.produto.sku,
                     'nome': comp.produto.nome,
                     'quantidade': comp.quantidade,
@@ -684,7 +687,7 @@ class AnuncioComposicaoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, View
 
 
 # Visualização para disparar a sincronização imediata do estoque e preço com a API externa
-class AnuncioSincronizarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioSincronizarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring detalhando o disparo forçado de atualização no marketplace
     """
     O QUE FAZ: Dispara a sincronização manual e imediata de estoque e preço do anúncio no marketplace.
@@ -693,18 +696,17 @@ class AnuncioSincronizarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     MULTI-TENANCY: Validação estrita por loja.
     """
 
+    funcionalidade_requerida = FUNC_MARKETPLACES_SINCRONIZAR
+
     modulo_requerido = 'marketplaces'
 
     # Processa o disparo da sincronização
     def post(self, request, public_id, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado: seu perfil não tem permissão para sincronizar anúncios.")
-
         anuncio = get_object_or_404(Anuncio, public_id=public_id)
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: este anúncio pertence a outra loja.")
+                raise Http404
 
         # Importa e executa os métodos do serviço de sincronização com forcar=True para ignorar regras de idempotência
         from apps.anuncios.services import AnuncioSincronizacaoService
@@ -753,7 +755,7 @@ class AnuncioSincronizarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
 
 
 # Visualização para alternar o status de cancelamento/ignorar sincronização do anúncio
-class AnuncioToggleIgnorarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
+class AnuncioToggleIgnorarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
     # Docstring explicando a alternância entre ignorar ou reativar a sincronização
     """
     O QUE FAZ: Alterna a decisão do operador entre sincronizar ou cancelar/descartar alterações para o anúncio.
@@ -761,55 +763,21 @@ class AnuncioToggleIgnorarView(LoginRequiredMixin, ModuloRequeridoMixin, View):
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR.
     """
 
+    funcionalidade_requerida = FUNC_ANUNCIOS_PUBLICAR
+
     modulo_requerido = 'marketplaces'
 
     # Processa a alteração de status
     def post(self, request, public_id, *args, **kwargs):
-        if not pode_disparar_sincronizacao(request.user) and not usuario_is_dev(request.user):
-            raise PermissionDenied("Acesso negado: seu perfil não tem permissão para alterar anúncios.")
-
         anuncio = get_object_or_404(Anuncio, public_id=public_id)
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: este anúncio pertence a outra loja.")
+                raise Http404
 
-        # Guarda valores correntes para auditoria
-        from apps.anuncios.models import HistoricoSincronizacaoAnuncio
-        preco_ant = anuncio.preco_venda
-        cota_ant = anuncio.estoque_publicado
-        cota_atual = anuncio.calcular_cota_disponivel()
-
-        # Se o anúncio já estiver como CANCELADO, reativa a sincronização (ciclo de sincronização - ADR-011)
-        if anuncio.status_sincronizacao == 'CANCELADO':
-            # Se houver divergência entre o estoque anunciado e a cota atual, define como PENDENTE (detecção dinâmica de divergência - ADR-011)
-            if anuncio.estoque_publicado != cota_atual:
-                anuncio.status_sincronizacao = 'PENDENTE'
-            # Se os números forem idênticos, define diretamente como ENVIADO
-            else:
-                anuncio.status_sincronizacao = 'ENVIADO'
-            messages.success(request, f"Sincronização reativada para o anúncio [{anuncio.item_id_externo}] (Status: {anuncio.get_status_sincronizacao_display()}).")
-            motivo = "Reativação da sincronização pelo operador"
-        # Se o anúncio estiver ativo/pendente, altera para CANCELADO
-        else:
-            anuncio.status_sincronizacao = 'CANCELADO'
-            messages.info(request, f"O anúncio [{anuncio.item_id_externo}] foi marcado como CANCELADO para sincronizações.")
-            motivo = "Sincronização cancelada / descartada pelo operador"
-
-        # Salva o novo status da sincronização
-        anuncio.save(update_fields=['status_sincronizacao', 'atualizado_em'])
-
-        # Registra a decisão do operador no histórico do ciclo (auditoria com snapshots antes/depois - ADR-011)
-        HistoricoSincronizacaoAnuncio.objects.create(
-            anuncio=anuncio,
-            status_resultante=anuncio.status_sincronizacao,
-            preco_anterior=preco_ant,
-            preco_proposto=preco_ant,
-            estoque_anterior=cota_ant,
-            estoque_proposto=cota_atual,
-            usuario=request.user,
-            motivo=motivo
-        )
+        # A regra e o histórico ficam no service (ADR-015)
+        _, tipo, texto = AnuncioCicloService.alternar_status_ignorar(anuncio, request.user)
+        getattr(messages, tipo)(request, texto)
 
         # Redireciona para o referer ou para os detalhes do anúncio
         referer = request.META.get('HTTP_REFERER')

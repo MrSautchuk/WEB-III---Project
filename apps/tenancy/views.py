@@ -1,6 +1,12 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa atalhos do Django para renderização de páginas HTML, redirecionamento HTTP e busca de objetos com tratamento 404
+import json
+
+from django.utils.functional import cached_property
+from django.conf import settings
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from django.shortcuts import render, redirect, get_object_or_404
 
 # Importa utilitários para resolução dinâmica (reversa e tardia/lazy) de URLs nomeadas
@@ -38,15 +44,22 @@ from .enums import PapelUsuarioEnum, ModuloSistemaEnum
 # Importa os formulários de gestão cadastral de lojas, feature flags, criação/edição de usuários e troca de senhas
 from .forms import (
     LojaForm, LojaModulosForm, UsuarioCreateForm, UsuarioUpdateForm,
-    UsuarioPasswordResetAdminForm
 )
 
 # Importa os mixins e funções puras de controle de acesso, validação hierárquica e checagem de ownership multi-tenant
 from .permissions import (
+    exigir_mesma_loja,
     DevRequiredMixin, UserListAccessMixin, UserWriteAccessMixin, UserOwnershipCheckMixin,
     usuario_is_dev, usuario_is_admin, pode_visualizar_usuarios, pode_gerenciar_usuarios,
     pode_editar_usuario
 )
+
+# Importa a verificação da matriz RBAC
+from apps.core.escolhas import filtrar_por_uuid
+from apps.accounts.mfa import cifrar, decifrar
+from apps.accounts.rbac import RBACFuncionalidadeRequiredMixin, FUNC_ACCOUNTS_ALTERAR_SENHA
+from apps.accounts.servicos import conta_de, definir_senha_temporaria, revogar_2fa
+from apps.core.ratelimit import bloqueio_restante, registrar_falha, resposta_429
 
 
 # View responsável por renderizar a página inicial do sistema e o painel consolidado de KPIs
@@ -341,13 +354,11 @@ class LojaModulosView(DevRequiredMixin, FormView):
     form_class = LojaModulosForm
 
     # Intercepta o despacho para carregar previamente a instância de Loja a partir do slug ou public_id
-    def dispatch(self, request, *args, **kwargs):
-        public_id = self.kwargs.get('public_id')
-        if public_id:
-            self.loja = get_object_or_404(Loja, public_id=public_id)
-        else:
-            self.loja = get_object_or_404(Loja, slug=self.kwargs['slug'])
-        return super().dispatch(request, *args, **kwargs)
+    @cached_property
+    def loja(self):
+        """Buscada só depois de conferir que quem pede é o DEV."""
+        campo = 'public_id' if 'public_id' in self.kwargs else 'slug'
+        return get_object_or_404(Loja, **{campo: self.kwargs[campo]})
 
     # Injeta a instância da loja nos argumentos de inicialização do LojaModulosForm
     def get_form_kwargs(self):
@@ -408,7 +419,7 @@ class UsuarioListView(UserListAccessMixin, ListView):
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(perfil__loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'perfil__loja')
         # Para usuários de loja (ADMIN, SUPERVISOR), restringe estritamente aos membros da mesma loja
         else:
             perfil = getattr(user, 'perfil', None)
@@ -500,11 +511,10 @@ class UsuarioCreateView(UserWriteAccessMixin, FormView):
     def form_valid(self, form):
         with transaction.atomic():
             novo_usuario = form.save()
-        messages.success(
-            self.request,
-            f"Usuário '{novo_usuario.username}' cadastrado com sucesso!"
-        )
-        return super().form_valid(form)
+            senha = definir_senha_temporaria(self.request, novo_usuario, conta_nova=True)
+        _guardar_senha_temporaria(self.request, novo_usuario, senha)
+        messages.success(self.request, f"Usuário '{novo_usuario.username}' cadastrado com sucesso!")
+        return redirect('usuario_senha_temporaria')
 
     # Injeta flag indicando formulário de criação (modo de inserção)
     def get_context_data(self, **kwargs):
@@ -552,6 +562,7 @@ class UsuarioUpdateView(UserWriteAccessMixin, UserOwnershipCheckMixin, UpdateVie
         else:
             obj = super().get_object(queryset=queryset)
         target_user = obj if hasattr(obj, 'perfil') else getattr(obj, 'usuario', obj)
+        exigir_mesma_loja(self.request.user, target_user)
         if not pode_editar_usuario(self.request.user, target_user):
             raise PermissionDenied("Acesso negado: você não possui permissão para gerenciar este usuário.")
         return obj
@@ -590,6 +601,7 @@ class UsuarioToggleStatusView(UserWriteAccessMixin, View):
         usuario_alvo = get_object_or_404(User.objects.select_related('perfil', 'perfil__loja'), perfil__public_id=public_id)
 
         # Valida se o operador atual possui autorização hierárquica e de tenant sobre a conta alvo
+        exigir_mesma_loja(request.user, usuario_alvo)
         if not pode_editar_usuario(request.user, usuario_alvo):
             raise PermissionDenied("Acesso negado: você não possui permissão para alterar o status deste usuário.")
 
@@ -609,47 +621,55 @@ class UsuarioToggleStatusView(UserWriteAccessMixin, View):
         return redirect('usuario_list')
 
 
-# View para redefinição administrativa de senha de operadores subordinados por gestores
-class UsuarioPasswordResetAdminView(UserWriteAccessMixin, FormView):
-    # Início da docstring da view de redefinição de senha
+def _guardar_senha_temporaria(request, alvo, senha):
+    """Fica cifrada na sessão de quem gerou, até a primeira leitura."""
+    request.session['senha_temporaria'] = cifrar(json.dumps({'usuario': alvo.username, 'senha': senha}))
+
+
+class UsuarioPasswordResetAdminView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, View):
     """
-    O QUE FAZ: Redefinição de senha de usuário subordinado por DEV ou ADMIN.
-    POR QUE FAZ: Suporte operacional e recuperação de acesso local.
-    PERMISSÕES RBAC: DEV e ADMIN.
+    O QUE FAZ: Gera senha temporária ou revoga a 2FA de um usuário subordinado (Doc ① §16.7).
+    POR QUE FAZ: Recuperação de acesso sem que o operador escolha ou conheça a senha definitiva.
+    PERMISSÕES RBAC: DEV e ADMIN; nunca sobre a própria conta.
     MULTI-TENANCY: Restrito à própria loja para ADMIN.
     """
-    # Fim do bloco descritivo
+    funcionalidade_requerida = FUNC_ACCOUNTS_ALTERAR_SENHA
+    LIMITE = (10, 60 * 60)
 
-    # Formulário especialista com campos de nova senha e confirmação
-    form_class = UsuarioPasswordResetAdminForm
+    def _alvo(self):
+        alvo = get_object_or_404(
+            User.objects.select_related('perfil', 'perfil__loja'), perfil__public_id=self.kwargs['public_id'])
+        exigir_mesma_loja(self.request.user, alvo)
+        if alvo == self.request.user or not pode_editar_usuario(self.request.user, alvo):
+            raise PermissionDenied("Acesso negado: você não pode redefinir o acesso deste usuário.")
+        return alvo
 
-    # Template HTML da tela de redefinição de senha
-    template_name = 'tenancy/usuario_password_reset.html'
+    def get(self, request, *args, **kwargs):
+        alvo = self._alvo()
+        return render(request, 'tenancy/usuario_password_reset.html', {
+            'usuario_alvo': alvo, 'mfa_ativa': conta_de(alvo).mfa_ativa, 'horas': settings.SENHA_TEMPORARIA_HORAS})
 
-    # Destino do redirecionamento após a redefinição com êxito
-    success_url = reverse_lazy('usuario_list')
+    def post(self, request, *args, **kwargs):
+        alvo, operador = self._alvo(), str(request.user.pk)
+        espera = bloqueio_restante(request, 'redefinir', operador, *self.LIMITE)
+        if espera:
+            return resposta_429(request, espera)
+        registrar_falha(request, 'redefinir', operador, *self.LIMITE)       # conta cada redefinição, não só falhas
+        if request.POST.get('acao') == '2fa':
+            revogar_2fa(request, alvo)
+            messages.success(request, f"2FA de '{alvo.username}' revogada. O próximo login pede novo cadastro.")
+            return redirect('usuario_list')
+        _guardar_senha_temporaria(request, alvo, definir_senha_temporaria(request, alvo))
+        return redirect('usuario_senha_temporaria')
 
-    # Intercepta o despacho para carregar o usuário alvo e validar permissões de edição
-    def dispatch(self, request, *args, **kwargs):
-        self.usuario_alvo = get_object_or_404(
-            User.objects.select_related('perfil', 'perfil__loja'), perfil__public_id=self.kwargs['public_id']
-        )
-        # Bloqueia se o gestor não tiver autorização sobre o subordinado
-        if not pode_editar_usuario(request.user, self.usuario_alvo):
-            raise PermissionDenied("Acesso negado: você não possui permissão para alterar a senha deste usuário.")
-        return super().dispatch(request, *args, **kwargs)
 
-    # Persiste o novo hash de senha no usuário alvo
-    def form_valid(self, form):
-        form.save(self.usuario_alvo)
-        messages.success(
-            self.request,
-            f"Senha do usuário '{self.usuario_alvo.username}' redefinida com sucesso!"
-        )
-        return super().form_valid(form)
+@method_decorator(never_cache, name='dispatch')
+class UsuarioSenhaTemporariaView(LoginRequiredMixin, View):
+    """Mostra a senha temporária uma única vez. Só a sessão de quem a gerou, com permissão, tem o que mostrar."""
 
-    # Injeta a instância do usuário alvo no contexto para exibição de nome e dados na página
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['usuario_alvo'] = self.usuario_alvo
-        return context
+    def get(self, request, *args, **kwargs):
+        guardada = request.session.pop('senha_temporaria', None)
+        if not guardada:
+            return redirect('usuario_list')
+        return render(request, 'tenancy/usuario_senha_temporaria.html', {
+            'dados': json.loads(decifrar(guardada)), 'horas': settings.SENHA_TEMPORARIA_HORAS})

@@ -98,6 +98,10 @@ class AmazonConnector(BaseMarketplaceConnector):
         if not self.conta or not self.conta.access_token:
             return False, "Conta Amazon sem credenciais.", None
 
+        # Sem preço válido não há envio (RN-06)
+        if not self.preco_valido(novo_preco):
+            return False, self.MSG_PRECO_INVALIDO, None
+
         # Persiste o log técnico com o payload do preço enviado e a resposta simulada do feed
         log = LogSincronizacao.objects.create(
             loja=self.conta.loja,
@@ -123,6 +127,8 @@ class AmazonConnector(BaseMarketplaceConnector):
             return False, "Conta Amazon sem credenciais.", None
 
         # Aplica clamping matemático para garantir que saldos negativos sejam enviados como zero (RN-06)
+        if not self.simulada:                                # sem integração real, nada foi enviado: não fingir sucesso
+            return False, "O Hub ainda não envia estoque para Amazon. Ajuste direto no canal.", None
         quantidade = max(0, int(novo_estoque))
         # Grava a telemetria do envio do feed de estoque na base
         log = LogSincronizacao.objects.create(
@@ -158,19 +164,23 @@ class AmazonConnector(BaseMarketplaceConnector):
         if hasattr(produto, 'nome'):
             nome = produto.nome
             sku = produto.sku
-            preco = Decimal(str(dados_extras.get('preco') or produto.preco))
+            preco = self.resolver_preco_publicacao(produto, dados_extras)
             estoque = max(0, int(produto.estoque))
             loja = produto.loja
         # Se o produto for passado estruturado como dicionário
         elif isinstance(produto, dict):
             nome = produto.get('title') or produto.get('nome') or 'Produto Amazon'
             sku = produto.get('sku') or 'AMZ-TEMP'
-            preco = Decimal(str(produto.get('price') or produto.get('preco') or 100.00))
+            preco = self.resolver_preco_publicacao(produto)
             estoque = max(0, int(produto.get('available_quantity') or produto.get('estoque') or 0))
             loja = conta_alvo.loja if conta_alvo else None
         # Caso o tipo de produto não seja compatível
         else:
             return False, "Produto inválido para publicação.", {}, None
+
+        # Sem preço válido não há publicação (RN-06)
+        if preco is None:
+            return False, self.MSG_PRECO_INVALIDO, {}, None
 
         # Gera o identificador ASIN externo com prefixo 'B00' concatenado ao SKU
         item_id_externo = f"B00{sku}"

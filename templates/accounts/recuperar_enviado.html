@@ -1,0 +1,9 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "accounts/_cartao.html" %}
+{% block titulo %}Confira o seu e-mail{% endblock %}
+{% block cabecalho %}Confira o seu e-mail{% endblock %}
+{% block corpo %}
+<p>Se houver uma conta com esse e-mail, o link para criar uma nova senha chega em alguns minutos. Ele vale por 15 minutos.</p>
+<p>Não recebeu? Veja a caixa de spam ou peça ao responsável pela sua loja para redefinir a senha.</p>
+<p class="text-center mt-3 mb-0"><a class="small" href="{% url 'login' %}">Voltar ao login</a></p>
+{% endblock %}

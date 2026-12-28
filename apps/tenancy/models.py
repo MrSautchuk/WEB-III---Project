@@ -3,6 +3,7 @@
 import uuid
 
 # Importa o módulo models do Django para declaração de modelos e campos ORM
+from apps.core.codigos import LNLNModel, restricao_lnln
 from django.db import models
 
 # Importa o modelo User nativo do framework de autenticação do Django
@@ -30,7 +31,7 @@ ESTADOS_BRASIL = [
 
 
 # Declaração do modelo central de inquilino (Tenant) que ancora todas as entidades da aplicação
-class Loja(models.Model):
+class Loja(LNLNModel):
     # Início do bloco de docstring que detalha o papel da entidade no isolamento multi-tenant e governança RBAC
     """
     O QUE FAZ: Entidade central de Tenant (Loja) no Hub Multi-Tenant.
@@ -38,6 +39,9 @@ class Loja(models.Model):
     PERMISSÕES RBAC: Provisionamento, edição de dados estruturais e ativação/desativação exclusivos para perfil DEV.
     MULTI-TENANCY: É a raiz de particionamento lógico de todas as entidades do sistema.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'loja'
     # Fim da docstring explicativa da classe Loja
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
@@ -110,6 +114,7 @@ class Loja(models.Model):
         verbose_name = "Loja"
         verbose_name_plural = "Lojas"
         ordering = ['nome']
+        constraints = [restricao_lnln('loja')]
 
     # Representação legível em formato string contendo nome e CNPJ
     def __str__(self):
@@ -200,7 +205,7 @@ class Loja(models.Model):
 
 
 # Declaração do modelo associativo que materializa as feature flags de módulos contratados por loja
-class ModuloLoja(models.Model):
+class ModuloLoja(LNLNModel):
     # Início do bloco de docstring que documenta finalidade, modelo de monetização e isolamento multi-tenant
     """
     O QUE FAZ: Controla a ativação/desativação de módulos funcionais do sistema por tenant (Feature Flags por Loja).
@@ -208,6 +213,10 @@ class ModuloLoja(models.Model):
     PERMISSÕES RBAC: Gestão exclusiva pelo papel DEV. Demais perfis apenas consomem o acesso conforme a flag.
     MULTI-TENANCY: Relação 1:N estrita com Loja e unicidade composta ('loja', 'modulo').
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'modulo_loja'
+
     # Fim da docstring explicativa
 
     # Vínculo com a loja tenant com deleção em cascata
@@ -237,6 +246,7 @@ class ModuloLoja(models.Model):
         # Impede a criação duplicada do mesmo módulo para um mesmo tenant
         unique_together = ('loja', 'modulo')
         ordering = ['loja', 'modulo']
+        constraints = [restricao_lnln('modulo_loja')]
 
     # Representação legível em formato string contendo loja, módulo e status
     def __str__(self):
@@ -245,7 +255,7 @@ class ModuloLoja(models.Model):
 
 
 # Declaração do modelo de extensão do User vinculando identidade, papel RBAC e tenant
-class PerfilUsuario(models.Model):
+class PerfilUsuario(LNLNModel):
     # Início do bloco de docstring que detalha a extensão do User e a governança de acesso
     """
     O QUE FAZ: Extensão do modelo User do Django vinculando a identidade do usuário a um Tenant (Loja) e a um Papel RBAC.
@@ -253,6 +263,9 @@ class PerfilUsuario(models.Model):
     PERMISSÕES RBAC: DEV gerencia globalmente; ADMIN gerencia subordinados de sua loja; SUPERVISOR e USUARIO não gerenciam perfis.
     MULTI-TENANCY: Vínculo obrigatório a uma Loja para perfis não-DEV (RN-01 / RN-03).
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'perfil_usuario'
     # Fim da docstring explicativa
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
@@ -292,6 +305,7 @@ class PerfilUsuario(models.Model):
     class Meta:
         verbose_name = "Perfil de Usuário"
         verbose_name_plural = "Perfis de Usuários"
+        constraints = [restricao_lnln('perfil_usuario')]
 
     # Representação textual do perfil indicando username, papel e tenant
     def __str__(self):

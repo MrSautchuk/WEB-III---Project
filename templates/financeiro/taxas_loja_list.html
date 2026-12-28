@@ -87,6 +87,7 @@
                                 <div>
                                     <span class="fw-semibold text-body d-block">{{ taxas.loja.nome }}</span>
                                     <small class="text-muted font-monospace">{{ taxas.loja.cnpj }}</small>
+                                    {% include 'includes/codigo.html' with de=taxas %}
                                 </div>
                             </div>
                         </td>

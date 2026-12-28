@@ -46,7 +46,9 @@ IGNORE_DIRS = {
     # Ignora ambientes virtuais isolados do Python e pastas de metadados do Git
     ".venv", "venv", ".git", "__pycache__", "migrations", ".system_generated",
     # Ignora pastas de configuração das IDEs (PyCharm/VSCode), estáticos recolhidos e dependências Node
-    ".idea", ".vscode", "static_collected", "node_modules"
+    ".idea", ".vscode", "static_collected", "node_modules",
+    # Ignora bibliotecas de terceiros, copiadas sem alteração (LNLN)
+    "libs"
 }
 
 # Conjunto de nomes de ficheiros que não devem receber o comentário de conformidade

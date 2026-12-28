@@ -12,6 +12,8 @@ from decimal import Decimal
 from typing import Optional
 
 # Importa o módulo de modelos ORM do Django para definição de entidades e campos de banco de dados
+from apps.core.limites import JSONLimitado
+from apps.core.codigos import LNLNModel, restricao_lnln
 from django.db import models
 
 # Importa a exceção padrão do Django utilizada para disparar erros de validação de modelo
@@ -31,7 +33,7 @@ from apps.catalogo.models import Produto
 
 
 # Modelo representativo da publicação comercial exposta em uma conta de marketplace
-class Anuncio(models.Model):
+class Anuncio(LNLNModel):
     # Docstring descrevendo a responsabilidade arquitetural, segregação do estoque físico e multi-tenancy
     """
     O QUE FAZ: Representa o Anúncio/Listing publicado em um marketplace (ex.: Mercado Livre MLB123456).
@@ -40,6 +42,9 @@ class Anuncio(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR (gestão completa); USUARIO (leitura).
     MULTI-TENANCY: Vinculado à ContaMarketplace da Loja do lojista.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'anuncio'
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
     public_id = models.UUIDField(
@@ -140,6 +145,11 @@ class Anuncio(models.Model):
     )
 
     # URL pública direta da página do produto no site do canal de venda
+    @property
+    def miniatura(self) -> str:
+        """A API devolve http://; o mesmo servidor atende em https, exigido pela CSP."""
+        return (self.thumbnail or '').replace('http://', 'https://', 1)
+
     permalink = models.URLField(
         max_length=500,
         blank=True,
@@ -175,6 +185,7 @@ class Anuncio(models.Model):
         unique_together = ('conta', 'item_id_externo')
         # Ordenação padrão decrescente pela data de última atualização
         ordering = ['-atualizado_em']
+        constraints = [restricao_lnln('anuncio')]
 
     # Representação amigável em string exibindo o canal, ID externo e início do título
     def __str__(self):
@@ -325,7 +336,7 @@ class Anuncio(models.Model):
 
 
 # Modelo que mapeia os produtos físicos que integram a composição/kit do anúncio (BOM)
-class AnuncioComposicao(models.Model):
+class AnuncioComposicao(LNLNModel):
     # Docstring descrevendo o propósito de desdobramento de kits e a restrição de tenant
     """
     O QUE FAZ: Mapeia os Produtos físicos que compõem o Anúncio (Ficha Técnica / Bill of Materials).
@@ -334,6 +345,9 @@ class AnuncioComposicao(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR.
     MULTI-TENANCY: Produto físico e Anúncio devem pertencer à mesma Loja.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'anuncio_composicao'
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
     public_id = models.UUIDField(
@@ -391,6 +405,7 @@ class AnuncioComposicao(models.Model):
         unique_together = ('anuncio', 'produto')
         # Ordenação padrão pelas chaves de anúncio e produto
         ordering = ['anuncio', 'produto']
+        constraints = [restricao_lnln('anuncio_composicao')]
 
     # Representação em string exibindo o fator multiplicador, SKU e ID externo do anúncio
     def __str__(self):
@@ -412,7 +427,7 @@ class AnuncioComposicao(models.Model):
 
 
 # Modelo para auditoria e rastreabilidade histórica do ciclo e estados de sincronização (ADR-011)
-class HistoricoSincronizacaoAnuncio(models.Model):
+class HistoricoSincronizacaoAnuncio(LNLNModel):
     # Docstring descrevendo a finalidade de conformidade, auditoria e rastreabilidade operacional
     """
     O QUE FAZ: Registra a trilha de auditoria do ciclo de sincronização do anúncio com snapshots antes/depois.
@@ -420,6 +435,12 @@ class HistoricoSincronizacaoAnuncio(models.Model):
                  registrando preço/cota propostos vs anteriores e identificação do responsável (snapshots).
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR (leitura); gravação automática.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'historico_anuncio'
+
+    # Identificador usado nos endereços; a busca por código abre o registro por ele
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name='ID Público (UUIDv4)')
 
     # Vínculo com o anúncio que sofreu a modificação ou sincronização
     anuncio = models.ForeignKey(
@@ -499,14 +520,14 @@ class HistoricoSincronizacaoAnuncio(models.Model):
     )
 
     # Fotografia completa em formato JSON do anúncio antes do evento de modificação
-    snapshot_antes = models.JSONField(
+    snapshot_antes = JSONLimitado(
         default=dict,
         blank=True,
         verbose_name="Snapshot Antes da Operação"
     )
 
     # Fotografia completa em formato JSON do anúncio logo após o evento de modificação
-    snapshot_depois = models.JSONField(
+    snapshot_depois = JSONLimitado(
         default=dict,
         blank=True,
         verbose_name="Snapshot Depois da Operação"
@@ -520,6 +541,7 @@ class HistoricoSincronizacaoAnuncio(models.Model):
         verbose_name_plural = "Históricos de Ciclos dos Anúncios"
         # Ordenação cronológica decrescente para priorizar os eventos mais recentes
         ordering = ['-criado_em']
+        constraints = [restricao_lnln('historico_anuncio')]
 
     # Representação em string exibindo o anúncio, o status gerado e o operador responsável
     def __str__(self):
@@ -528,3 +550,39 @@ class HistoricoSincronizacaoAnuncio(models.Model):
         # Retorna o sumário textual do log de histórico
         return f"[{self.anuncio.item_id_externo}] -> {self.get_status_resultante_display()} por {user_str}"
 
+
+class EnvioEstoque(LNLNModel):
+    """
+    O QUE FAZ: Guarda, por anúncio, o saldo que o canal precisa receber depois de uma venda e se ele confirmou (ADR-028).
+    POR QUE FAZ: Sem a confirmação, o canal segue vendendo o que acabou. A linha só se encerra com o aceite do canal ou de uma pessoa.
+    MULTI-TENANCY: Pertence à loja da conta.
+    """
+    LNLN_CLASSE = 'envio_estoque'
+    PENDENTE, MANUAL, CONFIRMADO = 'PENDENTE', 'MANUAL', 'CONFIRMADO'
+    SITUACOES = [(PENDENTE, 'Aguardando o canal'), (MANUAL, 'Ajustar no canal'), (CONFIRMADO, 'Confirmado')]
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name='ID Público (UUIDv4)')
+    conta = models.ForeignKey(ContaMarketplace, on_delete=models.CASCADE, related_name='envios_estoque', verbose_name='Conta')
+    item_id_externo = models.CharField('ID Externo do Anúncio', max_length=100)
+    produto = models.ForeignKey('catalogo.Produto', on_delete=models.CASCADE, related_name='envios_estoque', verbose_name='Produto')
+    saldo = models.PositiveIntegerField('Saldo a Publicar', default=0)
+    situacao = models.CharField('Situação', max_length=12, choices=SITUACOES, default=PENDENTE, db_index=True)
+    tentativas = models.PositiveIntegerField('Tentativas sem Sucesso', default=0)
+    ultimo_erro = models.CharField('Último Erro', max_length=255, blank=True)
+    versao = models.PositiveIntegerField(default=1, editable=False)      # muda a cada nova venda: resposta antiga não encerra
+    proxima_tentativa = models.DateTimeField('Próxima Tentativa', default=timezone.now, db_index=True)
+    enviando_ate = models.DateTimeField(null=True, editable=False)       # quem está enviando; vence sozinho se o processo cair
+    pendente_desde = models.DateTimeField('Pendente Desde', default=timezone.now)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Envio de Estoque ao Canal'
+        verbose_name_plural = 'Envios de Estoque aos Canais'
+        ordering = ['saldo', 'pendente_desde']
+        constraints = [
+            restricao_lnln('envio_estoque'),
+            models.UniqueConstraint(fields=['conta', 'item_id_externo'], name='envio_estoque_um_por_anuncio'),
+        ]
+
+    def __str__(self):
+        return f'{self.item_id_externo}: {self.saldo} un. ({self.get_situacao_display()})'

@@ -19,17 +19,18 @@ urlpatterns = [
     # Rota para criação e provisionamento de uma nova organização tenant (loja)
     path('lojas/nova/', views.LojaCreateView.as_view(), name='loja_create'),
 
+    # UUID antes do slug: o conversor slug também aceita um UUID e o capturaria
     # Rota para exibição detalhada dos dados cadastrais, endereço e status de um tenant identificado pelo slug ou public_id
-    path('lojas/<slug:slug>/', views.LojaDetailView.as_view(), name='loja_detail'),
     path('lojas/<uuid:public_id>/', views.LojaDetailView.as_view(), name='loja_detail_uuid'),
+    path('lojas/<slug:slug>/', views.LojaDetailView.as_view(), name='loja_detail'),
 
     # Rota para edição e atualização cadastral dos dados estruturais de uma loja identificada pelo slug ou public_id
-    path('lojas/<slug:slug>/editar/', views.LojaUpdateView.as_view(), name='loja_update'),
     path('lojas/<uuid:public_id>/editar/', views.LojaUpdateView.as_view(), name='loja_update_uuid'),
+    path('lojas/<slug:slug>/editar/', views.LojaUpdateView.as_view(), name='loja_update'),
 
     # Rota para controle e alternância das feature flags de módulos contratados de uma loja específica
-    path('lojas/<slug:slug>/modulos/', views.LojaModulosView.as_view(), name='loja_modulos'),
     path('lojas/<uuid:public_id>/modulos/', views.LojaModulosView.as_view(), name='loja_modulos_uuid'),
+    path('lojas/<slug:slug>/modulos/', views.LojaModulosView.as_view(), name='loja_modulos'),
 
     # Gestão de Usuários com RBAC (RF-02)
     # Rota para listagem de contas de operadores filtradas pelo escopo da loja ou visão global (DEV)
@@ -46,6 +47,7 @@ urlpatterns = [
 
     # Rota para redefinição administrativa da senha de um operador subordinado por gestores pelo public_id
     path('usuarios/<uuid:public_id>/redefinir-senha/', views.UsuarioPasswordResetAdminView.as_view(), name='usuario_password_reset'),
+    path('usuarios/senha-temporaria/', views.UsuarioSenhaTemporariaView.as_view(), name='usuario_senha_temporaria'),
 
     # Matriz RBAC (Governança de Identidade e Acessos)
     path('usuarios/matriz/', __import__('apps.accounts.views', fromlist=['MatrizRBACView']).MatrizRBACView.as_view(), name='usuario_matriz'),

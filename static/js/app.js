@@ -8,6 +8,9 @@
 (() => {
     'use strict';
 
+    // Nonce desta página: autoriza os scripts recriados na navegação sem recarga
+    const nonceDaPagina = document.querySelector('script[nonce]')?.nonce || '';
+
     // -------------------------------------------------------------------------
     // UTILITÃRIO: LEITURA DE COOKIES (CSRF E PREFERÃŠNCIAS)
     // -------------------------------------------------------------------------
@@ -37,77 +40,36 @@
     // TEMA: PREFERÃŠNCIA DE ILUMINAÃ‡ÃƒO
     // -------------------------------------------------------------------------
 
+    // Preferência só desta pessoa: 'light', 'dark' ou 'loja' (o tom escolhido em Aparência)
     const getStoredTheme = () => {
-        const stored = localStorage.getItem('theme');
-
-        if (stored) {
-            return stored;
-        }
-
-        return getCookie('hub_iluminacao') || null;
+        const valor = getCookie('hub_iluminacao');
+        return valor === 'light' || valor === 'dark' ? valor : 'loja';
     };
 
-    const setStoredTheme = theme => {
-        localStorage.setItem('theme', theme);
-
-        document.cookie =
-            `hub_iluminacao=${encodeURIComponent(theme)}; ` +
-            'path=/; max-age=31536000; samesite=lax';
-    };
-
-    const updateThemeIndicators = effectiveTheme => {
+    const applyTheme = escolha => {
+        const raiz = document.documentElement;
+        raiz.dataset.tom = { light: 'claro', dark: 'escuro' }[escolha] || '';
+        raiz.setAttribute('data-bs-theme', escolha === 'loja' ? raiz.dataset.bsThemeLoja || 'dark' : escolha);
         const label = document.getElementById('fokus-theme-label');
         const icon = document.getElementById('fokus-theme-icon');
-        if (label) {
-            label.textContent = effectiveTheme === 'light' ? 'Tema: Claro' : 'Tema: Escuro';
-        }
-        if (icon) {
-            icon.className = effectiveTheme === 'light'
-                ? 'bi bi-sun-fill text-warning'
-                : 'bi bi-moon-stars-fill text-info';
-        }
-    };
-
-    // Aplica o tema na tag <html>.
-    const applyTheme = theme => {
-        let effectiveTheme = 'dark';
-        if (theme === 'auto') {
-            const systemDark = window.matchMedia(
-                '(prefers-color-scheme: dark)'
-            ).matches;
-            effectiveTheme = systemDark ? 'dark' : 'light';
-        } else if (theme === 'light' || theme === 'dark') {
-            effectiveTheme = theme;
-        }
-        document.documentElement.setAttribute('data-bs-theme', effectiveTheme);
-        updateThemeIndicators(effectiveTheme);
-    };
-
-    // Atualiza o estado visual dos botÃµes de tema.
-    const updateActiveButton = theme => {
-        const active = theme || 'light';
-
-        document.querySelectorAll('[data-bs-theme-value]').forEach(button => {
-            const isMatch =
-                button.getAttribute('data-bs-theme-value') === active;
-
-            button.classList.toggle('active', isMatch);
-            button.setAttribute(
-                'aria-pressed',
-                isMatch ? 'true' : 'false'
-            );
+        if (label) label.textContent = { light: 'Tema: Claro', dark: 'Tema: Escuro' }[escolha] || 'Tema: da loja';
+        if (icon) icon.className = 'bi ' + ({ light: 'bi-sun-fill', dark: 'bi-moon-stars-fill' }[escolha] || 'bi-palette');
+        document.querySelectorAll('[data-bs-theme-value]').forEach(botao => {
+            const ativo = botao.getAttribute('data-bs-theme-value') === escolha;
+            botao.classList.toggle('active', ativo);
+            botao.setAttribute('aria-pressed', ativo ? 'true' : 'false');
         });
     };
 
     // Salva a preferÃªncia de iluminaÃ§Ã£o no backend.
     const saveIluminacaoToServer = theme => {
-        const csrfToken = getCookie('csrftoken');
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
 
         if (!csrfToken) {
             return;
         }
 
-        fetch('/tema/alternar/', {
+        fetch('/tema/iluminacao/', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
@@ -120,60 +82,6 @@
         }).catch(() => {
             // Falha silenciosa: as preferÃªncias locais continuam disponÃ­veis.
         });
-    };
-
-    // Aplica imediatamente o tema jÃ¡ salvo.
-    const initialTheme = getStoredTheme();
-
-    if (initialTheme) {
-        applyTheme(initialTheme);
-    }
-
-    // -------------------------------------------------------------------------
-    // SELETORES DE CORES: SINCRONIZAÃ‡ÃƒO ENTRE COLOR E HEX
-    // -------------------------------------------------------------------------
-
-    const syncPair = (pickerId, textId) => {
-        const picker = document.getElementById(pickerId);
-        const text = document.getElementById(textId);
-
-        if (!picker || !text) {
-            return;
-        }
-
-        const fromPicker = () => {
-            text.value = picker.value.toUpperCase();
-        };
-
-        const fromText = () => {
-            let value = text.value.trim();
-
-            if (
-                value &&
-                !value.startsWith('#') &&
-                /^[0-9A-Fa-f]{6}$/.test(value)
-            ) {
-                value = `#${value}`;
-                text.value = value.toUpperCase();
-            }
-
-            if (/^#[0-9A-Fa-f]{6}$/.test(value)) {
-                picker.value = value;
-            }
-        };
-
-        picker.addEventListener('input', fromPicker);
-        picker.addEventListener('change', fromPicker);
-
-        text.addEventListener('input', fromText);
-        text.addEventListener('change', fromText);
-        text.addEventListener('blur', fromText);
-    };
-
-    const setupAllPickers = () => {
-        syncPair('picker_fundos', 'cor_fundos');
-        syncPair('picker_destaques', 'cor_destaques');
-        syncPair('picker_escritas', 'cor_escritas');
     };
 
     // -------------------------------------------------------------------------
@@ -347,42 +255,7 @@
             });
         }
 
-        // BotÃµes de tema.
-        const currentTheme = initialTheme || 'dark';
-        applyTheme(currentTheme);
-        updateActiveButton(currentTheme);
-
-        // Seletores de cores.
-        setupAllPickers();
-
-        // Re-sincroniza os seletores quando o modal for aberto.
-        const modalEl = document.getElementById('modalTemaPersonalizado');
-
-        if (modalEl) {
-            modalEl.addEventListener('show.bs.modal', setupAllPickers);
-        }
-
-        // ValidaÃ§Ã£o defensiva do formulÃ¡rio do modal de tema personalizado.
-        const formT10 = document.querySelector(
-            '#modalTemaPersonalizado form'
-        );
-
-        if (formT10) {
-            formT10.addEventListener('submit', () => {
-                ['fundos', 'destaques', 'escritas'].forEach(tipo => {
-                    const picker = document.getElementById(`picker_${tipo}`);
-                    const text = document.getElementById(`cor_${tipo}`);
-
-                    if (picker && text) {
-                        const value = text.value.trim();
-
-                        if (!value || !/^#[0-9A-Fa-f]{6}$/.test(value)) {
-                            text.value = picker.value.toUpperCase();
-                        }
-                    }
-                });
-            });
-        }
+        applyTheme(getStoredTheme());
     };
 
     if (document.readyState === 'loading') {
@@ -511,71 +384,10 @@
 
             const selected = themeBtn.getAttribute('data-bs-theme-value');
 
-            setStoredTheme(selected);
             applyTheme(selected);
-            updateActiveButton(selected);
             saveIluminacaoToServer(selected);
 
             return;
-        }
-
-        // Paletas sugeridas de um clique no modal de personalizaÃ§Ã£o.
-        const paletteBtn = alvo.closest('.btn-paleta-rapida');
-
-        if (paletteBtn) {
-            evento.preventDefault();
-
-            const fundo = (
-                paletteBtn.getAttribute('data-fundo') || ''
-            ).toUpperCase();
-
-            const destaque = (
-                paletteBtn.getAttribute('data-destaque') || ''
-            ).toUpperCase();
-
-            const escrita = (
-                paletteBtn.getAttribute('data-escrita') || ''
-            ).toUpperCase();
-
-            const pickerFundo = document.getElementById('picker_fundos');
-            const textFundo = document.getElementById('cor_fundos');
-
-            const pickerDestaque = document.getElementById('picker_destaques');
-            const textDestaque = document.getElementById('cor_destaques');
-
-            const pickerEscrita = document.getElementById('picker_escritas');
-            const textEscrita = document.getElementById('cor_escritas');
-
-            if (pickerFundo && textFundo) {
-                pickerFundo.value = fundo;
-                textFundo.value = fundo;
-            }
-
-            if (pickerDestaque && textDestaque) {
-                pickerDestaque.value = destaque;
-                textDestaque.value = destaque;
-            }
-
-            if (pickerEscrita && textEscrita) {
-                pickerEscrita.value = escrita;
-                textEscrita.value = escrita;
-            }
-
-            document.querySelectorAll('.btn-paleta-rapida').forEach(botao => {
-                botao.classList.remove(
-                    'active',
-                    'border-primary',
-                    'bg-light',
-                    'shadow-sm'
-                );
-            });
-
-            paletteBtn.classList.add(
-                'active',
-                'border-primary',
-                'bg-light',
-                'shadow-sm'
-            );
         }
     });
 
@@ -642,6 +454,8 @@
                 return;
             }
 
+            // Só roda script que o servidor marcou nesta resposta; script injetado em um dado não tem o nonce
+            const nonceDaResposta = (response.headers.get('Content-Security-Policy') || '').match(/'nonce-([^']+)'/)?.[1];
             const htmlText = await response.text();
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlText, 'text/html');
@@ -692,17 +506,18 @@
                     if (scriptType === 'application/json') {
                         return;
                     }
+                    if (!nonceDaResposta || oldScript.nonce !== nonceDaResposta || !oldScript.src) {     // embutido não roda
+                        oldScript.remove();
+                        return;
+                    }
                     const newScript = document.createElement('script');
                     Array.from(oldScript.attributes).forEach(attr => {
-                        newScript.setAttribute(attr.name, attr.value);
+                        if (attr.name !== 'nonce') {
+                            newScript.setAttribute(attr.name, attr.value);
+                        }
                     });
-                    // Se o script registrava DOMContentLoaded, executa imediatamente pois o DOM jÃ¡ carregou
-                    let code = oldScript.textContent || '';
-                    code = code.replace(
-                        /document\.addEventListener\(\s*['"]DOMContentLoaded['"]\s*,\s*/g,
-                        '((fn) => { fn(); })('
-                    );
-                    newScript.textContent = code;
+                    newScript.nonce = nonceDaPagina;
+                    newScript.async = false;    // mantém a ordem quando a tela traz mais de um arquivo
                     oldScript.parentNode.replaceChild(newScript, oldScript);
                 });
             };
@@ -726,7 +541,7 @@
     // Intercepta formulÃ¡rios GET (filtros e buscas) dentro do painel para transicionar sem recarregar
     document.addEventListener('submit', evento => {
         const form = evento.target;
-        if (!(form instanceof HTMLFormElement)) {
+        if (evento.defaultPrevented || !(form instanceof HTMLFormElement)) {     // a tela já tratou o envio
             return;
         }
         const insideLayout = form.closest('#fokus-dynamic-view');
@@ -734,9 +549,25 @@
         if (insideLayout && method === 'get') {
             evento.preventDefault();
             const action = form.getAttribute('action') || window.location.pathname;
-            const params = new URLSearchParams(new FormData(form)).toString();
+            const dados = new URLSearchParams(new FormData(form));
+            dados.delete('csrfmiddlewaretoken');        // o token nunca vai para o endereço
+            const params = dados.toString();
             const targetUrl = params ? `${action}?${params}` : action;
             navigateFokusPage(targetUrl, true);
+        }
+    });
+
+    // Confirmação antes de enviar (data-confirmar) e envio ao trocar a opção (data-enviar-ao-mudar)
+    document.addEventListener('submit', evento => {
+        const pergunta = evento.target.dataset?.confirmar;
+        if (pergunta && !window.confirm(pergunta)) {
+            evento.preventDefault();
+            evento.stopImmediatePropagation();
+        }
+    }, true);
+    document.addEventListener('change', evento => {
+        if (evento.target.matches?.('[data-enviar-ao-mudar]')) {
+            evento.target.form.requestSubmit();
         }
     });
 
@@ -744,22 +575,6 @@
     window.addEventListener('popstate', () => {
         if (document.getElementById('fokus-dynamic-view')) {
             navigateFokusPage(window.location.href, false);
-        }
-    });
-
-    // -------------------------------------------------------------------------
-    // TEMA AUTOMÃTICO: ACOMPANHA ALTERAÃ‡Ã•ES DO SISTEMA OPERACIONAL
-    // -------------------------------------------------------------------------
-
-    const mediaTemaSistema = window.matchMedia(
-        '(prefers-color-scheme: dark)'
-    );
-
-    mediaTemaSistema.addEventListener('change', () => {
-        const storedTheme = getStoredTheme();
-
-        if (storedTheme === 'auto') {
-            applyTheme('auto');
         }
     });
 

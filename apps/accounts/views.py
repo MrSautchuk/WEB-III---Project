@@ -1,13 +1,13 @@
 # Os códigos foram gerados com auxilio de I.A.
 """
 O QUE FAZ: Views de controle, visualização e alternância dinâmica da Matriz RBAC (Doc ① §17.4 e §17.5).
-POR QUE FAZ: Permite que Administradores e Desenvolvedores gerenciem permissões granulares por switches,
+POR QUE FAZ: Permite que o Desenvolvedor gerencie permissões granulares por switches e que o Administrador as consulte,
              com persistência em banco de dados e auditoria contínua de mutações.
-PERMISSÕES RBAC: Exclusivo Grupos 3 (ADMIN) e 4 (DEV/Superuser) via guard 'accounts.matriz'.
+PERMISSÕES RBAC: consulta via 'accounts.matriz' (ADMIN e DEV); alteração exclusiva do DEV.
 MULTI-TENANCY: Matriz com escopo global por padrão (§17.6).
 """
 
-import json
+from apps.core.limites import ler_json
 from django.shortcuts import redirect
 from django.views.generic import TemplateView, View
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -15,13 +15,15 @@ from django.http import JsonResponse, HttpResponseBadRequest, HttpResponseForbid
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 
+from apps.core.rede import ip_cliente as obter_ip_cliente
 from .models import RegraRBAC
 from .rbac import (
+    pode_ser_concedida,
+    pode_editar_matriz,
     FUNC_ACCOUNTS_MATRIZ,
     FUNC_ACCOUNTS_ATRIBUIR_PERFIS,
     CATALOGO_FUNCIONALIDADES_RBAC,
     PAPEIS_SISTEMA,
-    tem_funcionalidade,
     validar_alteracao_matriz,
     invalidar_cache_rbac,
     get_grupo_usuario,
@@ -33,7 +35,7 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
     """
     O QUE FAZ: Renderiza a interface da Matriz RBAC estruturada por blocos temáticos e colunas de perfis.
     POR QUE FAZ: Ponto central de governança de acessos para Administradores e Desenvolvedores.
-    PERMISSÕES RBAC: accounts.matriz (Grupos 3 e 4).
+    PERMISSÕES RBAC: accounts.matriz (ADMIN só consulta; DEV altera).
     """
     template_name = 'accounts/matriz_rbac.html'
     funcionalidade_requerida = FUNC_ACCOUNTS_MATRIZ
@@ -42,10 +44,11 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
         context = super().get_context_data(**kwargs)
         user = self.request.user
         grupo_usuario = get_grupo_usuario(user)
+        pode_editar = pode_editar_matriz(user)
 
         # Consulta todas as regras salvas em banco para montar o estado atual em uma única query
         regras_db = {
-            (r.funcionalidade, r.papel): r.concedido
+            (r.funcionalidade, r.papel): r
             for r in RegraRBAC.objects.all()
         }
 
@@ -65,7 +68,7 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
 
                     # Concessão atual: valor em banco ou padrão do catálogo
                     if (cod, papel_cod) in regras_db:
-                        concedido = regras_db[(cod, papel_cod)]
+                        concedido = regras_db[(cod, papel_cod)].concedido
                     else:
                         concedido = func['padrao'].get(papel_cod, False)
 
@@ -84,12 +87,17 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
                         bloqueado = True
                         concedido = False
                         motivo_bloqueio = "Permissão de governança restrita aos Grupos 3 e 4 (Doc ① §17.4)."
-                    elif grupo_usuario == 3 and papel_cod == 'DEV':
+                    elif not pode_ser_concedida(cod, papel_cod):
                         bloqueado = True
-                        motivo_bloqueio = "Administradores não podem modificar a coluna do Desenvolvedor."
+                        concedido = False
+                        motivo_bloqueio = "Limite fixo das regras de negócio: esta permissão não pode ser concedida a este perfil."
+                    elif not pode_editar:
+                        bloqueado = True
+                        motivo_bloqueio = "Somente consulta: apenas o Desenvolvedor altera a matriz."
 
                     colunas_papeis.append({
                         'papel': papel_cod,
+                        'regra': regras_db.get((cod, papel_cod)),
                         'grupo': papel_grp,
                         'nome_papel': papel_info['nome'],
                         'concedido': concedido,
@@ -114,6 +122,7 @@ class MatrizRBACView(LoginRequiredMixin, RBACFuncionalidadeRequiredMixin, Templa
             })
 
         context['modulos'] = modulos_montados
+        context['pode_editar_matriz'] = pode_editar
         context['papeis'] = PAPEIS_SISTEMA
         context['total_modulos'] = len(modulos_montados)
         context['total_funcionalidades'] = total_funcionalidades
@@ -126,7 +135,7 @@ class MatrizRBACToggleView(LoginRequiredMixin, View):
     """
     O QUE FAZ: Processa a alternância assíncrona (AJAX/Fetch) ou convencional dos switches da Matriz RBAC.
     POR QUE FAZ: Persiste o dado em banco, valida salvaguardas mandatórias e grava histórico em LogAuditoria.
-    PERMISSÕES RBAC: accounts.matriz (Grupos 3 e 4).
+    PERMISSÕES RBAC: exclusivo do DEV; a matriz é única para todas as lojas.
     """
 
     def post(self, request, *args, **kwargs):
@@ -137,19 +146,18 @@ class MatrizRBACToggleView(LoginRequiredMixin, View):
         )
 
         # Validação do guard central accounts.matriz
-        if not tem_funcionalidade(request.user, FUNC_ACCOUNTS_MATRIZ):
+        if not pode_editar_matriz(request.user):
             if is_ajax:
                 return JsonResponse(
-                    {'sucesso': False, 'erro': 'Acesso negado: permissão accounts.matriz necessária.'},
+                    {'sucesso': False, 'erro': 'Acesso negado: apenas o Desenvolvedor pode alterar a Matriz RBAC.'},
                     status=403
                 )
-            raise PermissionDenied("Acesso negado: permissão accounts.matriz necessária.")
+            raise PermissionDenied("Acesso negado: apenas o Desenvolvedor pode alterar a Matriz RBAC.")
 
         # Extração de parâmetros (suporte a payload JSON ou form-data)
         if request.content_type == 'application/json' and request.body:
-            try:
-                dados = json.loads(request.body)
-            except json.JSONDecodeError:
+            dados = ler_json(request)
+            if dados is None:
                 return JsonResponse({'sucesso': False, 'erro': 'Payload JSON inválido.'}, status=400)
         else:
             dados = request.POST
@@ -207,7 +215,7 @@ class MatrizRBACToggleView(LoginRequiredMixin, View):
                     f"Matriz RBAC: Permissão '{funcionalidade}' para o papel '{papel}' "
                     f"foi alterada para {status_str}."
                 ),
-                ip_origem=request.META.get('REMOTE_ADDR')
+                ip_origem=obter_ip_cliente(request)
             )
         except Exception:
             # Não interrompe o fluxo de gravação da matriz caso ocorra falha no registro de log

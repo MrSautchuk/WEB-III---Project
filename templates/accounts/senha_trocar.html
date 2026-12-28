@@ -1,0 +1,12 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "accounts/_cartao.html" %}
+{% block titulo %}{% if obrigatoria %}Definir nova senha{% else %}Trocar minha senha{% endif %}{% endblock %}
+{% block cabecalho %}{% if obrigatoria %}Definir nova senha{% else %}Trocar minha senha{% endif %}{% endblock %}
+{% block corpo %}
+{% if obrigatoria %}<p>A senha atual foi criada por outra pessoa. Escolha uma só sua para continuar.</p>{% endif %}
+<form method="post">
+    {% csrf_token %}
+    {% include "accounts/_campos.html" %}
+    <button type="submit" class="btn btn-primary w-100 justify-content-center">Salvar nova senha</button>
+</form>
+{% endblock %}

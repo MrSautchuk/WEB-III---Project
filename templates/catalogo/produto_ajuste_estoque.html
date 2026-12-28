@@ -1,5 +1,6 @@
 <!-- Os códigos foram gerados com auxilio de I.A. -->
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Ajuste de Estoque: {{ produto.sku }} — Hub Marketplaces{% endblock %}
 
@@ -20,7 +21,13 @@
                 <i class="bi bi-sliders me-2"></i>Ajuste de Balanço / Inventário (Gestores)
             </div>
             <div class="card-body p-4">
-                <form id="formAjusteEstoque" method="post" novalidate>
+                {% if produto.virtual_devido %}
+                <div class="alert alert-warning">
+                    Este SKU tem <strong>-{{ produto.virtual_devido }} un.</strong> no estoque virtual. O que entrar cobre primeiro esse negativo, e só o resto soma ao estoque real.
+                    Informe o total contado; para zerar o virtual, informe {{ produto.virtual_devido }} ou mais.
+                </div>
+                {% endif %}
+                <form id="formAjusteEstoque" method="post">
                     {% csrf_token %}
 
                     <div class="mb-3">
@@ -85,47 +92,5 @@
     </div>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const form = document.getElementById('formAjusteEstoque') || document.querySelector('form');
-    const btnAbrir = document.getElementById('btnAbrirModalAjuste');
-    const inputNovo = document.getElementById('id_novo_estoque') || (form ? form.querySelector('[name="novo_estoque"]') : null);
-    const selectTipo = document.getElementById('id_tipo_ajuste') || (form ? form.querySelector('[name="tipo_ajuste"]') : null);
-    const inputJust = document.getElementById('id_justificativa') || (form ? form.querySelector('[name="justificativa"]') : null);
-    const modalEl = document.getElementById('modalConfirmacaoAjuste');
-    const modal = modalEl ? new bootstrap.Modal(modalEl) : null;
-
-    if (btnAbrir) {
-        btnAbrir.addEventListener('click', function() {
-            const valNovoRaw = inputNovo ? inputNovo.value.trim() : '';
-            const valNovoNum = parseInt(valNovoRaw, 10);
-            const textTipo = selectTipo && selectTipo.selectedIndex >= 0 ? selectTipo.options[selectTipo.selectedIndex].text : '';
-            const valJust = inputJust ? inputJust.value.trim() : '';
-
-            if (valNovoRaw === '' || isNaN(valNovoNum) || valNovoNum < 0) {
-                alert('Por favor, informe o novo saldo de estoque.');
-                if (inputNovo) inputNovo.focus();
-                return;
-            }
-
-            const elResumoNovo = document.getElementById('resumoNovoEstoque');
-            const elResumoTipo = document.getElementById('resumoTipoAjuste');
-            const elResumoJust = document.getElementById('resumoJustificativa');
-
-            if (elResumoNovo) elResumoNovo.textContent = valNovoNum;
-            if (elResumoTipo) elResumoTipo.textContent = textTipo || 'Não informado';
-            if (elResumoJust) elResumoJust.textContent = valJust || 'Sem justificativa informada';
-
-            if (modal) modal.show();
-        });
-    }
-
-    const btnConfirmar = document.getElementById('btnConfirmarAjusteFinal');
-    if (btnConfirmar && form) {
-        btnConfirmar.addEventListener('click', function() {
-            form.submit();
-        });
-    }
-});
-</script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/produto-ajuste-estoque.js' %}?v=20261228b"></script>
 {% endblock %}

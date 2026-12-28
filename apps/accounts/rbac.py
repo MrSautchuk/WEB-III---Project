@@ -5,22 +5,27 @@ O QUE FAZ: Módulo central de RBAC com mapeamento de todas as funcionalidades gr
 POR QUE FAZ: Padroniza os papéis hierárquicos e o controle de acesso com a Matriz Funcionalidade × Perfil
              gerenciada como dado persistido e auditável.
 PERMISSÕES RBAC:
-  - accounts.matriz: ver e editar matriz RBAC (exclusivo Grupos 3 e 4, não delegável a 0 e 1).
+  - accounts.matriz: consultar a matriz RBAC (Grupos 3 e 4, não delegável a 0 e 1); alterar é exclusivo do DEV.
   - accounts.atribuir_perfis: atribuir perfis com regras de elevação (exclusivo Grupos 3 e 4, não delegável).
   - site.tema_editar: configurar tema visual (Grupos 3 e 4 por padrão, delegável).
   - site.visibilidade_publica: alternar visibilidade pública de páginas (Grupos 3 e 4 por padrão, delegável).
 MULTI-TENANCY: Matriz com escopo global por padrão (§17.6).
 """
 
+import logging
 from functools import wraps
 from typing import Dict, Any, List, Optional
 from django.core.exceptions import PermissionDenied
+from django.db import DatabaseError
 from django.contrib.auth.mixins import AccessMixin
 
 # Chaves das Funcionalidades Reservadas do Ecossistema (Doc ① §17.5)
+logger = logging.getLogger(__name__)
+
 FUNC_ACCOUNTS_MATRIZ = 'accounts.matriz'
 FUNC_ACCOUNTS_ATRIBUIR_PERFIS = 'accounts.atribuir_perfis'
 FUNC_ACCOUNTS_ALTERAR_SENHA = 'accounts.alterar_senha'
+FUNC_ACCOUNTS_POLITICA_ACESSO = 'accounts.politica_acesso'
 FUNC_SITE_TEMA_EDITAR = 'site.tema_editar'
 FUNC_SITE_VISIBILIDADE_PUBLICA = 'site.visibilidade_publica'
 FUNC_FINANCEIRO_SIMULADOR = 'financeiro.simulador_acessar'
@@ -28,6 +33,21 @@ FUNC_FINANCEIRO_TAXAS_EDITAR = 'financeiro.taxas_editar'
 FUNC_FINANCEIRO_PARAMETROS_CANAIS = 'financeiro.parametros_canais'
 FUNC_CORE_LOGS_VER = 'core.logs_ver'
 FUNC_CORE_AUDITORIA_VER = 'core.auditoria_ver'
+FUNC_CATALOGO_CATEGORIA_GERENCIAR = 'catalogo.categoria_gerenciar'
+FUNC_CATALOGO_PRODUTO_VER = 'catalogo.produto_ver'
+FUNC_CATALOGO_PRODUTO_CRIAR = 'catalogo.produto_criar'
+FUNC_CATALOGO_PRODUTO_EDITAR = 'catalogo.produto_editar'
+FUNC_CATALOGO_PRODUTO_EXCLUIR = 'catalogo.produto_excluir'
+FUNC_MARKETPLACES_CONECTOR_VER = 'marketplaces.conector_ver'
+FUNC_MARKETPLACES_CONECTOR_CONFIGURAR = 'marketplaces.conector_configurar'
+FUNC_MARKETPLACES_SINCRONIZAR = 'marketplaces.sincronizar_manual'
+FUNC_ANUNCIOS_VER = 'anuncios.anuncio_ver'
+FUNC_ANUNCIOS_PUBLICAR = 'anuncios.anuncio_publicar'
+FUNC_ANUNCIOS_PRECO_AJUSTAR = 'anuncios.preco_ajustar'
+FUNC_PEDIDOS_VER = 'pedidos.pedido_ver'
+FUNC_PEDIDOS_BAIXAR_ESTOQUE = 'pedidos.pedido_baixar_estoque'
+FUNC_PEDIDOS_DECIDIR_RETIDO = 'pedidos.retido_decidir'
+FUNC_CATALOGO_ESTOQUE_VIRTUAL = 'catalogo.estoque_virtual'
 
 # Mapeamento canônico dos papéis para os números de grupos canônicos (Doc ① §17.4)
 PAPEL_PARA_GRUPO = {
@@ -92,9 +112,9 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
             {
                 'codigo': 'site.visibilidade_publica',
                 'nome': 'Visibilidade Pública',
-                'descricao': 'Alternar entre Landing Page e Login na rota raiz /.',
-                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': True, 'DEV': True},
-                'delegavel': True,
+                'descricao': 'Alternar entre Landing Page e Login na rota raiz /. Vale para o sistema inteiro.',
+                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': False, 'DEV': True},
+                'delegavel': False,
             },
         ]
     },
@@ -106,7 +126,7 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
             {
                 'codigo': 'accounts.matriz',
                 'nome': 'Matriz RBAC',
-                'descricao': 'Visualizar e alterar a Matriz RBAC (exclusivo Grupos 3 e 4).',
+                'descricao': 'Consultar a Matriz RBAC. Alterar é exclusivo do Desenvolvedor.',
                 'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': True, 'DEV': True},
                 'delegavel': False,  # Salvaguarda: NUNCA delegável a perfis operacionais (Grupos 0 e 1)
             },
@@ -120,9 +140,16 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
             {
                 'codigo': 'accounts.alterar_senha',
                 'nome': 'Redefinir Credenciais de Acesso',
-                'descricao': 'Redefinir senhas e gerenciar credenciais de acesso.',
+                'descricao': 'Gerar senha temporária e revogar a 2FA de usuários subordinados.',
                 'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
+            },
+            {
+                'codigo': 'accounts.politica_acesso',
+                'nome': 'Segurança do Acesso',
+                'descricao': 'Definir o tempo máximo de login e de inatividade de todas as lojas.',
+                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': False, 'DEV': True},
+                'delegavel': False,
             },
         ]
     },
@@ -135,7 +162,7 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
                 'codigo': 'tenancy.loja_ver',
                 'nome': 'Consultar Lojas',
                 'descricao': 'Consultar lista e detalhes de lojas/tenants.',
-                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': True, 'DEV': True},
+                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': False, 'DEV': True},
                 'delegavel': True,
             },
             {
@@ -149,7 +176,7 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
                 'codigo': 'tenancy.loja_editar',
                 'nome': 'Configurar Parâmetros de Lojas',
                 'descricao': 'Configurar parâmetros de lojas existentes.',
-                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': True, 'DEV': True},
+                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': False, 'DEV': True},
                 'delegavel': True,
             },
         ]
@@ -162,29 +189,29 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
             {
                 'codigo': 'catalogo.categoria_gerenciar',
                 'nome': 'Gerenciar Categorias',
-                'descricao': 'Criar, editar e excluir categorias da árvore taxonômica.',
-                'padrao': {'USUARIO': False, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
+                'descricao': 'Criar e editar categorias. Excluir é restrito a gestores (RN-09).',
+                'padrao': {'USUARIO': True, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
             {
                 'codigo': 'catalogo.produto_ver',
                 'nome': 'Visualizar Produtos & Custos',
-                'descricao': 'Listar produtos e visualizar detalhes de custos.',
+                'descricao': 'Listar categorias e produtos e ver seus detalhes.',
                 'padrao': {'USUARIO': True, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
             {
                 'codigo': 'catalogo.produto_criar',
                 'nome': 'Cadastrar Produtos',
-                'descricao': 'Cadastrar novos produtos no estoque.',
-                'padrao': {'USUARIO': False, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
+                'descricao': 'Cadastrar produtos. O Usuário cadastra sem preço e sem estoque (RN-09).',
+                'padrao': {'USUARIO': True, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
             {
                 'codigo': 'catalogo.produto_editar',
                 'nome': 'Editar Produtos & Preços',
-                'descricao': 'Atualizar preços, descrições e estoque.',
-                'padrao': {'USUARIO': False, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
+                'descricao': 'Editar dados do produto e ajustar estoque. O Usuário não altera preço nem ajusta estoque (RN-09).',
+                'padrao': {'USUARIO': True, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
             {
@@ -192,6 +219,13 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
                 'nome': 'Excluir Produtos',
                 'descricao': 'Remover produtos do catálogo.',
                 'padrao': {'USUARIO': False, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
+                'delegavel': True,
+            },
+            {
+                'codigo': 'catalogo.estoque_virtual',
+                'nome': 'Definir Estoque Virtual',
+                'descricao': 'Escolher os SKUs que aceitam a venda feita antes de o canal encerrar. Decisão do ADMIN da loja.',
+                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
         ]
@@ -246,7 +280,7 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
             {
                 'codigo': 'anuncios.preco_ajustar',
                 'nome': 'Ajustar Precificação nos Canais',
-                'descricao': 'Alterar precificação exclusiva de anúncios nos canais.',
+                'descricao': 'Alterar o preço de um anúncio ou publicá-lo com preço diferente do produto.',
                 'padrao': {'USUARIO': False, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
@@ -266,9 +300,16 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
             },
             {
                 'codigo': 'pedidos.pedido_baixar_estoque',
-                'nome': 'Confirmar Baixa & Reserva',
-                'descricao': 'Confirmar baixa e reserva de estoque.',
+                'nome': 'Registrar Baixa Pontual de Estoque',
+                'descricao': 'Registrar baixa pontual de estoque, como avaria ou perda.',
                 'padrao': {'USUARIO': True, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
+                'delegavel': True,
+            },
+            {
+                'codigo': 'pedidos.retido_decidir',
+                'nome': 'Decidir Pedidos Retidos',
+                'descricao': 'Aceitar, atender ou cancelar o pedido vendido sem estoque.',
+                'padrao': {'USUARIO': False, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
         ]
@@ -310,14 +351,14 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
                 'codigo': 'core.logs_ver',
                 'nome': 'Consultar Logs de Integração',
                 'descricao': 'Consultar telemetria e sincronização multicanal de estoque e preços.',
-                'padrao': {'USUARIO': False, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
+                'padrao': {'USUARIO': True, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
             {
                 'codigo': 'core.auditoria_ver',
                 'nome': 'Consultar Logs de Auditoria',
                 'descricao': 'Consultar histórico de eventos, alterações cadastrais e governança RBAC.',
-                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': True, 'DEV': True},
+                'padrao': {'USUARIO': False, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
             {
@@ -339,6 +380,43 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
 ]
 
 # Dicionário indexado de funcionalidades para busca O(1)
+# Teto por funcionalidade: papéis que PODEM receber a permissão. A matriz restringe qualquer perfil, mas não concede acima do teto.
+# Funcionalidade ausente deste mapa pode ser concedida a qualquer perfil.
+_SO_DEV = frozenset({'DEV'})
+_ADMINISTRACAO = frozenset({'ADMIN', 'DEV'})
+_GESTAO = frozenset({'SUPERVISOR', 'ADMIN', 'DEV'})
+TETO_FUNCIONALIDADES: Dict[str, frozenset] = {
+    # Governança e contas: SUPERVISOR e USUARIO nunca administram outros usuários (regras §3.4)
+    'accounts.matriz': _ADMINISTRACAO,
+    'accounts.atribuir_perfis': _ADMINISTRACAO,
+    'accounts.alterar_senha': _ADMINISTRACAO,
+    'accounts.politica_acesso': _SO_DEV,         # vale para todas as lojas
+    'site.visibilidade_publica': _SO_DEV,         # vale para todas as lojas
+    # Lojas: operação exclusiva do DEV (RN-07); a listagem mostra todas as lojas
+    'tenancy.loja_ver': _SO_DEV,
+    'tenancy.loja_criar': _SO_DEV,
+    'tenancy.loja_editar': _SO_DEV,
+    # Ações vedadas ao USUARIO pela matriz de regras de negócio (§3.3 e RN-09)
+    'catalogo.produto_excluir': _GESTAO,
+    'catalogo.estoque_virtual': _ADMINISTRACAO,   # quais SKUs vendem sem saldo é decisão do ADMIN da loja (ADR-027)
+    'pedidos.retido_decidir': _GESTAO,
+    'anuncios.anuncio_publicar': _GESTAO,
+    'anuncios.preco_ajustar': _GESTAO,
+    'marketplaces.sincronizar_manual': _GESTAO,
+    # Credenciais de integração (regras §3.3)
+    'marketplaces.conector_configurar': _ADMINISTRACAO,
+    # Ferramentas de desenvolvimento
+    'core.mockar_dados': _SO_DEV,
+    'core.testes_executar': _SO_DEV,
+}
+
+
+def pode_ser_concedida(codigo_funcionalidade: str, papel: str) -> bool:
+    """Informa se a matriz pode conceder a funcionalidade ao papel, respeitando o teto fixo."""
+    teto = TETO_FUNCIONALIDADES.get(codigo_funcionalidade)
+    return teto is None or papel in teto
+
+
 MAPA_FUNCIONALIDADES: Dict[str, Dict[str, Any]] = {}
 for _bloco in CATALOGO_FUNCIONALIDADES_RBAC:
     for _func in _bloco['funcionalidades']:
@@ -370,8 +448,8 @@ FUNCIONALIDADES_RESERVADAS = {
     },
     FUNC_SITE_VISIBILIDADE_PUBLICA: {
         'nome': 'Ativar/desativar as páginas públicas',
-        'padrao_grupos': [3, 4],
-        'delegavel': True,
+        'padrao_grupos': [4],
+        'delegavel': False,
     },
 }
 
@@ -428,18 +506,55 @@ def tem_funcionalidade(user, codigo_funcionalidade: str) -> bool:
     perfil = getattr(user, 'perfil', None)
     papel = getattr(perfil, 'papel', 'USUARIO') if perfil else 'USUARIO'
 
-    # Consulta tabela persistida no banco
+    # Teto fixo: nenhum valor gravado na matriz concede acima dele
+    if not pode_ser_concedida(codigo_funcionalidade, papel):
+        return False
+
+    # Consulta a regra gravada; em falha de leitura, nega (não supõe um acesso que pode ter sido retirado)
     try:
         from apps.accounts.models import RegraRBAC
         regra = RegraRBAC.objects.filter(funcionalidade=codigo_funcionalidade, papel=papel).first()
-        if regra is not None:
-            return regra.concedido
-    except Exception:
-        # Fallback resiliente caso o banco ainda não tenha aplicado a migração
-        pass
+    except DatabaseError:
+        logger.exception("Falha ao ler a matriz RBAC; acesso negado a %s", codigo_funcionalidade)
+        return False
+    if regra is not None:
+        return regra.concedido
 
-    # Fallback para os valores canônicos padrão do catálogo
+    # Sem regra gravada, vale o padrão do catálogo
     return get_padrao_funcionalidade(codigo_funcionalidade, papel)
+
+
+def funcionalidades_do_usuario(user) -> Dict[str, bool]:
+    """
+    O QUE FAZ: Devolve todas as funcionalidades do catálogo e se o usuário possui cada uma, com uma só consulta ao banco.
+    POR QUE FAZ: Menus e botões usam a mesma decisão de `tem_funcionalidade`, sem uma consulta por item.
+    """
+    if not user or not user.is_authenticated:
+        return {codigo: False for codigo in MAPA_FUNCIONALIDADES}
+    if get_grupo_usuario(user) == 4:
+        return {codigo: True for codigo in MAPA_FUNCIONALIDADES}
+
+    perfil = getattr(user, 'perfil', None)
+    papel = getattr(perfil, 'papel', 'USUARIO') if perfil else 'USUARIO'
+    try:
+        from apps.accounts.models import RegraRBAC
+        gravadas = dict(RegraRBAC.objects.filter(papel=papel).values_list('funcionalidade', 'concedido'))
+    except DatabaseError:
+        logger.exception("Falha ao ler a matriz RBAC; menus e botões ocultos")
+        return {codigo: False for codigo in MAPA_FUNCIONALIDADES}
+    return {
+        codigo: pode_ser_concedida(codigo, papel)
+        and gravadas.get(codigo, get_padrao_funcionalidade(codigo, papel))
+        for codigo in MAPA_FUNCIONALIDADES
+    }
+
+
+def pode_editar_matriz(user) -> bool:
+    """
+    O QUE FAZ: Informa se o usuário pode alterar a matriz RBAC. Só o DEV pode.
+    POR QUE FAZ: A matriz é única para todas as lojas; a mudança feita pelo ADMIN de uma afetaria as demais.
+    """
+    return get_grupo_usuario(user) == 4
 
 
 def validar_alteracao_matriz(autor, funcionalidade: str, papel: str, concedido: bool) -> tuple[bool, str]:
@@ -447,23 +562,19 @@ def validar_alteracao_matriz(autor, funcionalidade: str, papel: str, concedido: 
     O QUE FAZ: Aplica as salvaguardas mandatórias do Doc ① §17.4 antes de salvar qualquer alternância de switch.
     REGRAS DE SALVAGUARDA:
       1. accounts.matriz e accounts.atribuir_perfis não podem ser concedidos a perfis operacionais (Grupos 0 e 1).
-      2. O Administrador (Grupo 3) não pode alterar nem revogar permissões da coluna do Desenvolvedor (Grupo 4).
+      2. Só o Desenvolvedor (Grupo 4) altera a matriz; o Administrador apenas consulta.
       3. A coluna do Desenvolvedor (Grupo 4) tem permissões ativas e fixas para evitar auto-bloqueio acidental.
+      4. Nenhuma permissão é concedida a um perfil acima do teto definido em TETO_FUNCIONALIDADES.
     """
     if not autor or not autor.is_authenticated:
         return False, "Usuário não autenticado."
 
-    if not (autor.is_superuser or tem_funcionalidade(autor, FUNC_ACCOUNTS_MATRIZ)):
-        return False, "Acesso negado: apenas Administradores e Desenvolvedores podem alterar a Matriz RBAC."
+    if not pode_editar_matriz(autor):
+        return False, "Acesso negado: apenas o Desenvolvedor pode alterar a Matriz RBAC."
 
     # Salvaguarda 3: Desenvolvedor (Grupo 4) não pode ter permissões revogadas no sistema
     if papel == 'DEV':
         return False, "As permissões da coluna do Desenvolvedor (Grupo 4) são fixas e protegidas contra bloqueio acidental."
-
-    # Salvaguarda 2: Administrador (Grupo 3) não altera a coluna do Desenvolvedor
-    grupo_autor = get_grupo_usuario(autor)
-    if grupo_autor == 3 and papel == 'DEV':
-        return False, "Administradores não têm autorização para modificar permissões do Desenvolvedor."
 
     # Salvaguarda 1: accounts.matriz e accounts.atribuir_perfis NUNCA delegáveis a 0 e 1
     if funcionalidade in [FUNC_ACCOUNTS_MATRIZ, FUNC_ACCOUNTS_ATRIBUIR_PERFIS]:
@@ -473,6 +584,10 @@ def validar_alteracao_matriz(autor, funcionalidade: str, papel: str, concedido: 
     # Verifica se a funcionalidade é válida no catálogo
     if funcionalidade not in MAPA_FUNCIONALIDADES:
         return False, f"Funcionalidade desconhecida: '{funcionalidade}'."
+
+    # Salvaguarda 4: a matriz não concede acima do teto fixo da funcionalidade
+    if concedido and not pode_ser_concedida(funcionalidade, papel):
+        return False, "Esta permissão não pode ser concedida a este perfil: o limite é fixo pelas regras de negócio."
 
     return True, ""
 

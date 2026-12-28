@@ -11,6 +11,7 @@ REGRAS DE SEGURANÇA E AMBIENTE:
 # Fim do bloco de docstring descritivo
 
 # Importa atalhos do Django para renderização de templates HTML e redirecionamento de rotas HTTP
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import render, redirect
 
 # Importa a classe genérica base View para implementação de Class-Based Views (CBVs)
@@ -135,6 +136,8 @@ class AlternarSimulacaoMockView(LoginRequiredMixin, View):
             )
 
         # Determina a URL de redirecionamento priorizando o campo 'next', o cabeçalho 'Referer' ou a tela do dashboard
-        next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or 'mockar_dados_dashboard'
+        next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or ''
+        if not url_has_allowed_host_and_scheme(next_url, {request.get_host()}, require_https=request.is_secure()):
+            next_url = 'mockar_dados_dashboard'
         # Redireciona o usuário para a rota de destino resolvida
         return redirect(next_url)

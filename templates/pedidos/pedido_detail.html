@@ -12,15 +12,44 @@
     </a>
 {% endblock %}
 
+{% block codigo_registro %}{% include 'includes/codigo.html' with de=pedido %}{% endblock %}
+
 {% block content %}
-{% if pedido.teve_ruptura_estoque %}
-    <div class="alert alert-danger d-flex align-items-center mb-4">
-        <i class="bi bi-exclamation-triangle-fill fs-3 me-3"></i>
-        <div>
-            <strong>Atenção: Alerta de Ruptura de Estoque!</strong><br>
-            Este pedido gerou saldo negativo em um ou mais produtos no momento da baixa automática. Verifique o inventário físico da loja.
+{% if falta.faltas or falta.no_virtual %}
+<div class="card shadow-sm mb-4 border-warning">
+    <div class="card-body">
+        {% if pedido.status == 'RETIDO' %}
+        <h2 class="h5 fw-bold"><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Pedido retido: falta estoque</h2>
+        <p class="mb-2">O prazo de envio no marketplace continua correndo.</p>
+        <ul class="mb-3">{% for f in falta.faltas %}<li>{% if f.produto %}SKU <strong>{{ f.produto.sku }}</strong>: faltam {{ f.falta }} un. (estoque real: {{ f.produto.estoque }}){% else %}Produto excluído: faltam {{ f.falta }} un.{% endif %}</li>{% endfor %}</ul>
+        {% else %}
+        <h2 class="h5 fw-bold"><i class="bi bi-box-seam me-2"></i>Venda a cobrir com entrada de estoque</h2>
+        <p class="mb-3">Parte deste pedido está no estoque virtual. A próxima entrada do SKU cobre os pedidos mais antigos primeiro.</p>
+        {% endif %}
+        {% if rbac.pedidos_retido_decidir %}
+        <form method="post" action="{% url 'pedido_decidir' public_id=pedido.public_id %}" class="d-flex flex-wrap gap-2">
+            {% csrf_token %}
+            {% if falta.pode_atender %}<button name="acao" value="atender" class="btn btn-success">Atender com o estoque real</button>{% endif %}
+            {% if falta.pode_aceitar %}<button name="acao" value="aceitar" class="btn btn-primary">Aceitar no estoque virtual</button>{% endif %}
+            {% if falta.pode_cancelar %}<button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalCancelar">Cancelar no Hub</button>{% endif %}
+        </form>
+        {% if pedido.status == 'RETIDO' and not falta.pode_atender and not falta.pode_aceitar %}
+        <small class="text-muted d-block mt-2">Para atender, dê entrada no estoque. Para aceitar sem saldo, o estoque virtual precisa estar ligado na loja e no SKU.</small>
+        {% endif %}
+        <div class="modal fade" id="modalCancelar" tabindex="-1" aria-labelledby="modalCancelarTitulo" aria-hidden="true">
+            <div class="modal-dialog"><div class="modal-content">
+                <div class="modal-header"><h3 class="modal-title h5" id="modalCancelarTitulo">Cancelar o pedido no Hub?</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+                <div class="modal-body">As unidades reais voltam ao estoque. O marketplace <strong>não</strong> é avisado: cancele também por lá.</div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Voltar</button>
+                    <form method="post" action="{% url 'pedido_decidir' public_id=pedido.public_id %}">{% csrf_token %}<button name="acao" value="cancelar" class="btn btn-danger">Cancelar no Hub</button></form>
+                </div>
+            </div></div>
         </div>
+        {% endif %}
     </div>
+</div>
 {% endif %}
 
 <div class="row g-4">
@@ -47,11 +76,15 @@
                             <tr>
                                 <td>
                                     <div class="fw-bold">{{ item.titulo_anuncio|default:"Item do Marketplace" }}</div>
+                                    {% include 'includes/codigo.html' with de=item %}
                                     {% if item.produto %}
                                         <small class="text-primary font-monospace"><a href="{% url 'produto_detail' public_id=item.produto.public_id %}" class="text-decoration-none">SKU: {{ item.produto.sku }} ({{ item.produto.nome }})</a></small>
                                     {% else %}
                                         <small class="text-danger font-monospace">Produto local não vinculado</small>
                                     {% endif %}
+                                    {% for b in item.baixas.all %}
+                                    <div class="small text-muted">{{ b.produto.sku|default:"Produto excluído" }}: {{ b.quantidade_real }} do real{% if b.quantidade_virtual %}, <span class="text-danger">{{ b.quantidade_virtual }} no virtual</span>{% endif %}{% if b.quantidade_retida %}, <span class="text-danger">{{ b.quantidade_retida }} retida{{ b.quantidade_retida|pluralize }}</span>{% endif %} {% include 'includes/codigo.html' with de=b %}</div>
+                                    {% endfor %}
                                 </td>
                                 <td class="text-center fw-bold">{{ item.quantidade }} un.</td>
                                 <td class="text-end font-monospace">R$ {{ item.preco_unitario|floatformat:2 }}</td>
@@ -66,8 +99,8 @@
                                     {% endif %}
                                 </td>
                                 <td class="text-center">
-                                    {% if item.ruptura_estoque %}
-                                        <span class="badge bg-danger">Ruptura</span>
+                                    {% if pedido.status == 'CANCELADO' %}
+                                        <span class="badge bg-secondary">Cancelado</span>
                                     {% elif item.estoque_baixado %}
                                         <span class="badge bg-success">Baixado</span>
                                     {% else %}
@@ -93,7 +126,7 @@
                     <li class="mb-2"><strong>Canal:</strong> <span class="badge bg-warning text-dark">{{ pedido.get_canal_origem_display }}</span></li>
                     <li class="mb-2"><strong>Nº do Pedido:</strong> <span class="font-monospace fw-bold">#{{ pedido.pedido_id_externo }}</span></li>
                     <li class="mb-2"><strong>Comprador:</strong> {{ pedido.comprador_nome|default:"Comprador Marketplace" }}</li>
-                    <li class="mb-2"><strong>Status no Hub:</strong> <span class="badge bg-success">{{ pedido.get_status_display }}</span></li>
+                    <li class="mb-2"><strong>Status no Hub:</strong> <span class="badge {% if pedido.status == 'RETIDO' %}bg-warning text-dark{% elif pedido.status == 'CANCELADO' %}bg-secondary{% else %}bg-success{% endif %}">{{ pedido.get_status_display }}</span></li>
                     <li class="mb-2"><strong>Valor do Frete:</strong> <span class="font-monospace">R$ {{ pedido.valor_frete|floatformat:2 }}</span></li>
                     <li class="mb-3">
                         <strong>Valor Total:</strong>

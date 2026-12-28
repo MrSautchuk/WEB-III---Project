@@ -42,7 +42,7 @@ Todas as mensagens de commit devem seguir o padrão **Conventional Commits**:
 - **`style`**: formatação de código (espaçamento, vírgulas) sem alteração de lógica.
 - **`refactor`**: refatoração de código sem alteração no comportamento funcional.
 - **`test`**: criação, expansão ou ajuste de testes automatizados.
-- **`chore`**: manutenção de build, dependências (`requirements.txt`), linters ou CI.
+- **`chore`**: manutenção de build, dependências (`requirements.txt` e `requirements.dev.txt`), linters ou CI.
 
 ### Exemplos Válidos:
 ```text
@@ -158,6 +158,6 @@ Uma User Story só poderá transitar para o status **Done** no Taiga quando cump
 - [ ] 100% dos testes da suíte passando sem quebra ou regressão.
 - [ ] Cobertura de código testada e superior à régua mínima estipulada pela disciplina (>= 40%).
 - [ ] Revisão de código concluída por pelo menos um colega de equipe.
-- [ ] Documentação correspondente atualizada nos arquivos de governança ou na pasta `docs/`.
+- [ ] Documentação correspondente atualizada nos arquivos de governança ou na pasta `idd_v3.4/projeto/`.
 - [ ] Ausência de segredos ou vulnerabilidades reportadas pelas ferramentas de auditoria.
 - [ ] Card e tarefas associadas devidamente fechadas no Taiga.

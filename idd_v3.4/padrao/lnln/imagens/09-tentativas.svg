@@ -1,0 +1,30 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 960 302' width='960' height='302' role='img' aria-labelledby='t'>
+<title id='t'>Palpites para cair no registro de outra pessoa</title>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<text x='40.0' y='38.0' font-size='20' fill='#191919' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Palpites para cair no registro de outra pessoa</text>
+<text x='40.0' y='62.0' font-size='13' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Com 1 milhão de registros. O atacante conhece o formato, o tipo e o cálculo do verificador. A autorização continua obrigatória.</text>
+<line x1='240.0' y1='92.0' x2='240.0' y2='244.0' stroke='#c2c2c2' stroke-width='1' />
+<text x='240.0' y='262.0' font-size='11' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1</text>
+<line x1='345.0' y1='92.0' x2='345.0' y2='244.0' stroke='#e7e7e7' stroke-width='1' />
+<text x='345.0' y='262.0' font-size='11' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1 milhão</text>
+<line x1='450.0' y1='92.0' x2='450.0' y2='244.0' stroke='#e7e7e7' stroke-width='1' />
+<text x='450.0' y='262.0' font-size='11' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1 trilhão</text>
+<line x1='555.0' y1='92.0' x2='555.0' y2='244.0' stroke='#e7e7e7' stroke-width='1' />
+<text x='555.0' y='262.0' font-size='11' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>10¹⁸</text>
+<line x1='660.0' y1='92.0' x2='660.0' y2='244.0' stroke='#e7e7e7' stroke-width='1' />
+<text x='660.0' y='262.0' font-size='11' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>10²⁴</text>
+<line x1='765.0' y1='92.0' x2='765.0' y2='244.0' stroke='#e7e7e7' stroke-width='1' />
+<text x='765.0' y='262.0' font-size='11' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>10³⁰</text>
+<text x='520.0' y='284.0' font-size='12' fill='#666666' font-weight='400' text-anchor='middle' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Palpites até acertar um registro, em média (cada marca é um milhão de vezes a anterior)</text>
+<text x='228.0' y='113.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Número sequencial</text>
+<text x='248.0' y='114.0' font-size='13' fill='#191919' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1: basta somar 1</text>
+<text x='228.0' y='151.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Localizador de 6 caracteres</text>
+<path d='M240.0 138.0h54.4q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-54.4z' fill='#b8b8b8'/>
+<text x='306.4' y='152.0' font-size='13' fill='#191919' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>2.177</text>
+<text x='228.0' y='189.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>LNLN, por tipo</text>
+<path d='M240.0 176.0h139.8q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-139.8z' fill='#257de0'/>
+<text x='391.8' y='190.0' font-size='13' fill='#191919' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>164 milhões</text>
+<text x='228.0' y='227.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>UUID v4</text>
+<path d='M240.0 214.0h533.7q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-533.7z' fill='#b8b8b8'/>
+<text x='785.7' y='228.0' font-size='13' fill='#191919' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>5,3 × 10³⁰</text>
+</svg>
