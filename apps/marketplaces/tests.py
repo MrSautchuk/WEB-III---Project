@@ -7,7 +7,7 @@ from decimal import Decimal
 from unittest.mock import patch, MagicMock
 
 # Importa a classe TestCase para isolamento transacional de banco e Client para simular requisições HTTP
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 
 # Importa o modelo User nativo do Django para criação e autenticação de usuários
 from django.contrib.auth.models import User
@@ -941,6 +941,7 @@ class MarketplacesHubTestCase(TestCase):
 
 
 # Suíte de testes focada no processamento de webhooks do Mercado Livre
+@override_settings(SIMULAR_ROTAS_MOCK=True)
 class MercadoLivreWebhookTestCase(TestCase):
     # Início do bloco de docstring da suíte de webhooks
     """
@@ -1964,14 +1965,13 @@ import hmac
 import time
 import uuid
 
-# Importa override_settings para alteração de configurações do Django durante os testes
-from django.test import override_settings
 
 # Importa os utilitários de segurança criptográfica Fernet
 from apps.core.security import get_fernet_instance, EncryptedTextField
 
 
 # Suíte de testes para validação da camada de criptografia Fernet, modo híbrido e rotas segmentadas por UUID
+@override_settings(SIMULAR_ROTAS_MOCK=True)
 class MarketplaceSecurityFernetAndWebhookUUIDTestCase(TestCase):
     # Início do bloco de docstring descritivo da suíte de segurança
     """
@@ -2234,6 +2234,7 @@ class MarketplaceSecurityFernetAndWebhookUUIDTestCase(TestCase):
 
 
 # Suíte de testes para resolução de esquema HTTPS sob proxies reversos e túneis como ngrok
+@override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1', 'tunel.exemplo.com'])
 class ProxyReverseAndNgrokHttpsUrlTestCase(TestCase):
     # Início do bloco de docstring descritivo da classe
     """
@@ -2283,10 +2284,10 @@ class ProxyReverseAndNgrokHttpsUrlTestCase(TestCase):
         self.assertEqual(get_effective_scheme(req_local), 'http')
         self.assertEqual(get_base_url(req_local), 'http://127.0.0.1:8000')
 
-        req_externo_sem_ssl = rf.get('/marketplaces/contas/nova/', HTTP_HOST='material-playing-outshoot.ngrok-free.dev')
+        req_externo_sem_ssl = rf.get('/marketplaces/contas/nova/', HTTP_HOST='tunel.exemplo.com')
         self.assertFalse(req_externo_sem_ssl.is_secure())
         self.assertEqual(get_effective_scheme(req_externo_sem_ssl), 'http')
-        self.assertEqual(get_base_url(req_externo_sem_ssl), 'http://material-playing-outshoot.ngrok-free.dev')
+        self.assertEqual(get_base_url(req_externo_sem_ssl), 'http://tunel.exemplo.com')
 
         # 2. Com HTTPS nativo (secure=True) -> retorna 'https'
         req_local_ssl = rf.get('/marketplaces/contas/nova/', HTTP_HOST='localhost:8000', secure=True)
@@ -2297,12 +2298,12 @@ class ProxyReverseAndNgrokHttpsUrlTestCase(TestCase):
         # 3. Com HTTPS via proxy/túnel (HTTP_X_FORWARDED_PROTO='https') -> reconhecido por request.is_secure()
         req_ngrok_proto = rf.get(
             '/marketplaces/contas/nova/',
-            HTTP_HOST='material-playing-outshoot.ngrok-free.dev',
+            HTTP_HOST='tunel.exemplo.com',
             HTTP_X_FORWARDED_PROTO='https'
         )
         self.assertTrue(req_ngrok_proto.is_secure())
         self.assertEqual(get_effective_scheme(req_ngrok_proto), 'https')
-        self.assertEqual(get_base_url(req_ngrok_proto), 'https://material-playing-outshoot.ngrok-free.dev')
+        self.assertEqual(get_base_url(req_ngrok_proto), 'https://tunel.exemplo.com')
 
     # Valida que o formulário de contas emite URLs com https:// sob túnel ngrok
     def test_conta_form_view_renders_https_under_ngrok(self):
@@ -2312,7 +2313,7 @@ class ProxyReverseAndNgrokHttpsUrlTestCase(TestCase):
 
         response = self.client.get(
             url,
-            HTTP_HOST='material-playing-outshoot.ngrok-free.dev',
+            HTTP_HOST='tunel.exemplo.com',
             HTTP_X_FORWARDED_PROTO='https'
         )
         self.assertEqual(response.status_code, 200)
@@ -2322,18 +2323,18 @@ class ProxyReverseAndNgrokHttpsUrlTestCase(TestCase):
         callback_url = response.context['callback_url']
         webhook_url = response.context['webhook_url_individual']
 
-        self.assertEqual(base_url, "https://material-playing-outshoot.ngrok-free.dev")
-        self.assertEqual(callback_url, "https://material-playing-outshoot.ngrok-free.dev/marketplaces/mercadolivre/callback/")
+        self.assertEqual(base_url, "https://tunel.exemplo.com")
+        self.assertEqual(callback_url, "https://tunel.exemplo.com/marketplaces/mercadolivre/callback/")
         self.assertEqual(
             webhook_url,
-            f"https://material-playing-outshoot.ngrok-free.dev/api/v1/webhooks/mercadolivre/{self.conta.webhook_uuid}/"
+            f"https://tunel.exemplo.com/api/v1/webhooks/mercadolivre/{self.conta.webhook_uuid}/"
         )
 
         # HTML
         content = response.content.decode('utf-8')
-        self.assertIn("https://material-playing-outshoot.ngrok-free.dev/marketplaces/mercadolivre/callback/", content)
-        self.assertIn(f"https://material-playing-outshoot.ngrok-free.dev/api/v1/webhooks/mercadolivre/{self.conta.webhook_uuid}/", content)
-        self.assertNotIn("http://material-playing-outshoot.ngrok-free.dev", content)
+        self.assertIn("https://tunel.exemplo.com/marketplaces/mercadolivre/callback/", content)
+        self.assertIn(f"https://tunel.exemplo.com/api/v1/webhooks/mercadolivre/{self.conta.webhook_uuid}/", content)
+        self.assertNotIn("http://tunel.exemplo.com", content)
 
     # Valida emissão de http:// quando o tráfego não contiver indicação de SSL
     def test_conta_form_view_renders_http_without_https(self):
@@ -2357,11 +2358,11 @@ class ProxyReverseAndNgrokHttpsUrlTestCase(TestCase):
         from apps.marketplaces.connectors.mercadolivre import MercadoLivreConnector
         rf = RequestFactory()
 
-        req_ngrok = rf.get('/marketplaces/contas/1/conectar-meli/', HTTP_HOST='material-playing-outshoot.ngrok-free.dev', HTTP_X_FORWARDED_PROTO='https')
+        req_ngrok = rf.get('/marketplaces/contas/1/conectar-meli/', HTTP_HOST='tunel.exemplo.com', HTTP_X_FORWARDED_PROTO='https')
         connector = MercadoLivreConnector(conta=self.conta)
         auth_url = connector.get_authorization_url(state="test_state_123", request=req_ngrok)
 
-        self.assertIn("redirect_uri=https%3A%2F%2Fmaterial-playing-outshoot.ngrok-free.dev%2Fmarketplaces%2Fmercadolivre%2Fcallback%2F", auth_url)
+        self.assertIn("redirect_uri=https%3A%2F%2Ftunel.exemplo.com%2Fmarketplaces%2Fmercadolivre%2Fcallback%2F", auth_url)
 
 
 class LogAuditoriaListViewTestCase(TestCase):

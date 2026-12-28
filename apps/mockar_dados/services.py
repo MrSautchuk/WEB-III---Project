@@ -137,7 +137,7 @@ def is_simular_rotas_mock_ativo(request=None) -> bool:
     """
     O QUE FAZ: Verifica se a feature flag SIMULAR_ROTAS_MOCK está habilitada.
     POR QUE FAZ: Controla se as ações em contas mockadas retornam sucesso simulado (HTTP 200) ou recusa (HTTP 401).
-    PRIORIDADE: request.session['SIMULAR_ROTAS_MOCK'] > settings.SIMULAR_ROTAS_MOCK > True.
+    PRIORIDADE: request.session['SIMULAR_ROTAS_MOCK'] > settings.SIMULAR_ROTAS_MOCK > False.
     """
     # Fim da docstring informativa
 
@@ -149,8 +149,8 @@ def is_simular_rotas_mock_ativo(request=None) -> bool:
         val = request.session.get('SIMULAR_ROTAS_MOCK')
         if val is not None:
             return bool(val)
-    # Precedência secundária: configuração estática do projeto Django (padrão True)
-    return getattr(settings, 'SIMULAR_ROTAS_MOCK', True)
+    # Precedência secundária: configuração estática do projeto Django (desligada quando não declarada)
+    return getattr(settings, 'SIMULAR_ROTAS_MOCK', False)
 
 
 # Função para alternar o estado booleano da feature flag de simulação mock na sessão do operador

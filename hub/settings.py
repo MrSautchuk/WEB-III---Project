@@ -88,8 +88,8 @@ LOGIN_DEBUG_PASSWORD = env.str('LOGIN_DEBUG_PASSWORD', default='')
 LOGIN_DEBUG_EMAIL = env.str('LOGIN_DEBUG_EMAIL', default='devmaster@hub.local')
 
 # Lê ALLOWED_HOSTS como lista separada por vírgulas do .env (ex: 127.0.0.1,localhost)
-# Define quais domínios e IPs têm autorização para se comunicar com esta instância Django, incluindo túneis ngrok
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['127.0.0.1', 'localhost', 'testserver', 'material-playing-outshoot.ngrok-free.dev', '.ngrok-free.dev'])
+# Define quais domínios e IPs têm autorização para se comunicar com esta instância Django; túnel (ngrok) se declara no .env
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['127.0.0.1', 'localhost', 'testserver'])
 
 # Trava: DEBUG=True mostra código e configurações a quem acessa, então só vale para endereços desta máquina
 _HOSTS_LOCAIS = {'localhost', '127.0.0.1', '[::1]', '::1', 'testserver'}
@@ -241,6 +241,12 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     # Camada que associa a instância de usuário logado ao objeto da requisição (request.user)
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Cabeçalhos complementares de segurança e CSP com nonce (cabeçalho de segurança.md).
+    # Antes das camadas que respondem sozinhas (limite, sessão expirada, 2FA), para valer também nessas respostas
+    'apps.core.middleware.CabecalhosSegurancaMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
+    # Camada que insere cabeçalhos X-Frame-Options para impedir exibição indevida da página em iframes
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # Toda rota exige login; a pública declara @login_not_required e entra em apps/core/test_rotas.py
     'apps.core.erros.LoginObrigatorioMiddleware',
     # Limite de requisições por rota (LIMITES_ROTAS); depois do usuário, porque a chave pode ser ele
@@ -249,11 +255,6 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     # Expiração do login, 2FA e troca obrigatória de senha; depois de sessão, usuário e mensagens
     'apps.accounts.middleware.SessaoSeguraMiddleware',
-    # Cabeçalhos complementares de segurança e CSP com nonce (cabeçalho de segurança.md)
-    'apps.core.middleware.CabecalhosSegurancaMiddleware',
-    'django.middleware.csp.ContentSecurityPolicyMiddleware',
-    # Camada que insere cabeçalhos X-Frame-Options para impedir exibição indevida da página em iframes
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # Responde 429 quando o login é barrado por excesso de tentativas
     'apps.core.ratelimit.LimiteLoginMiddleware',
 ]
@@ -585,7 +586,7 @@ elif DEBUG or IS_TESTING:
 # Divisor de seção para chaveamento do ambiente de mock contra APIs externas
 
 # Converte o valor da variável de ambiente para booleano, definindo se as requisições chamarão mocks ou APIs reais
-SIMULAR_ROTAS_MOCK = os.getenv("SIMULAR_ROTAS_MOCK", "True").lower() in ("true", "1", "yes")
+SIMULAR_ROTAS_MOCK = env.bool('SIMULAR_ROTAS_MOCK', default=False)
 
 # ==============================================================================
 # DJANGO REST FRAMEWORK & SIMPLE JWT (US-28)
