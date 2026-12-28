@@ -137,6 +137,17 @@ class WebhookMercadoLivreView(View):
         if conta and not loja:
             loja = conta.loja
 
+        # Uma loja só recebe aviso da própria conta
+        if conta and conta.loja_id != loja.pk:
+            conta = None
+
+        # Sem assinatura válida, o conteúdo é descartado e o pedido é confirmado na API do Mercado Livre
+        if not webhook_assinado(request, 'mercadolivre', conta):
+            if not conta:       # sem vendedor, o serviço descarta o aviso com a mesma resposta de quem tem conta
+                payload['user_id'] = ''
+            status_code, resposta = MercadoLivreWebhookService.processar_notificacao(payload, conta=conta)
+            return JsonResponse(resposta, status=status_code)
+
         # Eliminação do Fallback Arbitrário (US #14 / CWE-306):
         # A loja DEVE ser identificada exclusivamente via slug da URL ou conta vinculada.
         if not loja:
@@ -144,17 +155,6 @@ class WebhookMercadoLivreView(View):
                 'status': 'error',
                 'reason': 'Inquilino não identificado. O slug da loja ou seller_id é estritamente obrigatório.'
             }, status=404)
-
-        # Uma loja só recebe aviso da própria conta
-        if conta and conta.loja_id != loja.pk:
-            conta = None
-
-        # Sem assinatura válida, o conteúdo é descartado e o pedido é confirmado na API do Mercado Livre
-        if not webhook_assinado(request, 'mercadolivre', conta):
-            if not conta:
-                return JsonResponse({'status': 'error', 'reason': 'Assinatura ausente ou inválida.'}, status=401)
-            status_code, resposta = MercadoLivreWebhookService.processar_notificacao(payload, conta=conta)
-            return JsonResponse(resposta, status=status_code)
 
         # Grava registro de telemetria técnica auditando a recepção da notificação bruta
         LogSincronizacao.objects.create(
