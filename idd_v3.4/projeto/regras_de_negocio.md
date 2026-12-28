@@ -195,7 +195,7 @@ A baixa ocorre sob `transaction.atomic()` com `select_for_update()`, pela mesma 
 
 **Para que serve**
 
-O virtual cobre só o intervalo entre o real chegar a 0 e o canal encerrar as vendas. Ao zerar, o Hub envia 0 aos canais; o virtual nunca é publicado nem reabre a venda. As vendas que escaparem nesse intervalo **entram todas**, sem limite de quantidade, se o SKU estiver ativado.
+O virtual cobre só o intervalo entre o real chegar a 0 e o canal encerrar as vendas. Ao zerar, o Hub pede ao canal o saldo 0 e só considera enviado o que ele confirmar (§7.3); o virtual nunca é publicado nem reabre a venda. As vendas que escaparem nesse intervalo **entram todas**, sem limite de quantidade, se o SKU estiver ativado.
 
 **Ativação**
 
@@ -241,7 +241,18 @@ A entrada não libera pedidos retidos sozinha: o seller escolhe atender.
 
 ### 7.3. Broadcast Multi-Canal (RF-08)
 
-Após a baixa local, o Hub dispara imediatamente a atualização do saldo remanescente para os demais marketplaces integrados àquele produto, evitando furos de estoque. No MVP, com apenas o Mercado Livre ativo, este passo é preparado arquiteturalmente, mas só terá efeito prático quando um segundo canal for integrado (backlog).
+Depois que a venda é gravada, o Hub envia o saldo novo a todos os anúncios do produto, inclusive ao que vendeu (ADR 028):
+
+1. **Só conta como enviado o que o canal confirmar.** Até lá, o anúncio fica pendente.
+2. **Se falhar, o Hub tenta de novo** após 1, 2, 5, 15, 30 e 60 minutos e, depois, a cada hora. Isso exige o comando `reenviar_estoque` agendado no servidor.
+3. **O seller é avisado no topo da tela**, com o nome do canal, em **qualquer marketplace**. A tela "Estoque a confirmar" mostra o motivo e permite tentar na hora ou informar que o saldo já foi ajustado no canal.
+
+| Canal | Envio do estoque |
+|---|---|
+| Mercado Livre | Pela API, com confirmação e nova tentativa |
+| Shopee, Magalu e Amazon | Ainda sem integração: o Hub avisa, e a pessoa ajusta o saldo direto no canal |
+
+Enquanto o canal não confirma, ele pode continuar vendendo. Essas vendas seguem a §7.2.
 
 ---
 
@@ -255,7 +266,7 @@ A coluna **Situação no código** foi conferida em 27/12/2026, por leitura do c
 | RN-02 | Unicidade de SKU por loja: `unique_together = ['loja', 'sku']`. | Implementada (`unique_together`) |
 | RN-03 | Unicidade de perfil por usuário: um `auth.User` possui no máximo um `PerfilUsuario` ativo, com papel exclusivo entre `DEV`, `ADMIN`, `SUPERVISOR`, `USUARIO`. | Implementada (`OneToOneField`) |
 | RN-04 | Fonte única da verdade (sem ERP): nenhuma alteração de estoque/preço é aceita de fontes externas não autenticadas; toda alteração manual gera `LogAuditoria`. | A conferir: não verificado se **toda** alteração manual gera auditoria |
-| RN-05 | O estoque real nunca fica negativo, e só ele é publicado para venda. Ao zerar, o Hub encerra a venda nos canais. A venda que escapar antes disso entra como negativo no estoque virtual, se ele estiver ativo na loja e no SKU. Fora disso, o pedido fica retido até a decisão do seller. Nenhuma venda é cancelada automaticamente. Funcionamento na §7.2. | Implementada, com testes (`apps/pedidos/test_estoque_virtual.py`) e restrição no banco. Duas vendas simultâneas só são exercitadas no painel `/testes/`, fora da suíte |
+| RN-05 | O estoque real nunca fica negativo, e só ele é publicado para venda. Ao zerar, o Hub envia 0 aos canais, tenta de novo até a confirmação e avisa o seller enquanto ela não vier, em qualquer marketplace (§7.3). A venda que escapar antes disso entra como negativo no estoque virtual, se ele estiver ativo na loja e no SKU. Fora disso, o pedido fica retido até a decisão do seller. Nenhuma venda é cancelada automaticamente. Funcionamento na §7.2. | Implementada, com testes (`apps/pedidos/test_estoque_virtual.py`) e restrição no banco. Duas vendas simultâneas só são exercitadas no painel `/testes/`, fora da suíte |
 | RN-06 | Bloqueio de dados inválidos: nenhum produto é salvo/sincronizado com `preco <= 0` ou `estoque < 0`. Preço vazio significa "a definir" e impede ativar, publicar e sincronizar. | **Preço:** implementada no formulário, no model, no banco e nos conectores, com testes (`apps/catalogo/test_preco.py`). **Estoque real negativo:** barrado no formulário, na baixa e no banco (RN-05) |
 | RN-07 | Criação de Loja (tenant) é operação exclusiva do perfil `DEV`. | Implementada (`DevRequiredMixin`) |
 | RN-08 | Atribuição do papel `DEV` a um usuário é operação exclusiva de outro usuário `DEV`. | Implementada (`pode_criar_usuario`, `pode_alterar_papel`) |

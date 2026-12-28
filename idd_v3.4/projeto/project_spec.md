@@ -394,6 +394,7 @@ Regras do Doc ① §11.2: toda função de usuário tem item de menu **na aplica
 | Catálogo | Categorias | `categoria_list` | `catalogo.produto_ver` | Todos |
 | Marketplaces | Canais / Contas | `canal_list` | `marketplaces.conector_ver` | 1, 3, 4 |
 | Marketplaces | Anúncios | `anuncio_list` | `anuncios.anuncio_ver` | Todos |
+| Marketplaces | Estoque a confirmar | `anuncio_envio_list` | `marketplaces.sincronizar_manual` | 1, 3, 4 |
 | Pedidos | Pedidos | `pedido_list` | `pedidos.pedido_ver` | Todos |
 | Catálogo | Estoque Virtual (com o módulo ligado na loja) | `estoque_virtual_list` | `catalogo.estoque_virtual` | 3, 4 |
 | Precificação | Simulador Promocional | `simulador_promocional` | `financeiro.simulador_acessar` | 1, 3, 4 |
@@ -749,7 +750,7 @@ Mecanismo e contrato: Doc ① §10.6. **Sem declaração, o projeto é `single`.
 | :--- | :--- | :-: |
 | `Loja`, `RegraRBAC`, `WebhookEventLog` | Global | — |
 | `Categoria`, `Produto`, `HistoricoPreco`, `ContaMarketplace`, `PedidoVenda`, `LogAuditoria`, `LogSincronizacao`, `ConfiguracaoTaxasLoja`, `ParametroCanalMarketplace`, `ModuloLoja` | Tenant (`loja`) | ☐ |
-| `Anuncio`, `AnuncioComposicao`, `AnuncioMarketplace`, `ItemPedidoVenda` | Tenant, pelo registro pai | ☐ |
+| `Anuncio`, `AnuncioComposicao`, `AnuncioMarketplace`, `EnvioEstoque`, `ItemPedidoVenda` | Tenant, pelo registro pai | ☐ |
 | `PerfilUsuario` | Tenant; sem loja só para `DEV` | ☐ |
 
 ### 8.9. Matriz de validação de campos
@@ -819,7 +820,7 @@ Dois modos (Doc ① §16.3): **A** por e-mail, quando houver e-mail e provedor; 
 | Isenção de 2FA | Nenhuma **[PADRÃO]**. Nenhum grupo isento neste projeto |
 | Desligamento temporário | `MFA_OBRIGATORIA=False` no `.env` local, só com `DEBUG=True`; homologação e produção sempre com 2FA **[PADRÃO]** (Doc ① §16.5, item 2) |
 | Implementação da 2FA | Módulo próprio `accounts/totp.py` (TOTP, RFC 6238) **[PADRÃO]**. Outra só por ADR, cumprindo segredo cifrado e códigos só em hash (teste 24 com varredura do banco); `django-two-factor-auth` não é aceito como vem (Doc ① §16.5, item 9) |
-| QR code da 2FA | Por enquanto, só a chave em texto e o link para o aplicativo; o `segno` depende de decisão do responsável |
+| QR code da 2FA | Módulo próprio `accounts/qr.py` (SVG), com a chave em texto e o link para o aplicativo **[PADRÃO]** |
 
 ### 9.4. Integrações e webhooks
 

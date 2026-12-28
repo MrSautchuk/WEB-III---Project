@@ -14,12 +14,11 @@
 
 ### 1.1. Ao iniciar uma sessão
 
-1. Ler, nesta ordem:
+1. Ler **este arquivo primeiro**, inclusive em projeto novo. Sem a entrada #001 no §6, criá-la antes de qualquer outra alteração. Depois, nesta ordem:
    - `agent_instructions_django.md` e `cabeçalho de segurança.md` (em `padrao/`);
    - `project_spec.md` e `regras_de_negocio.md`;
    - `projeto/design/readme.md` (índice de ADRs);
-   - os `README.md` das apps afetadas;
-   - **este arquivo**.
+   - os `README.md` das apps afetadas.
 2. Partir do **§2 Ponto de Partida Atual** e da **entrada mais recente do §6**.
 3. Não reabrir decisões sem motivo explícito do responsável. Elas estão no **§3** e em `projeto/design/`.
 4. Conferir com o repositório (`git status`, `git log --oneline -5`, branch atual). Se houver divergência, **prevalece o repositório**: registrar a divergência numa entrada nova antes de seguir.
@@ -58,14 +57,14 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #017 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #018 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 408 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 431 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Não medida |
-| Decisões pendentes do responsável | Aprovar a proposta DT-06; incluir ou não o `segno` (QR code da 2FA); provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
+| Decisões pendentes do responsável | Aprovar a proposta DT-06; provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
 | Próximo passo recomendado | Receber o cancelamento feito no marketplace e devolver as unidades (RN-05) |
 | Recomendação opcional, fora do v3.4 | CI reprovar também por linter, auditoria de pacotes e cobertura; decidir com a equipe |
 
@@ -223,7 +222,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | 9 | Validação Front × Back, `static/js/validacao.js` e helper de paridade | Doc ① §15.2, §15.8 | ☐ | |
 | 10 | Limites de entrada (`apps/core/limites.py`, *system check* `core.E002`) e `ler_zip_seguro` | Doc ① §15.4, §15.5 | ☑ Sem envio de arquivos, `ler_zip_seguro` não se aplica | #011 |
 | 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | ☑ | #010, #015 |
-| 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | Parcial: três cores; faltam Barras e os 6 tons | |
+| 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | ☑ Quatro cores, 6 tons e tela Aparência (ADR 024) | #012 |
 | 13 | `TENANCY_MODE` declarado; ADR se não for `single`; **nível da matriz RBAC** declarado (de sistema, só o Desenvolvedor altera) | Doc ① §10.6, §17.6, §7.9 | ☐ | |
 | 14 | `projeto/design/` criado; teste do caderno passando | Doc ① §7.9 | ☐ | |
 | 15 | Antes do primeiro deploy público: CSP imposta, e-mail real (ou Modo A desabilitado), **A+** registrado no §2 | Anexo ①-A §8 | ☐ | |
@@ -257,6 +256,20 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #018 — Envio de estoque confirmado e QR code da 2FA
+
+- **Pedido:** tratar a falha no envio do zero ao marketplace, com nova tentativa e aviso ao seller em todos os canais (ADR 028; `regras_de_negocio.md` §7.3); 2FA sem biblioteca de terceiro.
+- **Entregue, estoque:** envio só depois de gravar a venda; "Enviado" só com a confirmação do canal; nova tentativa por `reenviar_estoque`; aviso no topo; tela "Estoque a confirmar".
+- **Corrigido, estoque:**
+  - a recusa do canal era registrada como envio;
+  - Shopee, Magalu e Amazon registravam sucesso sem enviar nada em conta real.
+- **Entregue, 2FA:** QR code no cadastro, desenhado por módulo próprio (`apps/accounts/qr.py`), sem o `segno`. A chave em texto continua na tela.
+- **Migração:** uma, em `anuncios` (tabela nova; não altera dados).
+- **Para usar:** agendar `python manage.py reenviar_estoque` a cada minuto (`README.md`).
+- **Testes:** suíte completa, 431 aprovados; migração ensaiada em cópia do banco; telas vistas no Chrome em 700, 900 e 1300 pixels. O QR da tela foi lido por um leitor independente.
+- **Pendente:** integração real de estoque, preço e publicação com Shopee, Magalu e Amazon; nesses canais, preço e publicação ainda registram sucesso simulado. Receber o cancelamento feito no marketplace.
+- **Commits:** `c27099d` (estoque), `9134de3` (2FA) e `9d34049` (instruções e módulo da 2FA).
 
 ### [2026-12-27] #017 — Estoque virtual por SKU (RN-05)
 

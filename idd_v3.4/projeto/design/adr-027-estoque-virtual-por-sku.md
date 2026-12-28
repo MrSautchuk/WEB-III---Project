@@ -42,4 +42,6 @@ O funcionamento completo está em `regras_de_negocio.md` §7.2.
 - **O Hub não avisa o marketplace:** cancelar no Hub não cancela no canal, e o cancelamento feito no canal ainda não chega ao Hub.
 - **Saldo negativo anterior** é migrado para o virtual, com o SKU ativado.
 
+- **Encerrar a venda no canal** depende do envio do saldo, tratado no ADR 028.
+
 **Commit:** `e98640a`.
