@@ -57,6 +57,7 @@ class MercadoLivreConnector(BaseMarketplaceConnector):
 
     # Timeout padrão de 10 segundos para chamadas de rede prevenindo threads presas
     TIMEOUT_SEGUNDOS = 10
+    ESTOQUE_INTEGRADO = True
 
     # Retorna a constante representativa do canal Mercado Livre
     @property

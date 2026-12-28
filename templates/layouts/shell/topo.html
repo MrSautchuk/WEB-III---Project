@@ -109,6 +109,7 @@
                         <ul class="fokus-subnav">
                             {% if rbac.marketplaces_conector_ver %}<li><a href="{% url 'canal_list' %}" data-fokus-nav="true">Canais / Contas</a></li>{% endif %}
                             {% if rbac.anuncios_anuncio_ver %}<li><a href="{% url 'anuncio_list' %}" data-fokus-nav="true">Anúncios</a></li>{% endif %}
+                            {% if rbac.marketplaces_sincronizar_manual %}<li><a href="{% url 'anuncio_envio_list' %}" data-fokus-nav="true">Estoque a confirmar</a></li>{% endif %}
                         </ul>
                     </div>
                 </li>

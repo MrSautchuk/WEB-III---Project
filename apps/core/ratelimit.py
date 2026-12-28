@@ -95,7 +95,7 @@ ESCOPO_DA_ROTA = {
     **dict.fromkeys(WEBHOOKS, 'webhook'),
     **dict.fromkeys(('mercadolivre_callback', 'mercadolivre_callback_v1', 'mercadolivre_callback_pstmn'), 'oauth'),
     **dict.fromkeys(('schema', 'swagger-ui', 'redoc', 'calcular_margem', 'simulador_promocional'), 'api'),
-    **dict.fromkeys(('produto_sincronizar_preco', 'produto_sincronizar_preco_meli', 'anuncio_sincronizar',
+    **dict.fromkeys(('produto_sincronizar_preco', 'produto_sincronizar_preco_meli', 'anuncio_sincronizar', 'anuncio_envio_resolver',
                      'anuncio_marketplace_publicar', 'conta_marketplace_testar', 'mercadolivre_autorizar',
                      'webhook_event_replay'), 'integracao'),
     **dict.fromkeys(('produto_sincronizar_lote', 'anuncio_importar', 'mockar_dados_dashboard',

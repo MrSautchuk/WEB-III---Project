@@ -145,83 +145,10 @@ def disparar_sincronizacao_anuncios_produto(sender, instance: Produto, created: 
 
             # Avalia se a alteração decorre de um pedido confirmado vindo de webhook de integração
             if motivo == 'VENDA_MARKETPLACE':
-                # Venda real originada de Webhook: NÃO deve ficar PENDENTE no modal esperando operador.
-                # Marca como ENVIADO e sincroniza a nova cota física calculada para prevenir ruptura (RN-05).
-                # Itera por cada anúncio associado ao produto vendido
-                for anc in anuncios:
-                    # Registra o preço atual do anúncio antes da nova gravação
-                    preco_ant = anc.preco_venda
-                    # Registra o saldo de cota anterior persistido no anúncio
-                    cota_ant = anc.estoque_publicado
-                    # Recalcula a nova cota física vendável com base no estoque restante no catálogo
-                    cota_nova = anc.calcular_cota_disponivel()
-
-                    # Define o status da sincronização diretamente como 'ENVIADO' (baixa automática sem fila de confirmação manual)
-                    anc.status_sincronizacao = 'ENVIADO'
-                    # Atualiza o snapshot do estoque publicado local para o novo valor calculado
-                    anc.estoque_publicado = cota_nova
-                    # Persiste os campos alterados de forma explícita otimizando a query
-                    anc.save(update_fields=['status_sincronizacao', 'estoque_publicado', 'atualizado_em'])
-
-                    # Cria um registro detalhado na trilha de histórico do ciclo de sincronização
-                    HistoricoSincronizacaoAnuncio.objects.create(
-                        # Anúncio que sofreu a baixa
-                        anuncio=anc,
-                        # Status confirmado resultante
-                        status_resultante='ENVIADO',
-                        # Preço anterior preservado
-                        preco_anterior=preco_ant,
-                        # Preço mantido idêntico
-                        preco_proposto=preco_ant,
-                        # Cota anterior antes da dedução
-                        estoque_anterior=cota_ant,
-                        # Nova cota resultante da baixa
-                        estoque_proposto=cota_nova,
-                        # Usuário ou nulo caso tenha sido acionado via webhook
-                        usuario=usuario,
-                        # Motivo padronizado do disparo
-                        motivo="Baixa automática por venda de marketplace (VENDA_MARKETPLACE)",
-                        # Data de pendência nula pois a baixa é imediata
-                        data_pendencia=None
-                    )
-
-                    # Propagação multicanal atômica imediata de cota para todos os canais/anúncios vinculados
-                    # Inicia bloco protegido para chamada de rede externa ao conector do marketplace
-                    try:
-                        # Recupera a instância do conector associado à conta do anúncio
-                        connector = anc.conta.get_connector()
-                        # Envia imediatamente a nova cota para a API externa a fim de evitar overselling
-                        connector.atualizar_estoque(anc.item_id_externo, cota_nova, usuario=usuario)
-                    # Captura eventuais falhas de comunicação com a API remota
-                    except Exception as exc:
-                        # Registra advertência de falha no envio sem abortar as demais baixas do loop
-                        logger.warning(f"Falha ao propagar cota do anúncio {anc.item_id_externo} pós-venda: {exc}")
-
-                # Também sincroniza anúncios do catálogo (AnuncioMarketplace) se houver
-                # Trata modelos de anúncios legados mantidos na app catalogo caso ainda existam
-                try:
-                    # Importa o modelo alternativo de vínculo de anúncio do catálogo
-                    from apps.catalogo.models import AnuncioMarketplace
-                    # Varre anúncios legados do catálogo vinculados diretamente a este produto
-                    for am in AnuncioMarketplace.objects.filter(produto=instance).select_related('conta_marketplace'):
-                        # Tenta atualizar o canal externo desse anúncio complementar
-                        try:
-                            # Obtém conector da conta de marketplace legada
-                            am_conn = am.conta_marketplace.get_connector()
-                            # Atualiza estoque diretamente com o saldo bruto do produto
-                            am_conn.atualizar_estoque(am.item_id_externo, instance.estoque, usuario=usuario)
-                        # Ignora silenciosamente erros no fluxo alternativo legado
-                        except Exception:
-                            pass
-                # Captura falha geral ao tentar referenciar modelos secundários
-                except Exception:
-                    pass
-
-                # Encerra a função pois o fluxo prioritário de venda de marketplace foi totalmente concluído
+                from apps.anuncios.envio_estoque import solicitar
+                solicitar(instance)
                 return
 
-            # Para alterações manuais de operadores (Ajuste Geral de Balanço ou Edição de Preço):
-            # Percorre os anúncios quando a alteração for manual (cadastro de produto, contagem de inventário, etc.)
             for anc in anuncios:
                 # Armazena o preço antes do ajuste
                 preco_ant = anc.preco_venda

@@ -267,6 +267,8 @@ class MagaluConnector(BaseMarketplaceConnector):
             return False, "Conta Magalu sem credenciais.", None
 
         # Aplica clamping obrigatório para impedir envio de saldos negativos ao canal (RN-06)
+        if not self.simulada:                                # sem integração real, nada foi enviado: não fingir sucesso
+            return False, "O Hub ainda não envia estoque para Magalu. Ajuste direto no canal.", None
         quantidade = max(0, int(novo_estoque))
 
         # Registra telemetria de atualização de estoque

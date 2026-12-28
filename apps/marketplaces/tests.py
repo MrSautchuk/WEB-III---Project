@@ -188,6 +188,12 @@ class MarketplacesHubTestCase(TestCase):
             loja=self.loja, canal=CanalMarketplaceEnum.MAGALU, apelido_conta="Magalu Loja", access_token="MAG_TOKEN"
         )
         conn_mag = get_connector_for_conta(conta_magalu)
+        # Conta real sem integração de estoque: não pode fingir sucesso (ADR-028)
+        suc_mag, msg_mag, log_mag = conn_mag.atualizar_estoque("SKU_MAG_1", 10)
+        self.assertFalse(suc_mag)
+        self.assertIsNone(log_mag)
+        self.assertIn("Ajuste direto no canal", msg_mag)
+        conta_magalu.is_mock = True
         suc_mag, _, log_mag = conn_mag.atualizar_estoque("SKU_MAG_1", 10)
         self.assertTrue(suc_mag)
         self.assertEqual(log_mag.canal, CanalMarketplaceEnum.MAGALU)
@@ -1295,7 +1301,8 @@ class MercadoLivreWebhookTestCase(TestCase):
         }
 
         # Dispara o webhook
-        res = post_assinado(self.client, self.url, payload)
+        with self.captureOnCommitCallbacks(execute=True):    # o envio ao canal sai depois de gravar a venda
+            res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1383,7 +1390,8 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = post_assinado(self.client, self.url, payload)
+        with self.captureOnCommitCallbacks(execute=True):    # o envio ao canal sai depois de gravar a venda
+            res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
 
         # Verifica produto_detail: anúncio NÃO deve constar como pendente no modal

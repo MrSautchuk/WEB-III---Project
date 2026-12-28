@@ -20,7 +20,7 @@ from apps.marketplaces.models import ContaMarketplace, LogAuditoria
 from apps.marketplaces.enums import CanalMarketplaceEnum, EventoAuditoriaEnum
 
 # Importa a fábrica (Factory) responsável por instanciar o conector HTTP do respectivo canal
-from apps.marketplaces.connectors.factory import get_connector_for_conta
+from apps.anuncios.envio_estoque import solicitar
 
 # Importa funções auxiliares de conversão segura para Decimal e Inteiro prevenindo falhas por dados nulos ou inválidos
 from apps.marketplaces.utils import safe_decimal, safe_int
@@ -228,14 +228,9 @@ class ProcessamentoPedidoService:
             if item.produto_id is None:
                 item.produto, item.estoque_anterior, item.estoque_posterior = produto, anterior, produto.estoque
             item.ruptura_estoque = item.ruptura_estoque or bool(baixa.virtual or baixa.retida)
-            if produto.estoque == anterior:                  # nada saiu do real, mas o canal vendeu: reenvia o saldo certo
-                cls.propagar_estoque_multicanal(produto)
+            solicitar(produto, anuncio)                      # sempre: mesmo sem mudar o real, o canal vendeu e precisa do saldo certo
         item.estoque_baixado = not item.baixas.filter(quantidade_retida__gt=0).exists()
         item.save()
-        if anuncio:
-            anuncio.estoque_publicado = anuncio.calcular_cota_disponivel() if anuncio.itens_composicao.exists() else item.produto.estoque
-            anuncio.status_sincronizacao = 'ENVIADO'
-            anuncio.save(update_fields=['estoque_publicado', 'status_sincronizacao', 'atualizado_em'])
 
     @staticmethod
     def _auditar_baixa(pedido, produto, anterior, pedida, baixa) -> None:
@@ -253,24 +248,3 @@ class ProcessamentoPedidoService:
                 loja=pedido.loja, evento=EventoAuditoriaEnum.PEDIDO_RETIDO,
                 detalhes=(f"O pedido #{pedido.pedido_id_externo} ficou retido: faltam {baixa.retida} un. do SKU '{produto.sku}' "
                           f"e o estoque virtual não cobre. Aguarda a decisão do seller."))
-
-    # Método de classe responsável por broadcast do saldo de estoque para outros marketplaces
-    @classmethod
-    def propagar_estoque_multicanal(cls, produto: Produto, canal_origem: Optional[str] = None):
-        # Início da docstring descritiva do método de broadcast
-        """
-        O QUE FAZ: Envia o saldo atualizado do produto para todas as contas e canais vinculados aos anúncios do produto.
-        POR QUE FAZ: Mantém a paridade de estoque em tempo real em todas as plataformas onde o lojista opera (Mercado Livre, Shopee, Magalu).
-        """
-        # Fim da docstring explicativa
-
-        from apps.anuncios.models import Anuncio
-        envios = [(a.conta_marketplace, a.item_id_externo, produto.estoque)
-                  for a in produto.anuncios.select_related('conta_marketplace')]
-        envios += [(a.conta, a.item_id_externo, a.calcular_cota_disponivel())
-                   for a in Anuncio.objects.filter(composicoes__produto=produto).select_related('conta').distinct()]
-        for conta, item_id, saldo in envios:
-            try:
-                get_connector_for_conta(conta).atualizar_estoque(item_id, saldo)
-            except Exception:
-                logger.warning('Falha ao enviar o estoque do anúncio %s', item_id, exc_info=True)

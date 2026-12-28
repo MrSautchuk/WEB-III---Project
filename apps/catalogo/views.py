@@ -64,6 +64,7 @@ from apps.marketplaces.enums import EventoAuditoriaEnum, StatusSincronizacaoEnum
 
 # Importa a fábrica responsável por instanciar o conector correto com base na conta
 from apps.marketplaces.connectors.factory import get_connector_for_conta
+from apps.anuncios import envio_estoque
 
 # Importa os modelos de dados centrais do domínio de catálogo
 from .estoque import definir_saldo
@@ -1097,7 +1098,10 @@ class ProdutoSincronizarPrecoView(LoginRequiredMixin, ModuloRequeridoMixin, Sync
             motivo_desc = f"Sincronização enviada ao canal {canal} (SKU: {sku}, ID: {anuncio.item_id_externo})"
             connector = get_connector_for_conta(conta)
             sucesso_p, msg_p, log_p = connector.atualizar_preco(anuncio.item_id_externo, produto.preco, usuario=request.user)
+            antes = envio_estoque.pendencia(conta.pk, anuncio.item_id_externo)
             sucesso_e, msg_e, log_e = connector.atualizar_estoque(anuncio.item_id_externo, produto.estoque, usuario=request.user)
+            if sucesso_e:
+                envio_estoque.quitar(antes, produto.estoque)
             if sucesso_p and sucesso_e:
                 sucessos += 1
                 anuncio.preco_sincronizado = produto.preco

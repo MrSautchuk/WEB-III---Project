@@ -267,6 +267,8 @@ class ShopeeConnector(BaseMarketplaceConnector):
             return False, "Conta Shopee sem credenciais.", None
 
         # Aplica clamping matemático para impedir envio de saldos negativos ao canal (RN-06)
+        if not self.simulada:                                # sem integração real, nada foi enviado: não fingir sucesso
+            return False, "O Hub ainda não envia estoque para Shopee. Ajuste direto no canal.", None
         quantidade = max(0, int(novo_estoque))
 
         # Registra telemetria técnica de atualização de estoque

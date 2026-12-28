@@ -17,7 +17,7 @@ from django.urls.converters import UUIDConverter
 
 from apps.accounts.models import RegraRBAC
 from apps.accounts.rbac import MAPA_FUNCIONALIDADES
-from apps.anuncios.models import Anuncio, AnuncioComposicao
+from apps.anuncios.models import Anuncio, AnuncioComposicao, EnvioEstoque
 from apps.catalogo.models import AnuncioMarketplace, Categoria, Produto
 from apps.core.testes_apoio import entrar
 from apps.financeiro.models import ConfiguracaoTaxasLoja, ParametroCanalMarketplace
@@ -127,6 +127,7 @@ class BaseDuasLojas(TestCase):
         d['taxas'] = ConfiguracaoTaxasLoja.objects.get_or_create(loja=loja)[0]
         d['parametro'] = ParametroCanalMarketplace.objects.filter(loja=loja).first() or (
             ParametroCanalMarketplace.objects.create(loja=loja, marketplace='mercadolivre_classico'))
+        d['envio'] = EnvioEstoque.objects.create(conta=d['conta'], item_id_externo=f'ENV-{marca}', produto=d['produto'], tentativas=1)
         d['evento'] = WebhookEventLog.objects.create(topic='orders_v2', resource=f'/orders/{marca}', user_id=cnpj)
         return d
 
@@ -165,7 +166,7 @@ class SeparacaoEntreLojasTests(BaseDuasLojas):
         'anuncio_marketplace_delete': 'vinculo',
         'categoria_update': 'categoria', 'categoria_delete': 'categoria',
         'anuncio_detail': 'anuncio', 'anuncio_update': 'anuncio', 'anuncio_composicao_add': 'anuncio',
-        'anuncio_sincronizar': 'anuncio', 'anuncio_toggle_ignorar': 'anuncio',
+        'anuncio_sincronizar': 'anuncio', 'anuncio_envio_resolver': 'envio', 'anuncio_toggle_ignorar': 'anuncio',
         'anuncio_composicao_delete': 'item', 'anuncio_composicao_delete_legacy': 'item',
         'pedido_detail': 'pedido', 'pedido_decidir': 'pedido', 'estoque_virtual_salvar': 'produto', 'taxas_loja_update': 'taxas', 'parametro_canal_update': 'parametro',
     }
@@ -219,7 +220,7 @@ class SeparacaoEntreLojasTests(BaseDuasLojas):
     def test_listagens_mostram_os_proprios_dados(self):
         """Garante que o teste anterior não passa por tela vazia."""
         entrar(self.client, self.a['ADMIN'].usuario)
-        for rota in ('produto_list', 'categoria_list', 'anuncio_list', 'pedido_list', 'canal_list', 'estoque_virtual_list'):
+        for rota in ('produto_list', 'categoria_list', 'anuncio_list', 'pedido_list', 'canal_list', 'estoque_virtual_list', 'anuncio_envio_list'):
             self.assertContains(self.client.get(reverse(rota)), 'PROPRIO')
         self.assertContains(self.client.get(reverse('usuario_list')), 'proprio-supervisor')
 

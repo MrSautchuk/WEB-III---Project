@@ -1,6 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo nativo json para serialização de cargas úteis enviadas nas requisições HTTP simuladas
+from unittest.mock import patch
 import json
 
 # Importa a classe Decimal para asserções e manipulação de valores financeiros exatos
@@ -442,13 +443,15 @@ class PedidosAndAtomicStockTestCase(TestCase):
         }
 
         # Processa o pedido do Combo
-        sucesso, msg, pedido = ProcessamentoPedidoService.processar_pedido_venda(
-            loja=self.loja,
-            canal=CanalMarketplaceEnum.MERCADOLIVRE,
-            pedido_id_externo="ORD-COMBO-01",
-            dados_pedido=payload,
-            conta=self.conta_ml
-        )
+        with patch("apps.marketplaces.connectors.mercadolivre.MercadoLivreConnector.atualizar_estoque", return_value=(True, "OK", None)), \
+                self.captureOnCommitCallbacks(execute=True):
+            sucesso, msg, pedido = ProcessamentoPedidoService.processar_pedido_venda(
+                loja=self.loja,
+                canal=CanalMarketplaceEnum.MERCADOLIVRE,
+                pedido_id_externo="ORD-COMBO-01",
+                dados_pedido=payload,
+                conta=self.conta_ml
+            )
 
         self.assertTrue(sucesso)
         self.assertFalse(pedido.teve_ruptura_estoque)

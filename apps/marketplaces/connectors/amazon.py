@@ -127,6 +127,8 @@ class AmazonConnector(BaseMarketplaceConnector):
             return False, "Conta Amazon sem credenciais.", None
 
         # Aplica clamping matemático para garantir que saldos negativos sejam enviados como zero (RN-06)
+        if not self.simulada:                                # sem integração real, nada foi enviado: não fingir sucesso
+            return False, "O Hub ainda não envia estoque para Amazon. Ajuste direto no canal.", None
         quantidade = max(0, int(novo_estoque))
         # Grava a telemetria do envio do feed de estoque na base
         log = LogSincronizacao.objects.create(

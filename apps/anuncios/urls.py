@@ -4,7 +4,7 @@
 from django.urls import path
 
 # Importa o módulo de views local do próprio aplicativo 'apps.anuncios'
-from . import views
+from . import views, views_envio
 
 # Lista ordenada de rotas do submódulo de anúncios (prefixadas sob '/anuncios/' pelo urls.py raiz)
 urlpatterns = [
@@ -12,6 +12,8 @@ urlpatterns = [
     path('', views.AnuncioListView.as_view(), name='anuncio_list'),
     
     # Rota para renderizar e processar o formulário de cadastro manual de novo anúncio com formset de composição
+    path('estoque-a-confirmar/', views_envio.EnvioEstoqueListView.as_view(), name='anuncio_envio_list'),
+    path('estoque-a-confirmar/<uuid:public_id>/', views_envio.EnvioEstoqueResolverView.as_view(), name='anuncio_envio_resolver'),
     path('novo/', views.AnuncioCreateView.as_view(), name='anuncio_create'),
     
     # Rota de detalhamento: exibe a ficha técnica, composição física, cota vendável e histórico de auditoria do anúncio

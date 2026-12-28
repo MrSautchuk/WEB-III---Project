@@ -550,3 +550,39 @@ class HistoricoSincronizacaoAnuncio(LNLNModel):
         # Retorna o sumário textual do log de histórico
         return f"[{self.anuncio.item_id_externo}] -> {self.get_status_resultante_display()} por {user_str}"
 
+
+class EnvioEstoque(LNLNModel):
+    """
+    O QUE FAZ: Guarda, por anúncio, o saldo que o canal precisa receber depois de uma venda e se ele confirmou (ADR-028).
+    POR QUE FAZ: Sem a confirmação, o canal segue vendendo o que acabou. A linha só se encerra com o aceite do canal ou de uma pessoa.
+    MULTI-TENANCY: Pertence à loja da conta.
+    """
+    LNLN_CLASSE = 'envio_estoque'
+    PENDENTE, MANUAL, CONFIRMADO = 'PENDENTE', 'MANUAL', 'CONFIRMADO'
+    SITUACOES = [(PENDENTE, 'Aguardando o canal'), (MANUAL, 'Ajustar no canal'), (CONFIRMADO, 'Confirmado')]
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name='ID Público (UUIDv4)')
+    conta = models.ForeignKey(ContaMarketplace, on_delete=models.CASCADE, related_name='envios_estoque', verbose_name='Conta')
+    item_id_externo = models.CharField('ID Externo do Anúncio', max_length=100)
+    produto = models.ForeignKey('catalogo.Produto', on_delete=models.CASCADE, related_name='envios_estoque', verbose_name='Produto')
+    saldo = models.PositiveIntegerField('Saldo a Publicar', default=0)
+    situacao = models.CharField('Situação', max_length=12, choices=SITUACOES, default=PENDENTE, db_index=True)
+    tentativas = models.PositiveIntegerField('Tentativas sem Sucesso', default=0)
+    ultimo_erro = models.CharField('Último Erro', max_length=255, blank=True)
+    versao = models.PositiveIntegerField(default=1, editable=False)      # muda a cada nova venda: resposta antiga não encerra
+    proxima_tentativa = models.DateTimeField('Próxima Tentativa', default=timezone.now, db_index=True)
+    enviando_ate = models.DateTimeField(null=True, editable=False)       # quem está enviando; vence sozinho se o processo cair
+    pendente_desde = models.DateTimeField('Pendente Desde', default=timezone.now)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Envio de Estoque ao Canal'
+        verbose_name_plural = 'Envios de Estoque aos Canais'
+        ordering = ['saldo', 'pendente_desde']
+        constraints = [
+            restricao_lnln('envio_estoque'),
+            models.UniqueConstraint(fields=['conta', 'item_id_externo'], name='envio_estoque_um_por_anuncio'),
+        ]
+
+    def __str__(self):
+        return f'{self.item_id_externo}: {self.saldo} un. ({self.get_situacao_display()})'

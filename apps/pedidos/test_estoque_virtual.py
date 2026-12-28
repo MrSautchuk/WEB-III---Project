@@ -32,8 +32,9 @@ class Base(BaseDuasLojas):
         Produto.objects.filter(pk=(produto or self.produto).pk).update(virtual_ativo=ativo, estoque=estoque)
 
     def vender(self, quantidade, numero='V1', item='MLB11'):
-        return ProcessamentoPedidoService.processar_pedido_venda(
-            self.loja, 'mercadolivre', numero, {'items': [{'item': {'id': item}, 'quantity': quantidade, 'unit_price': 60}]}, self.a['conta'])[2]
+        with self.captureOnCommitCallbacks(execute=True):                 # o envio ao canal só sai depois de gravar a venda
+            return ProcessamentoPedidoService.processar_pedido_venda(
+                self.loja, 'mercadolivre', numero, {'items': [{'item': {'id': item}, 'quantity': quantidade, 'unit_price': 60}]}, self.a['conta'])[2]
 
     def ajustar(self, saldo):
         return executar_ajuste_geral_estoque(self.produto.pk, self.loja, saldo, 'ENTRADA', 'nota', self.a['ADMIN'].usuario)

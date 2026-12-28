@@ -15,9 +15,9 @@ from apps.accounts.models import ContaSeguranca, PoliticaAcesso, RegraRBAC
 from apps.accounts.rbac import (
     FUNC_ACCOUNTS_MATRIZ, FUNC_ANUNCIOS_VER, FUNC_CATALOGO_CATEGORIA_GERENCIAR, FUNC_CATALOGO_PRODUTO_VER, FUNC_CORE_AUDITORIA_VER,
     FUNC_CORE_LOGS_VER, FUNC_FINANCEIRO_PARAMETROS_CANAIS, FUNC_FINANCEIRO_SIMULADOR, FUNC_FINANCEIRO_TAXAS_EDITAR,
-    FUNC_MARKETPLACES_CONECTOR_VER, FUNC_PEDIDOS_VER, FUNC_SITE_TEMA_EDITAR, tem_funcionalidade,
+    FUNC_MARKETPLACES_CONECTOR_VER, FUNC_MARKETPLACES_SINCRONIZAR, FUNC_PEDIDOS_VER, FUNC_SITE_TEMA_EDITAR, tem_funcionalidade,
 )
-from apps.anuncios.models import Anuncio, AnuncioComposicao, HistoricoSincronizacaoAnuncio
+from apps.anuncios.models import Anuncio, AnuncioComposicao, EnvioEstoque, HistoricoSincronizacaoAnuncio
 from apps.catalogo.models import AnuncioMarketplace, Categoria, HistoricoPreco, Produto
 from apps.financeiro.models import ConfiguracaoTaxasLoja, ParametroCanalMarketplace
 from apps.marketplaces.models import ContaMarketplace, LogAuditoria, LogSincronizacao, WebhookEventLog
@@ -112,6 +112,8 @@ ENTRADAS = {
     'item_pedido': Entrada(ItemPedidoVenda, 'pedidos', _tem(FUNC_PEDIDOS_VER), 'pedido__loja', _pagina('pedido_detail', 'pedido')),
     'baixa_item_pedido': Entrada(BaixaItemPedido, 'pedidos', _tem(FUNC_PEDIDOS_VER), 'item__pedido__loja',
                                  _pagina('pedido_detail', 'item.pedido')),
+    'envio_estoque': Entrada(EnvioEstoque, 'marketplaces', _tem(FUNC_MARKETPLACES_SINCRONIZAR), 'conta__loja',
+                             lambda u, o: _lista('anuncio_envio_list', registro=o.public_id)),
     'configuracao_taxas': Entrada(
         ConfiguracaoTaxasLoja, 'financeiro', _tem(FUNC_FINANCEIRO_TAXAS_EDITAR, FUNC_FINANCEIRO_SIMULADOR), 'loja', _edicao_ou_lista(
             lambda u, o: tem_funcionalidade(u, FUNC_FINANCEIRO_TAXAS_EDITAR), 'taxas_loja_update', lambda o: _lista('taxas_loja_list'))),

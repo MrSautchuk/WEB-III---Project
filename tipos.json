@@ -26,6 +26,7 @@
     {"classe": "historico_preco", "tipo": "I9"},
     {"classe": "historico_anuncio", "tipo": "J8"},
     {"classe": "evento_codigo", "tipo": "M5"},
-    {"classe": "baixa_item_pedido", "tipo": "Q1"}
+    {"classe": "baixa_item_pedido", "tipo": "Q1"},
+    {"classe": "envio_estoque", "tipo": "G6"}
   ]
 }

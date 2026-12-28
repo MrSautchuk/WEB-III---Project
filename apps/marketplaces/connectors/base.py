@@ -137,6 +137,18 @@ class BaseMarketplaceConnector(abc.ABC):
         """
         pass
 
+    # O canal recebe o estoque pela API? Só quem envia de verdade declara True; os demais viram aviso ao seller (ADR-028)
+    ESTOQUE_INTEGRADO = False
+
+    @property
+    def simulada(self) -> bool:
+        """Conta fictícia de demonstração: nela, e só nela, a resposta pode ser simulada."""
+        return bool(self.conta and self.conta.is_mock)
+
+    @property
+    def envia_estoque(self) -> bool:
+        return self.ESTOQUE_INTEGRADO or self.simulada
+
     # Método abstrato para atualização de saldo físico no marketplace aplicando clamping obrigatório de valores negativos
     @abc.abstractmethod
     def atualizar_estoque(

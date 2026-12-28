@@ -125,6 +125,24 @@ python manage.py collectstatic --noinput
 python manage.py runserver
 ```
 
+### Nova tentativa de envio de estoque
+
+Quando o canal não confirma o saldo depois de uma venda, o Hub tenta de novo por este comando. Em desenvolvimento, deixe-o aberto em outro terminal:
+
+```bash
+python manage.py reenviar_estoque --continuo
+```
+
+No servidor, agende sem `--continuo`, a cada minuto (exemplo de `crontab`, com o caminho do projeto):
+
+```
+* * * * * cd /caminho/do/projeto && .venv/bin/python manage.py reenviar_estoque
+```
+
+Sem ele, o aviso e o botão "Tentar agora" continuam funcionando, mas nada é reenviado sozinho.
+
+### Acesso
+
 Acesse a aplicação no navegador em: `http://localhost:8000/`  
 Acesse o painel administrativo em: `http://localhost:8000/admin/` (o caminho muda com `ADMIN_URL`)
 

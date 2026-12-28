@@ -25,6 +25,7 @@ from apps.marketplaces.enums import CanalMarketplaceEnum, EventoAuditoriaEnum
 from apps.catalogo.models import Produto
 
 # Importa os modelos de Anúncio e da Composição/Ficha Técnica (kits e relações multiproduto)
+from apps.anuncios import envio_estoque
 from apps.anuncios.models import Anuncio, AnuncioComposicao
 
 # Inicializa o registrador de log atribuindo a ele o namespace do módulo atual (__name__)
@@ -345,6 +346,7 @@ class AnuncioSincronizacaoService:
         # 3. Disparo via conector do marketplace
         # Recupera o conector correspondente à conta integrada
         connector = anuncio.conta.get_connector()
+        antes = envio_estoque.pendencia(anuncio.conta_id, anuncio.item_id_externo)
         # Envia a instrução de atualização de estoque para o endpoint da API externa
         sucesso, msg, log = connector.atualizar_estoque(anuncio.item_id_externo, cota_calculada, usuario=usuario)
 
@@ -354,6 +356,7 @@ class AnuncioSincronizacaoService:
             anuncio.estoque_publicado = cota_calculada
             # Persiste os campos no banco atualizando também o timestamp de modificação
             anuncio.save(update_fields=['estoque_publicado', 'atualizado_em'])
+            envio_estoque.quitar(antes, cota_calculada)
 
         # Retorna o resultado final da sincronização de estoque
         return {

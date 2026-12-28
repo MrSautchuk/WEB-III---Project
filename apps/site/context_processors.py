@@ -45,6 +45,7 @@ def _avisos_de_falta(tenant) -> List[Dict[str, Any]]:
     """Vendas sem estoque que esperam o seller (RN-05). Vêm primeiro: o prazo do marketplace continua correndo."""
     if not tenant:
         return []
+    from apps.marketplaces.enums import CanalMarketplaceEnum
     from apps.pedidos.models import PedidoVenda
     avisos = []
     retidos = PedidoVenda.objects.filter(loja=tenant, status='RETIDO').count() if tenant.tem_modulo_ativo('pedidos') else 0
@@ -52,6 +53,17 @@ def _avisos_de_falta(tenant) -> List[Dict[str, Any]]:
         avisos.append({
             'titulo': f"{retidos} pedido(s) aguardando sua decisão", 'descricao': "Vendidos sem estoque. O prazo de envio do canal continua correndo.",
             'tempo': 'Pendente', 'icone': 'bi-exclamation-triangle-fill', 'cor': 'warning', 'url': f"{reverse('pedido_list')}?ruptura=retido"})
+    if tenant.tem_modulo_ativo('marketplaces'):
+        from apps.anuncios.envio_estoque import SEM_CONFIRMACAO
+        from apps.anuncios.models import EnvioEstoque
+        presos = list(EnvioEstoque.objects.filter(SEM_CONFIRMACAO, conta__loja=tenant).values_list('conta__canal', 'saldo'))
+        if presos:
+            canais = ', '.join(sorted({str(CanalMarketplaceEnum(canal).label) for canal, _ in presos}))
+            zerados = sum(1 for _, saldo in presos if not saldo)
+            avisos.append({
+                'titulo': f"{canais}: {len(presos)} anúncio(s) sem confirmação de estoque",
+                'descricao': (f"{zerados} deles zerado(s): o canal pode continuar vendendo. " if zerados else '') + "Confira e, se preciso, ajuste direto no canal.",
+                'tempo': 'Pendente', 'icone': 'bi-broadcast', 'cor': 'warning', 'url': reverse('anuncio_envio_list')})
     negativos = tenant.produtos.filter(virtual_devido__gt=0).count() if tenant.tem_modulo_ativo('estoque_virtual') else 0
     if negativos:
         avisos.append({
@@ -182,6 +194,7 @@ def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
         reverse('loja_list'): 'tenancy.loja_ver',
         reverse('anuncio_list'): 'anuncios.anuncio_ver',
         reverse('pedido_list'): 'pedidos.pedido_ver',
+        reverse('anuncio_envio_list'): 'marketplaces.sincronizar_manual',
         reverse('estoque_virtual_list'): 'catalogo.estoque_virtual',
     }
     notificacoes = _avisos_de_falta(tenant) + notificacoes

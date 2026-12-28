@@ -19,7 +19,7 @@ from apps.accounts.rbac import (
     tem_funcionalidade,
 )
 from apps.anuncios.forms import AnuncioForm
-from apps.anuncios.models import Anuncio, AnuncioComposicao
+from apps.anuncios.models import Anuncio, AnuncioComposicao, EnvioEstoque
 from apps.catalogo.forms import PublicarAnuncioForm
 from apps.catalogo.models import AnuncioMarketplace, Categoria, Produto
 from apps.financeiro.models import ConfiguracaoTaxasLoja
@@ -61,6 +61,7 @@ class BaseMatrizTestCase(TestCase):
             conta=cls.conta, item_id_externo="A-1", titulo="Anúncio", preco_venda=Decimal("60.00"), estoque_publicado=1
         )
         cls.item = AnuncioComposicao.objects.create(anuncio=cls.anuncio, produto=cls.produto, quantidade=1)
+        cls.envio = EnvioEstoque.objects.create(conta=cls.conta, item_id_externo="A-1", produto=cls.produto, tentativas=1)
         cls.vinculo = AnuncioMarketplace.objects.create(
             produto=cls.produto, conta_marketplace=cls.conta, item_id_externo="V-1"
         )
@@ -101,7 +102,8 @@ class TelasObedecemMatrizTests(BaseMatrizTestCase):
                 ('anuncio_toggle_ignorar', anun), ('anuncio_marketplace_publicar', prod),
                 ('anuncio_marketplace_create', prod), ('anuncio_marketplace_delete', {'public_id': self.vinculo.public_id})]),
             ('marketplaces.sincronizar_manual', 'SUPERVISOR', [
-                ('produto_sincronizar_preco', prod), ('anuncio_importar', conta), ('anuncio_sincronizar', anun)]),
+                ('produto_sincronizar_preco', prod), ('anuncio_importar', conta), ('anuncio_sincronizar', anun),
+                ('anuncio_envio_list', {}), ('anuncio_envio_resolver', {'public_id': self.envio.public_id})]),
             ('marketplaces.conector_ver', 'SUPERVISOR', [('canal_list', {})]),
             ('marketplaces.conector_configurar', 'ADMIN', [
                 ('conta_marketplace_create', {}), ('conta_marketplace_update', conta), ('conta_marketplace_delete', conta),
