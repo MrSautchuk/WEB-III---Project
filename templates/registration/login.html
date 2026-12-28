@@ -147,7 +147,7 @@
             </div>
             {% endif %}
 
-            <form method="post" action="{% url 'login' %}" novalidate>
+            <form method="post" action="{% url 'login' %}">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{% url 'home' as dashboard_url %}{{ next|default:dashboard_url }}">
 

@@ -107,7 +107,7 @@
                 <i class="bi bi-sliders me-2 text-primary"></i>Configurar Conexão com Marketplace
             </div>
             <div class="card-body p-4">
-                <form method="post" novalidate id="contaMarketplaceForm">
+                <form method="post" id="contaMarketplaceForm">
                     {% csrf_token %}
 
                     {% if form.non_field_errors %}

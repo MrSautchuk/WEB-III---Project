@@ -323,7 +323,7 @@ class LimiteBuscaTests(BaseBusca):
     @override_settings(LNLN_BUSCA_MODO='observar')
     def test_modo_observar_registra_sem_bloquear(self):
         self.assertEqual({self.buscar(registro().gerar('pedido')).status_code for _ in range(8)}, {404})
-        self.assertEqual(EventoCodigo.objects.get(evento='INEXISTENTE').total, 8)
+        self.assertEqual(sum(EventoCodigo.objects.filter(evento='INEXISTENTE').values_list('total', flat=True)), 8)     # a hora pode virar no meio
 
     def test_registro_e_alerta_sem_o_codigo(self):
         alheio, falso = self.b['pedido'].codigo, registro().gerar('pedido')

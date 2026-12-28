@@ -14,6 +14,7 @@ from django.core.exceptions import ValidationError
 
 # Importa os modelos de domínio de governança: Loja (tenant), PerfilUsuario (vínculo RBAC) e ModuloLoja (feature flags)
 from apps.core.escolhas import EscolhaPorUUID
+from apps.core.validacao import LOGIN, EntradaMixin
 from .models import Loja, PerfilUsuario, ModuloLoja
 
 # Importa as enumerações de papéis de usuários (RBAC) e módulos contratáveis do sistema
@@ -24,7 +25,7 @@ from .permissions import usuario_is_dev, usuario_is_admin, pode_criar_usuario, p
 
 
 # Declaração do ModelForm para cadastro, provisionamento e edição cadastral de tenants (Lojas)
-class LojaForm(forms.ModelForm):
+class LojaForm(EntradaMixin, forms.ModelForm):
     # Início do bloco de docstring que documenta a finalidade, requisitos RF-01/RN-07, permissões e papel no multi-tenancy
     """
     O QUE FAZ: Formulário de cadastro, provisionamento e edição de Lojas (Tenants).
@@ -43,7 +44,7 @@ class LojaForm(forms.ModelForm):
         fields = [
             'nome', 'slug', 'cnpj', 'inscricao_estadual',
             'telefone', 'email',
-            'cep', 'endereco', 'numero', 'complemento', 'bairro', 'cidade', 'estado', 'pais',
+            'cep', 'endereco', 'numero', 'complemento', 'bairro', 'cidade', 'estado',
             'ativo',
         ]
 
@@ -117,10 +118,6 @@ class LojaForm(forms.ModelForm):
                 'class': 'form-select'
             }),
             # Campo de país com valor padrão
-            'pais': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Brasil'
-            }),
             # Checkbox de ativação operacional do tenant
             'ativo': forms.CheckboxInput(attrs={
                 'class': 'form-check-input'
@@ -133,8 +130,6 @@ class LojaForm(forms.ModelForm):
         # Permite submissão sem slug manual para que seja preenchido no clean_slug
         self.fields['slug'].required = False
         # Torna o país opcional e preenche 'Brasil' como padrão
-        self.fields['pais'].required = False
-        self.fields['pais'].initial = 'Brasil'
 
     # Método de limpeza e sanitização do CNPJ removendo espaços em branco acidentais
     def clean_cnpj(self):
@@ -151,7 +146,7 @@ class LojaForm(forms.ModelForm):
 
 
 # Declaração do formulário para alternância direta de feature flags de módulos de uma Loja
-class LojaModulosForm(forms.Form):
+class LojaModulosForm(EntradaMixin, forms.Form):
     # Início do bloco de docstring estrutural
     """
     O QUE FAZ: Formulário para o usuário DEV ativar ou desativar os módulos do sistema para uma Loja.
@@ -211,7 +206,7 @@ class LojaModulosForm(forms.Form):
 
 
 # Declaração do formulário unificado de criação de novos usuários e vínculos RBAC
-class UsuarioCreateForm(forms.Form):
+class UsuarioCreateForm(EntradaMixin, forms.Form):
     # Início do bloco de docstring documentando as regras hierárquicas RBAC e tenant
     """
     O QUE FAZ: Formulário unificado para criação de Usuário e PerfilUsuario com controle dinâmico RBAC.
@@ -225,10 +220,13 @@ class UsuarioCreateForm(forms.Form):
     username = forms.CharField(
         label="Nome de Usuário (Login)",
         max_length=150,
+        validators=[User.username_validator],
         widget=forms.TextInput(attrs={
             'class': 'form-control',
             'placeholder': 'ex: joao.silva',
-            'autofocus': 'autofocus'
+            'autofocus': 'autofocus',
+            'pattern': LOGIN,
+            'title': 'Use só letras, números e os sinais @ . + - _, sem espaço.',
         })
     )
     # Campo opcional para primeiro nome
@@ -249,6 +247,7 @@ class UsuarioCreateForm(forms.Form):
     email = forms.EmailField(
         label="E-mail",
         required=False,
+        max_length=254,
         widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'joao@empresa.com.br'})
     )
     # Dropdown para escolha do papel hierárquico (populado dinamicamente no __init__)
@@ -283,6 +282,8 @@ class UsuarioCreateForm(forms.Form):
             self.fields['papel'].choices = PapelUsuarioEnum.choices
             self.fields['loja'].queryset = Loja.objects.filter(ativo=True).order_by('nome')
             self.fields['loja'].help_text = "Obrigatório para papéis não-DEV. Deixe vazio para escopo global DEV."
+            self.fields['loja'].widget.attrs.update({
+                'data-dispensado-se': f'papel={PapelUsuarioEnum.DEV}', 'data-mensagem': 'Escolha a loja para este papel.'})
         # Regra para usuário com perfil ADMIN: pode criar apenas subordinados na sua própria loja
         elif usuario_is_admin(self.autor):
             # Restringe papéis elegíveis a Supervisor e Usuário Comum
@@ -321,15 +322,17 @@ class UsuarioCreateForm(forms.Form):
             loja = getattr(self.autor.perfil, 'loja', None)
             cleaned_data['loja'] = loja
 
+        # Papel com loja obrigatória: avisa no próprio campo, antes de conferir a permissão
+        if papel and papel != PapelUsuarioEnum.DEV and not loja:
+            self.add_error('loja', "Escolha a loja para este papel.")
+            return cleaned_data
+
         # Checagem centralizada na matriz de permissões RBAC
         if not pode_criar_usuario(self.autor, papel, loja):
             raise ValidationError(
                 "Você não possui permissão para cadastrar este papel de usuário para a loja informada."
             )
 
-        # Exige que qualquer papel que não seja DEV tenha obrigatoriamente uma loja selecionada
-        if papel != PapelUsuarioEnum.DEV and not loja:
-            self.add_error('loja', "A seleção de uma Loja é obrigatória para este papel.")
 
         return cleaned_data
 
@@ -354,7 +357,7 @@ class UsuarioCreateForm(forms.Form):
 
 
 # Declaração do ModelForm para edição cadastral e atualização de papéis de usuários existentes
-class UsuarioUpdateForm(forms.ModelForm):
+class UsuarioUpdateForm(EntradaMixin, forms.ModelForm):
     # Início do bloco de docstring
     """
     O QUE FAZ: Formulário de edição de dados cadastrais e papel de um usuário existente.

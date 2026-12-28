@@ -48,7 +48,7 @@
             <div class="col-md-4">
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                    <input type="text" name="q" value="{{ termo_busca }}" class="form-control" placeholder="Buscar por nº do pedido, comprador, item ou SKU...">
+                    <input type="text" name="q" value="{{ termo_busca }}" class="form-control" placeholder="Buscar por nº do pedido, comprador, item ou SKU..." maxlength="100">
                 </div>
             </div>
             {% if is_dev %}

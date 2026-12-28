@@ -8,6 +8,7 @@ from django import forms
 
 # Importa a função utilitária slugify para converter títulos e nomes em slugs normalizados para URLs
 from django.core.validators import MaxValueValidator
+from apps.core.validacao import EntradaMixin, faixa
 from apps.core.escolhas import EscolhaPorUUID, ler_uuid
 from apps.core.limites import ITENS_POR_LOTE, QUANTIDADE_MAXIMA
 from django.utils.text import slugify
@@ -35,7 +36,7 @@ from .enums import StatusProdutoEnum, TipoAjusteEstoqueEnum
 
 
 # Formulário baseado em modelo para cadastro e manutenção de Categorias de produtos
-class CategoriaForm(forms.ModelForm):
+class CategoriaForm(EntradaMixin, forms.ModelForm):
     # Docstring documentando a responsabilidade arquitetural, validações de unicidade e isolamento multi-tenant
     """
     O QUE FAZ: Formulário de cadastro e edição de Categoria de Produtos com isolamento multi-tenant.
@@ -145,7 +146,7 @@ class CategoriaForm(forms.ModelForm):
 
 
 # Formulário principal de cadastro e edição de Produtos físicos no catálogo
-class ProdutoForm(forms.ModelForm):
+class ProdutoForm(EntradaMixin, forms.ModelForm):
     # Docstring documentando a conformidade com regras RBAC de preço e estoque (RN-09)
     """
     O QUE FAZ: Formulário de cadastro e edição de Produto com controle de preço/estoque por perfil (RN-09).
@@ -231,8 +232,8 @@ class ProdutoForm(forms.ModelForm):
     def __init__(self, *args, autor=None, **kwargs):
         self.autor = autor
         super().__init__(*args, **kwargs)
-        self.fields['estoque'].validators.append(MaxValueValidator(QUANTIDADE_MAXIMA))
-        self.fields['estoque'].widget.attrs['max'] = QUANTIDADE_MAXIMA
+        faixa(self, 0, QUANTIDADE_MAXIMA, 'estoque')
+        faixa(self, 0, None, 'custo_aquisicao', 'custo_embalagem')
 
         # Identifica a loja efetiva da operação com base na instância ou no perfil do usuário logado
         if self.instance.pk:
@@ -367,7 +368,7 @@ class ProdutoForm(forms.ModelForm):
 
 
 # Formulário para vincular uma publicação externa (anúncio de marketplace) a um produto local
-class AnuncioMarketplaceForm(forms.ModelForm):
+class AnuncioMarketplaceForm(EntradaMixin, forms.ModelForm):
     # Docstring documentando a associação externa de marketplace ao catálogo físico
     """
     O QUE FAZ: Formulário para vincular um Anúncio em marketplace externo (MLB..., Shopee ID) a um Produto local.
@@ -405,6 +406,7 @@ class AnuncioMarketplaceForm(forms.ModelForm):
     def __init__(self, *args, produto: Produto = None, **kwargs):
         self.produto = produto
         super().__init__(*args, **kwargs)
+        faixa(self, Decimal('0.01'), None, 'preco_sincronizado')
         if self.produto:
             self.fields['conta_marketplace'].queryset = ContaMarketplace.objects.filter(
                 loja=self.produto.loja, ativo=True
@@ -427,7 +429,7 @@ class AnuncioMarketplaceForm(forms.ModelForm):
 
 
 # Formulário para registro de baixas pontuais motivadas por quebras, avarias ou perdas físicas
-class ProdutoBaixaAvariaForm(forms.Form):
+class ProdutoBaixaAvariaForm(EntradaMixin, forms.Form):
     # Docstring detalhando o registro de perdas operacionais autorizado para todos os perfis (RN-09)
     """
     O QUE FAZ: Formulário de baixa pontual de estoque por motivo de avaria ou perda física (RN-09).
@@ -473,22 +475,13 @@ class ProdutoBaixaAvariaForm(forms.Form):
     def __init__(self, *args, produto=None, **kwargs):
         self.produto = produto
         super().__init__(*args, **kwargs)
-
-    # Validação garantindo que a baixa não exceda o saldo físico disponível
-    def clean_quantidade(self):
-        quantidade = self.cleaned_data.get('quantidade', 0)
-        if self.produto:
-            if self.produto.estoque <= 0:
-                raise ValidationError("Este produto já está com saldo de estoque zerado.")
-            if quantidade > self.produto.estoque:
-                raise ValidationError(
-                    f"A quantidade informada ({quantidade}) é maior do que o saldo atual ({self.produto.estoque})."
-                )
-        return quantidade
+        if produto:
+            self.fields['quantidade'].validators.append(MaxValueValidator(
+                produto.estoque, message="A quantidade informada (%(show_value)s) é maior do que o saldo atual (%(limit_value)s)."))
 
 
 # Formulário de ajuste geral do saldo de estoque físico por balanço ou inventário
-class ProdutoAjusteEstoqueForm(forms.Form):
+class ProdutoAjusteEstoqueForm(EntradaMixin, forms.Form):
     # Docstring descrevendo a finalidade de contagem de inventário restrita a gestores
     """
     O QUE FAZ: Formulário para ajuste geral de saldo de estoque por gestores.
@@ -529,7 +522,7 @@ class ProdutoAjusteEstoqueForm(forms.Form):
 
 
 # Formulário para captura e validação de lotes de produtos selecionados via checkboxes
-class ProdutoSincronizacaoLoteForm(forms.Form):
+class ProdutoSincronizacaoLoteForm(EntradaMixin, forms.Form):
     # Docstring documentando a validação de IDs de produtos para ações em lote
     """
     O QUE FAZ: Validação de IDs de produtos selecionados para sincronização de preço em lote.
@@ -554,7 +547,7 @@ class ProdutoSincronizacaoLoteForm(forms.Form):
 
 
 # Formulário que viabiliza a publicação direta de uma oferta no canal parceiro (ex: Mercado Livre)
-class PublicarAnuncioForm(forms.Form):
+class PublicarAnuncioForm(EntradaMixin, forms.Form):
     # Docstring explicando a criação de anúncio remoto a partir do catálogo mestre
     """
     O QUE FAZ: Formulário de publicação de anúncio em marketplace para um produto do catálogo (RF-04).

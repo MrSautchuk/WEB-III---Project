@@ -19,6 +19,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 # Importa utilitários de mensagens, redirecionamento e permissões do Django
 from django.contrib import messages
 from django.urls import reverse_lazy
+from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.core.exceptions import PermissionDenied
 
@@ -466,7 +467,7 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
         return perfil.loja
 
     def get(self, request, *args, **kwargs):
-        from .forms import ConfiguracaoTaxasLojaForm
+        from .forms import ConfiguracaoTaxasLojaForm, TaxasDoCanalForm
         loja = self.get_loja(request)
         config, _ = ConfiguracaoTaxasLoja.objects.get_or_create(
             loja=loja,
@@ -484,7 +485,7 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
         canais_loja = []
         for c_val, c_lbl in MARKETPLACE_CHOICES:
             p_canal = SimuladorPromocionalService.obter_parametros_canal(loja, c_val)
-            canais_loja.append(p_canal)
+            canais_loja.append(TaxasDoCanalForm(parametro=p_canal))
 
         todas_lojas = Loja.objects.filter(ativo=True).order_by('nome') if usuario_is_dev(request.user) else []
 
@@ -501,7 +502,7 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
     def post(self, request, *args, **kwargs):
         from django.contrib import messages
         from django.shortcuts import redirect
-        from .forms import ConfiguracaoTaxasLojaForm
+        from .forms import ConfiguracaoTaxasLojaForm, TaxasDoCanalForm
         from .models import ParametroCanalMarketplace
 
         loja = self.get_loja(request)
@@ -513,34 +514,23 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
 
         config, _ = ConfiguracaoTaxasLoja.objects.get_or_create(loja=loja)
         form = ConfiguracaoTaxasLojaForm(request.POST, instance=config)
-        if form.is_valid():
-            form.save()
-            # Parâmetros dos canais têm permissão própria
-            pode_parametros = tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS)
-
-            # Processa eventuais atualizações de taxas dos canais
-            for c_val, _ in MARKETPLACE_CHOICES:
-                comissao_key = f"canal_{c_val}_comissao"
-                frete_piso_key = f"canal_{c_val}_frete_piso"
-                frete_acima_key = f"canal_{c_val}_frete_acima"
-                taxa_fixa_key = f"canal_{c_val}_taxa_fixa"
-
-                if pode_parametros and comissao_key in request.POST:
-                    param = SimuladorPromocionalService.obter_parametros_canal(loja, c_val)
-                    try:
-                        param.comissao_padrao = Decimal(str(request.POST[comissao_key]))
-                        param.frete_gratis_piso = Decimal(str(request.POST[frete_piso_key]))
-                        param.taxa_frete_acima_limite = Decimal(str(request.POST[frete_acima_key]))
-                        param.taxa_fixa_abaixo_limite = Decimal(str(request.POST[taxa_fixa_key]))
-                        param.save()
-                    except (ValueError, TypeError):
-                        pass
-
+        # Só os canais enviados, e só para quem pode alterar os parâmetros
+        pode_parametros = tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS)
+        parametros = [SimuladorPromocionalService.obter_parametros_canal(loja, c[0]) for c in MARKETPLACE_CHOICES]
+        canais_loja = [TaxasDoCanalForm(
+            request.POST if pode_parametros and f'canal_{p.marketplace}_comissao' in request.POST else None, parametro=p,
+        ) for p in parametros]
+        enviados = [f for f in canais_loja if f.is_bound]
+        # Valida tudo antes, para gravar tudo ou nada
+        if all([form.is_valid(), *(f.is_valid() for f in enviados)]):
+            with transaction.atomic():
+                form.save()
+                for f in enviados:
+                    f.save()
             messages.success(request, f"Parâmetros financeiros da loja '{loja.nome}' atualizados com sucesso!")
             return redirect('configuracao_taxas')
         else:
             messages.error(request, "Por favor, corrija os erros no formulário.")
-            canais_loja = [SimuladorPromocionalService.obter_parametros_canal(loja, c[0]) for c in MARKETPLACE_CHOICES]
             todas_lojas = Loja.objects.filter(ativo=True).order_by('nome') if usuario_is_dev(request.user) else []
             return render(request, self.template_name, {
                 'form': form,

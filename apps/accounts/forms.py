@@ -1,8 +1,10 @@
 # Os códigos foram gerados com auxilio de I.A.
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, PasswordResetForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, PasswordResetForm, SetPasswordForm
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxLengthValidator, MaxValueValidator
+from django.core.validators import MaxLengthValidator
+
+from apps.core.validacao import EntradaMixin, faixa, regras_de_nova_senha
 
 from .models import TEMPO_MAXIMO, PoliticaAcesso
 from .servicos import conta_de, enviar_email
@@ -19,7 +21,7 @@ def limitar_senhas(form):
             campo.widget.attrs['maxlength'] = SENHA_MAXIMA
 
 
-class EntrarForm(AuthenticationForm):
+class EntrarForm(EntradaMixin, AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         limitar_senhas(self)
@@ -32,12 +34,15 @@ class EntrarForm(AuthenticationForm):
                                   code='senha_temporaria_vencida')
 
 
-class TrocarSenhaForm(PasswordChangeForm):
+class TrocarSenhaForm(EntradaMixin, PasswordChangeForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for campo in self.fields.values():
             campo.widget.attrs.update(SENHA)
         limitar_senhas(self)
+        regras_de_nova_senha(self)
+        self.fields['new_password1'].widget.attrs.update({
+            'data-diferente-de': 'old_password', 'data-mensagem': 'A nova senha precisa ser diferente da atual.'})
 
     def clean(self):
         dados = super().clean()
@@ -47,7 +52,16 @@ class TrocarSenhaForm(PasswordChangeForm):
         return dados
 
 
-class CodigoForm(forms.Form):
+class RedefinirPeloLinkForm(EntradaMixin, SetPasswordForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in self.fields.values():
+            campo.widget.attrs.update(SENHA)
+        limitar_senhas(self)
+        regras_de_nova_senha(self)
+
+
+class CodigoForm(EntradaMixin, forms.Form):
     codigo = forms.CharField(label='Código', max_length=20, widget=forms.TextInput(
         attrs={'class': 'form-control', 'autocomplete': 'one-time-code', 'autofocus': True, 'spellcheck': 'false'}))
 
@@ -58,7 +72,7 @@ class ConfirmarIdentidadeForm(CodigoForm):
     field_order = ['senha', 'codigo']
 
 
-class RecuperarSenhaForm(PasswordResetForm):
+class RecuperarSenhaForm(EntradaMixin, PasswordResetForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['email'].widget.attrs.update(SENHA)
@@ -68,25 +82,25 @@ class RecuperarSenhaForm(PasswordResetForm):
         enviar_email(to_email, 'Redefinir a sua senha', 'emails/recuperar_senha', context)
 
 
-class PoliticaAcessoForm(forms.ModelForm):
+class PoliticaAcessoForm(EntradaMixin, forms.ModelForm):
     class Meta:
         model = PoliticaAcesso
         fields = ['tempo_login_minutos', 'inatividade_minutos']
         widgets = {
-            'tempo_login_minutos': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': TEMPO_MAXIMO}),
-            'inatividade_minutos': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'max': TEMPO_MAXIMO}),
+            'tempo_login_minutos': forms.NumberInput(attrs={'class': 'form-control'}),
+            'inatividade_minutos': forms.NumberInput(attrs={'class': 'form-control'}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for campo in self.fields.values():
-            campo.validators.append(MaxValueValidator(TEMPO_MAXIMO))
+        faixa(self, 1, TEMPO_MAXIMO, 'tempo_login_minutos')
+        faixa(self, 0, TEMPO_MAXIMO, 'inatividade_minutos')
+        self.fields['inatividade_minutos'].widget.attrs.update({
+            'data-nao-maior-que': 'tempo_login_minutos', 'data-mensagem': 'Não pode ser maior que o tempo máximo de login.'})
 
     def clean(self):
         dados = super().clean()
         tempo, inatividade = dados.get('tempo_login_minutos'), dados.get('inatividade_minutos')
-        if tempo is not None and not 1 <= tempo <= TEMPO_MAXIMO:
-            self.add_error('tempo_login_minutos', f'Use de 1 a {TEMPO_MAXIMO} minutos.')
         if tempo and inatividade is not None and inatividade > tempo:
             self.add_error('inatividade_minutos', 'Não pode ser maior que o tempo máximo de login.')
         return dados

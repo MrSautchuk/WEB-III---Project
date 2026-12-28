@@ -16,11 +16,7 @@
                 const textTipo = selectTipo && selectTipo.selectedIndex >= 0 ? selectTipo.options[selectTipo.selectedIndex].text : '';
                 const valJust = inputJust ? inputJust.value.trim() : '';
 
-                if (valNovoRaw === '' || isNaN(valNovoNum) || valNovoNum < 0) {
-                    alert('Por favor, informe o novo saldo de estoque.');
-                    if (inputNovo) inputNovo.focus();
-                    return;
-                }
+                if (!form.reportValidity()) { return; }       // as regras vêm do formulário (validacao.js)
 
                 const elResumoNovo = document.getElementById('resumoNovoEstoque');
                 const elResumoTipo = document.getElementById('resumoTipoAjuste');

@@ -13,7 +13,7 @@
 <p class="mb-1 small">Chave (não mostre a ninguém, nem o QR code)</p>
 <p><code class="fs-5 user-select-all">{{ chave }}</code></p>
 <p class="small">Está no celular? <a href="{{ uri }}">Abrir direto no aplicativo autenticador</a></p>
-<form method="post" novalidate>
+<form method="post">
     {% csrf_token %}
     {% include "accounts/_campos.html" %}
     <button type="submit" class="btn btn-primary w-100 justify-content-center">Ativar</button>

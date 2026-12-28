@@ -7,7 +7,7 @@
 <div class="row justify-content-center"><div class="col-lg-8">
 <div class="card shadow-sm"><div class="card-body p-4">
 <p class="small text-muted">Depois da inatividade, a pessoa volta só com a senha. Depois do tempo máximo, faz o login completo. Em computador compartilhado, use 30 minutos de inatividade.</p>
-<form method="post" novalidate>
+<form method="post">
     {% csrf_token %}
     {% include "accounts/_campos.html" %}
     <button type="submit" class="btn btn-primary w-100 justify-content-center">Salvar</button>

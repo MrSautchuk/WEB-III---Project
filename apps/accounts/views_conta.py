@@ -24,6 +24,7 @@ from apps.marketplaces.enums import EventoAuditoriaEnum
 
 from . import mfa, qr, totp
 from .forms import (
+    RedefinirPeloLinkForm,
     CodigoForm, ConfirmarIdentidadeForm, EntrarForm, PoliticaAcessoForm, RecuperarSenhaForm, TrocarSenhaForm,
 )
 from .models import PoliticaAcesso
@@ -299,13 +300,8 @@ class RecuperarSenhaView(auth_views.PasswordResetView):
 @method_decorator([login_not_required, never_cache], name='dispatch')
 class RedefinirPeloLinkView(auth_views.PasswordResetConfirmView):
     template_name = 'accounts/redefinir_pelo_link.html'
+    form_class = RedefinirPeloLinkForm
     post_reset_login = False
-
-    def get_form(self, form_class=None):
-        form = super().get_form(form_class)
-        for campo in form.fields.values():
-            campo.widget.attrs.update({'class': 'form-control'})
-        return form
 
     def form_valid(self, form):
         resposta = super().form_valid(form)

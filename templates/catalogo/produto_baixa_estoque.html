@@ -21,7 +21,7 @@
                 <i class="bi bi-box-arrow-down me-2"></i>Registro de Perda / Avaria (RN-09)
             </div>
             <div class="card-body p-4">
-                <form id="formBaixaEstoque" method="post" novalidate>
+                <form id="formBaixaEstoque" method="post">
                     {% csrf_token %}
 
                     <div class="mb-3">
@@ -87,5 +87,5 @@
     </div>
 </div>
 
-<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/produto-baixa-estoque.js' %}?v=20261228" data-estoque="{{ produto.estoque|stringformat:'d' }}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/produto-baixa-estoque.js' %}?v=20261228b" data-estoque="{{ produto.estoque|stringformat:'d' }}"></script>
 {% endblock %}

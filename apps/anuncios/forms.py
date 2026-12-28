@@ -16,7 +16,8 @@ from django import forms
 # Importa o validador nativo que rejeita entradas numéricas inferiores ao patamar mínimo estipulado
 from apps.core.escolhas import EscolhaPorUUID, ler_uuid
 from apps.core.limites import QUANTIDADE_MAXIMA
-from django.core.validators import MaxValueValidator, MinValueValidator
+from apps.core.validacao import EntradaMixin, faixa
+from django.core.validators import MinValueValidator
 
 # Importa a função utilitária do app tenancy que verifica se o usuário possui papel/perfil de desenvolvedor (DEV)
 from apps.tenancy.permissions import usuario_is_dev
@@ -36,7 +37,7 @@ from apps.anuncios.models import Anuncio, AnuncioComposicao
 
 
 # Declaração do formulário baseado em modelo para cadastro e alteração de instâncias de Anuncio
-class AnuncioForm(forms.ModelForm):
+class AnuncioForm(EntradaMixin, forms.ModelForm):
     # Início do bloco de docstring detalhando o propósito do form e o isolamento de tenant
     """
     Formulário para cadastro e edição manual direta de Anúncios nos Marketplaces.
@@ -106,6 +107,7 @@ class AnuncioForm(forms.ModelForm):
     def __init__(self, *args, user=None, **kwargs):
         # Chama a inicialização da classe-mãe ModelForm passando os argumentos posicionais e nomeados
         super().__init__(*args, **kwargs)
+        faixa(self, Decimal('0.01'), None, 'preco_venda')
         # Armazena a referência do usuário autenticado na instância do formulário
         self.user = user
 
@@ -153,7 +155,7 @@ class AnuncioForm(forms.ModelForm):
 
 
 # Formulário que representa um item individual na lista de componentes físicos de uma oferta (kit ou produto único)
-class AnuncioComposicaoItemForm(forms.ModelForm):
+class AnuncioComposicaoItemForm(EntradaMixin, forms.ModelForm):
     # Início da docstring que documenta o papel da ficha técnica do anúncio e a política multi-tenant
     """
     Formulário individual para cada componente físico vinculado ao Anúncio na Composição (Ficha Técnica).
@@ -190,7 +192,6 @@ class AnuncioComposicaoItemForm(forms.ModelForm):
         widgets = {
             'produto': forms.Select(attrs={
                 'class': 'form-select select-item-produto',
-                'required': True
             }),
         }
 
@@ -372,7 +373,7 @@ AnuncioComposicaoInlineFormSet = forms.inlineformset_factory(
 
 
 # Formulário isolado para operações modais ou rápidas de inclusão de componente na composição
-class AnuncioComposicaoForm(forms.ModelForm):
+class AnuncioComposicaoForm(EntradaMixin, forms.ModelForm):
     # Início da docstring explicativa da finalidade do formulário pontual
     """
     Formulário para vincular pontualmente um produto físico a um anúncio existente (via modal/detail).
@@ -396,8 +397,7 @@ class AnuncioComposicaoForm(forms.ModelForm):
     def __init__(self, *args, anuncio=None, **kwargs):
         # Executa a inicialização padrão do formulário
         super().__init__(*args, **kwargs)
-        self.fields['quantidade'].validators.append(MaxValueValidator(QUANTIDADE_MAXIMA))
-        self.fields['quantidade'].widget.attrs['max'] = QUANTIDADE_MAXIMA
+        faixa(self, 1, QUANTIDADE_MAXIMA, 'quantidade')
         # Se a referência do anúncio for fornecida na chamada
         if anuncio:
             # Extrai a loja dona do anúncio através do relacionamento com a conta

@@ -37,7 +37,7 @@
         </div>
     </div>
 
-    <form method="post" id="form-anuncio" novalidate>
+    <form method="post" id="form-anuncio">
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -235,7 +235,7 @@
         <tr class="composicao-row">
             <td>
                 <input type="hidden" name="{{ formset.prefix }}-__prefix__-id" id="id_{{ formset.prefix }}-__prefix__-id">
-                <select name="{{ formset.prefix }}-__prefix__-produto" id="id_{{ formset.prefix }}-__prefix__-produto" class="form-select select-item-produto" required>
+                <select name="{{ formset.prefix }}-__prefix__-produto" id="id_{{ formset.prefix }}-__prefix__-produto" class="form-select select-item-produto">
                     <option value="" selected>Selecione um produto físico do catálogo...</option>
                     {% for f in formset %}
                         {% if forloop.first %}
@@ -249,7 +249,7 @@
                 </select>
             </td>
             <td class="text-center">
-                <input type="number" name="{{ formset.prefix }}-__prefix__-quantidade" value="1" min="1" class="form-control text-center fw-bold input-item-qtd" id="id_{{ formset.prefix }}-__prefix__-quantidade" required>
+                <input type="number" name="{{ formset.prefix }}-__prefix__-quantidade" value="1" min="1" max="1000000" class="form-control text-center fw-bold input-item-qtd" id="id_{{ formset.prefix }}-__prefix__-quantidade" required>
             </td>
             <td class="text-center">
                 <input type="checkbox" name="{{ formset.prefix }}-__prefix__-DELETE" id="id_{{ formset.prefix }}-__prefix__-DELETE" class="d-none">
@@ -266,5 +266,5 @@
 {{ produtos_por_loja|json_script:"dados-produtos-lojas" }}
 
 <!-- JAVASCRIPT DINÂMICO DE COMPOSIÇÃO E FORMSET -->
-<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/anuncio-form.js' %}?v=20261228" data-prefixo="{{ formset.prefix }}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/anuncio-form.js' %}?v=20261228b" data-prefixo="{{ formset.prefix }}"></script>
 {% endblock %}

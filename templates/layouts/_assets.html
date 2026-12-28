@@ -15,6 +15,9 @@
 <script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/htmx.org@1.9.12/dist/htmx.min.js" defer
         crossorigin="anonymous" integrity="sha384-ujb1lZYygJmzgSwoxRggbCHcjc0rB2XoQrxeTUQyRjrOnlCoYta87iKBWq3EsdM2"></script>
 
+<!-- Avisos de preenchimento nos formulários; o servidor valida de novo -->
+<script nonce="{{ csp_nonce }}" src="{% static 'js/validacao.js' %}?v=20261228" defer></script>
+
 <!-- Alpine.js, versão para CSP: a lógica fica em alpine-componentes.js, porque a versão comum exige eval -->
 <script nonce="{{ csp_nonce }}" src="{% static 'js/alpine-componentes.js' %}?v=20261227" defer></script>
 <script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/@alpinejs/csp@3.14.0/dist/cdn.min.js" defer

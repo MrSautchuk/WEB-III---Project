@@ -27,7 +27,7 @@
                     Informe o total contado; para zerar o virtual, informe {{ produto.virtual_devido }} ou mais.
                 </div>
                 {% endif %}
-                <form id="formAjusteEstoque" method="post" novalidate>
+                <form id="formAjusteEstoque" method="post">
                     {% csrf_token %}
 
                     <div class="mb-3">
@@ -92,5 +92,5 @@
     </div>
 </div>
 
-<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/produto-ajuste-estoque.js' %}?v=20261228"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/produto-ajuste-estoque.js' %}?v=20261228b"></script>
 {% endblock %}

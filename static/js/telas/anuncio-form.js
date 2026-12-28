@@ -121,6 +121,7 @@
                 btnDelete.addEventListener('click', function() {
                     if (deleteCheckbox) {
                         deleteCheckbox.checked = true;
+                        selectProd.disabled = qtdInput.disabled = true;     // linha removida não trava o envio
                         row.classList.add('marked-for-delete');
                         row.style.display = 'none';
                     } else {

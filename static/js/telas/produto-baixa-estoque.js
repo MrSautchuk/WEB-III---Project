@@ -18,18 +18,8 @@
                 const textTipo = selectTipo && selectTipo.selectedIndex >= 0 ? selectTipo.options[selectTipo.selectedIndex].text : '';
                 const valJust = inputJust ? inputJust.value.trim() : '';
 
-                if (valQtdRaw === '' || isNaN(valQtd) || valQtd <= 0) {
-                    alert('Por favor, informe uma quantidade válida maior que zero para a baixa.');
-                    if (inputQtd) inputQtd.focus();
-                    return;
-                }
-
+                if (!form.reportValidity()) { return; }       // as regras vêm do formulário (validacao.js)
                 const novoSaldo = estoqueAtual - valQtd;
-                if (novoSaldo < 0) {
-                    alert('A quantidade da baixa (' + valQtd + ') não pode ser maior que o saldo atual (' + estoqueAtual + ').');
-                    if (inputQtd) inputQtd.focus();
-                    return;
-                }
 
                 const elResumoQtd = document.getElementById('resumoQtdBaixa');
                 const elResumoNovo = document.getElementById('resumoNovoEstoqueBaixa');

@@ -24,7 +24,7 @@
                 <i class="bi bi-box-seam me-2 text-primary"></i>Dados Cadastrais do Produto
             </div>
             <div class="card-body p-4">
-                <form method="post" novalidate>
+                <form method="post">
                     {% csrf_token %}
 
                     <div class="row g-3">
@@ -78,17 +78,20 @@
                         <div class="col-md-4">
                             <label class="form-label">Status de Venda</label>
                             {{ form.status }}
+                            {% for erro in form.status.errors %}<div class="text-danger small mt-1" role="alert">{{ erro }}</div>{% endfor %}
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label">Custo de Aquisição / CMV (R$)</label>
                             {{ form.custo_aquisicao }}
+                            {% for erro in form.custo_aquisicao.errors %}<div class="text-danger small mt-1" role="alert">{{ erro }}</div>{% endfor %}
                             {% if form.custo_aquisicao.help_text %}<small class="text-muted d-block mt-1">{{ form.custo_aquisicao.help_text }}</small>{% endif %}
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label">Custo de Embalagem (R$)</label>
                             {{ form.custo_embalagem }}
+                            {% for erro in form.custo_embalagem.errors %}<div class="text-danger small mt-1" role="alert">{{ erro }}</div>{% endfor %}
                             {% if form.custo_embalagem.help_text %}<small class="text-muted d-block mt-1">{{ form.custo_embalagem.help_text }}</small>{% endif %}
                         </div>
 

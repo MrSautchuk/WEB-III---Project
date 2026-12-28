@@ -60,7 +60,7 @@ class CamposTests(SimpleTestCase):
                     continue
                 campos = form.base_fields
                 try:
-                    campos = (form(User()) if form.__name__ == 'TrocarSenhaForm' else form()).fields
+                    campos = (form(User()) if form.__name__ in ('TrocarSenhaForm', 'RedefinirPeloLinkForm') else form()).fields
                 except (TypeError, AttributeError):       # exige outros argumentos: valem os campos declarados
                     pass
                 for nome, campo in campos.items():
