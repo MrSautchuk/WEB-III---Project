@@ -902,6 +902,7 @@ Padrão e mecanismo no **Anexo ①-A** (`cabeçalho de segurança.md`). Preencha
 | :--- | :--- | :--- |
 | Hosts adicionais por diretiva da CSP (com finalidade) | Só a CDN de Bootstrap/Icons | `cdn.jsdelivr.net`: também HTMX, Alpine.js (versão para CSP), Swagger e Redoc. `fonts.googleapis.com` (`style-src`) e `fonts.gstatic.com` (`font-src`): fontes. `http2.mlstatic.com` (`img-src`): fotos dos anúncios do Mercado Livre |
 | CSP por loja | Uma só para o sistema | **Uma só**: todas as lojas usam o mesmo endereço |
+| Script ou estilo embutido (exceções, com nonce) | Nenhum | **Nenhum**, inclusive no Swagger e no Redoc |
 | Hash de script inline de terceiro | Nenhum | **[PADRÃO]** |
 | `'strict-dynamic'` | Não | **[PADRÃO]** |
 | `frame-src` | `'none'` | **[PADRÃO]** |
@@ -910,12 +911,12 @@ Padrão e mecanismo no **Anexo ①-A** (`cabeçalho de segurança.md`). Preencha
 | `Permissions-Policy` (recursos liberados) | Tudo negado, exceto `fullscreen` e `publickey-credentials-get` na própria origem | **[PADRÃO]** |
 | `Cross-Origin-Resource-Policy` | `same-origin` | **[PADRÃO]** |
 | `Cross-Origin-Embedder-Policy` | `require-corp` em Report-Only | **[PADRÃO]** |
-| HSTS | 3600 s no início; meta de 31536000 s com `includeSubDomains` | 3600 s |
+| HSTS | 3600 s no início; meta de 31536000 s com `includeSubDomains` | 3600 s; o check `core.W012` avisa enquanto não chegar a 31536000 s |
 | HTTPS, cookies `Secure` e `__Host-` | Fora do ambiente local | Ligados sozinhos quando `ALLOWED_HOSTS` tem endereço externo; não há chave para desligar |
 | Coletor de relatórios | Endpoint próprio | **[PADRÃO]** |
 | CORS (origens da API) | Desligado | Desligado |
 | CSP imposta (fim do Report-Only) | Antes do primeiro deploy público | Data: 27/12/2026 |
-| Nota securityheaders.com / Observatory | **A+** / **A+** | Nota e data: **[PREENCHER]** |
+| Nota securityheaders.com / Observatory | **A+** / **A+** | Pendente: só se mede em endereço público. Cabeçalhos conferidos com gunicorn em 27/12/2026 |
 
 ### 10.4. Inventário de cookies
 

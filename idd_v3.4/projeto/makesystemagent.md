@@ -57,13 +57,13 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #018 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #019 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 431 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
-| Segurança externa | Não medida |
+| Testes (linha de base) | `pytest`: 437 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Segurança externa | Pendente de endereço público; cabeçalhos conferidos localmente com gunicorn (#019) |
 | Decisões pendentes do responsável | Aprovar a proposta DT-06; provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
 | Próximo passo recomendado | Receber o cancelamento feito no marketplace e devolver as unidades (RN-05) |
 | Recomendação opcional, fora do v3.4 | CI reprovar também por linter, auditoria de pacotes e cobertura; decidir com a equipe |
@@ -256,6 +256,20 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #019 — Cabeçalhos prontos para a nota A+ e nada embutido nas telas
+
+- **Pedido:** preparar a nota A+ em servidor real; sem código embutido na página e, em exceção, nonce obrigatório.
+- **Telas:** os scripts de 12 telas foram para `static/js/telas/`; Swagger e Redoc também ficaram sem código embutido. Não restou exceção.
+- **Navegação sem recarregar** (`app.js`): só executa arquivo com o nonce da resposta.
+- **Cabeçalhos:** página pública com nonce em `private`; estáticos sem CORS aberto e com `Cross-Origin-Resource-Policy`; `Server` sem o nome do produto (`gunicorn.conf.py`); check `core.W012` para HSTS abaixo de um ano.
+- **Corrigido junto:**
+  - a janela de remover item do anúncio interpretava o nome do produto como HTML;
+  - nas telas de teste de concorrência, o envio recarregava a tela, apagava o resultado e levava o token CSRF para o endereço.
+- **Para usar:** com `DEBUG=False`, rodar `collectstatic`.
+- **Testes:** suíte completa, 437 aprovados; 11 das 12 telas foram usadas no Chrome, sem bloqueio da CSP; `testes/concorrencia.html` ficou de fora, porque a rota dela só redireciona.
+- **Pendente:** medir a nota em endereço público e subir o HSTS até 31536000.
+- **Commits:** `179cb13` (código) e `59c3ece` (padrão v3.4).
 
 ### [2026-12-27] #018 — Envio de estoque confirmado e QR code da 2FA
 
