@@ -8,7 +8,7 @@ Atualmente, apenas as seguintes versões da aplicação e da stack recebem atual
 | :--- | :--- | :--- |
 | **Hub de Marketplaces** | `v1.0.x` (Branch `main`) | :white_check_mark: Suportado |
 | **Python** | `>= 3.12` | :white_check_mark: Suportado |
-| **Django** | `>= 5.1` | :white_check_mark: Suportado |
+| **Django** | `6.1.x` | :white_check_mark: Suportado |
 | **Versões Anteriores** | `< 1.0.0` | :x: Não Suportado |
 
 ---
@@ -62,7 +62,7 @@ Acontece com a maioria dos desenvolvedores pelo menos uma vez. Não entre em pâ
 
 ## Boas Práticas da Equipe
 
-- **Nunca escreva segredos diretamente no código-fonte.** Sempre utilize variáveis de ambiente gerenciadas via `.env` carregadas por `python-decouple`.
+- **Nunca escreva segredos diretamente no código-fonte.** Sempre utilize variáveis de ambiente gerenciadas via `.env` carregadas por `django-environ`.
 - **Nunca commite arquivos `.env` ou `.env.local`** (ambos estão blindados no `.gitignore`).
 - **Verifique seus arquivos antes de cada push:** crie o hábito de executar `git diff --staged` para inspecionar exatamente o que está sendo empacotado.
 - **Rotacione segredos periodicamente** — mesmo sem a ocorrência de incidentes.

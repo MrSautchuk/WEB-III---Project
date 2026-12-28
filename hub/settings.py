@@ -494,17 +494,23 @@ SESSION_COOKIE_AGE = 7200 * 60                                      # teto técn
 # ==============================================================================
 # Divisor de seção para credenciais e chaves do canal de integração do Mercado Livre
 
+def _segredo(nome, padrao=''):
+    """Lê um segredo do .env. Os valores de exemplo do .env.example são públicos e valem como ausentes."""
+    valor = os.getenv(nome, '').strip()
+    return padrao if not valor or valor.startswith(('seu_webhook_secret', 'sua_secret')) else valor
+
+
 # Carrega o Client ID da aplicação principal cadastrada no painel Mercado Livre Developers
 MERCADOLIVRE_CORE_CLIENT_ID = os.getenv("MERCADOLIVRE_CORE_CLIENT_ID", "")
 
 # Carrega a chave secreta (Client Secret) correspondente à aplicação principal do Mercado Livre
-MERCADOLIVRE_CORE_CLIENT_SECRET = os.getenv("MERCADOLIVRE_CORE_CLIENT_SECRET", "")
+MERCADOLIVRE_CORE_CLIENT_SECRET = _segredo('MERCADOLIVRE_CORE_CLIENT_SECRET')
 
 # Define o Client ID operacional utilizando a variável principal ou assumindo a credencial core como fallback
 MERCADOLIVRE_CLIENT_ID = os.getenv("MERCADOLIVRE_CLIENT_ID", MERCADOLIVRE_CORE_CLIENT_ID)
 
 # Define o Client Secret operacional utilizando a variável principal ou a credencial core como fallback
-MERCADOLIVRE_CLIENT_SECRET = os.getenv("MERCADOLIVRE_CLIENT_SECRET", MERCADOLIVRE_CORE_CLIENT_SECRET)
+MERCADOLIVRE_CLIENT_SECRET = _segredo('MERCADOLIVRE_CLIENT_SECRET', MERCADOLIVRE_CORE_CLIENT_SECRET)
 
 # Lê a URL de retorno para recepção do authorization code após o consentimento do lojista no Mercado Livre
 MERCADOLIVRE_REDIRECT_URI = os.getenv(
@@ -542,15 +548,10 @@ LNLN_ALERTA_TOTAL = env.int('LNLN_ALERTA_TOTAL', default=100)       # não encon
 LNLN_EVENTOS_DIAS = env.int('LNLN_EVENTOS_DIAS', default=90)        # guarda usuário e rede das buscas que falharam
 
 
-def _segredo_webhook(nome):
-    """Segredo global do canal. O valor de exemplo do .env.example é público e vale como ausente."""
-    valor = os.getenv(nome, '').strip()
-    return '' if valor.startswith('seu_webhook_secret') else valor
-
-
-MELI_GLOBAL_WEBHOOK_SECRET = _segredo_webhook('MERCADOLIVRE_GLOBAL_WEBHOOK_SECRET')
-SHOPEE_GLOBAL_WEBHOOK_SECRET = _segredo_webhook('SHOPEE_GLOBAL_WEBHOOK_SECRET')
-MAGALU_GLOBAL_WEBHOOK_SECRET = _segredo_webhook('MAGALU_GLOBAL_WEBHOOK_SECRET')
+# Segredo global de cada canal
+MELI_GLOBAL_WEBHOOK_SECRET = _segredo('MERCADOLIVRE_GLOBAL_WEBHOOK_SECRET')
+SHOPEE_GLOBAL_WEBHOOK_SECRET = _segredo('SHOPEE_GLOBAL_WEBHOOK_SECRET')
+MAGALU_GLOBAL_WEBHOOK_SECRET = _segredo('MAGALU_GLOBAL_WEBHOOK_SECRET')
 
 # Limite de tentativas e IP do cliente (Doc ① §19). Em produção, REDIS_URL é obrigatória.
 CACHES = {'default': env.cache('REDIS_URL', default='locmemcache://')}

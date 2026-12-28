@@ -61,13 +61,44 @@ class MercadoLivreWebhookService:
     """
     # Fim da docstring informativa da classe
 
-    # Método de classe que recebe e processa o payload JSON bruto da notificação remota
+    # Resposta única a quem não assina: não conta se o pedido, o vendedor ou a conta existem
+    RECEBIDO = {"status": "received", "message": "Aviso recebido."}
+
     @classmethod
     def processar_notificacao(cls, payload: Dict[str, Any], conta: Optional[ContaMarketplace] = None,
                               confiavel: bool = False, replay: bool = False) -> Tuple[int, Dict[str, Any]]:
+        """
+        O QUE FAZ: Porta de entrada da notificação. Sem assinatura, só segue o aviso de pedido de conta real e ativa.
+        POR QUE FAZ: O aviso anônimo descartado não grava nada no banco, e a resposta é sempre a mesma.
+        RETORNO: (status_code_http: int, resposta_json: dict)
+        """
+        anonimo = not confiavel and not replay
+        completo = isinstance(payload, dict) and all(str(payload.get(c, '')).strip() for c in ('topic', 'resource'))
+        if anonimo and completo:       # faltando campo, é 400 para todos, sem consultar o vendedor
+            conta = conta or cls._conta_do_vendedor(str(payload.get('user_id', '')).strip())
+            if str(payload.get('topic', '')).strip() != 'orders_v2' or not conta or not conta.ativo or cls._simulada(conta):
+                return 200, cls.RECEBIDO
+        status_code, resposta = cls._processar(payload, conta, confiavel, replay)
+        return (200, cls.RECEBIDO) if anonimo and completo else (status_code, resposta)
+
+    @staticmethod
+    def _conta_do_vendedor(user_id):
+        return ContaMarketplace.objects.filter(
+            canal=CanalMarketplaceEnum.MERCADOLIVRE, seller_id_externo=user_id
+        ).select_related('loja').first() if user_id else None
+
+    @staticmethod
+    def _simulada(conta) -> bool:
+        """Conta simulada não tem API que confirme o pedido: aviso anônimo não pode mexer no estoque dela."""
+        return conta.is_mock or (conta.access_token or '').startswith(('APP_USR_MOCK_', 'TEST_'))
+
+    # Método que processa o payload JSON da notificação já aceita
+    @classmethod
+    def _processar(cls, payload: Dict[str, Any], conta: Optional[ContaMarketplace],
+                   confiavel: bool, replay: bool) -> Tuple[int, Dict[str, Any]]:
         # Início da docstring do método de processamento
         """
-        O QUE FAZ: Ponto de entrada de processamento da notificação do webhook.
+        O QUE FAZ: Valida, evita repetição e processa a notificação do webhook.
         RETORNO: (status_code_http: int, resposta_json: dict)
         """
         # Fim da docstring explicativa
@@ -189,11 +220,7 @@ class MercadoLivreWebhookService:
         # 3. Execução da busca dos dados do pedido e baixa atômica
         try:
             # Resolução de conta: usa conta fornecida (fluxo individual) ou busca por seller_id (fluxo global)
-            if not conta and user_id:
-                conta = ContaMarketplace.objects.filter(
-                    canal=CanalMarketplaceEnum.MERCADOLIVRE,
-                    seller_id_externo=user_id
-                ).select_related('loja').first()
+            conta = conta or cls._conta_do_vendedor(user_id)
 
             # Se a conta correspondente não existir na base do sistema
             if not conta:
@@ -207,15 +234,6 @@ class MercadoLivreWebhookService:
                     "status": "error",
                     "message": msg_erro
                 }
-
-            # Conta simulada não tem API que confirme o pedido: aviso anônimo não pode mexer no estoque dela
-            simulada = conta.is_mock or (conta.access_token or '').startswith(('APP_USR_MOCK_', 'TEST_'))
-            if simulada and not confiavel and not replay:
-                event_log.status = WebhookStatusEnum.ERRO
-                event_log.error_log = "Aviso sem assinatura válida para conta simulada."
-                event_log.processed_at = timezone.now()
-                event_log.save(update_fields=['status', 'error_log', 'processed_at'])
-                return 401, {"status": "error", "message": "Assinatura ausente ou inválida."}
 
             # Se a conta de integração estiver marcada como inativa
             if not conta.ativo:
