@@ -14,6 +14,7 @@ urlpatterns = [
 
     # Rota que renderiza a visualização detalhada de um pedido de venda específico pelo seu identificador público universal (public_id)
     path('pedidos/<uuid:public_id>/', views.PedidoVendaDetailView.as_view(), name='pedido_detail'),
+    path('pedidos/<uuid:public_id>/decidir/', views.PedidoDecidirView.as_view(), name='pedido_decidir'),
 
     # Endpoints de Webhooks Multicanal (RF-06 / RN-05)
     # Endpoint público genérico para recepção assíncrona de notificações de vendas do Mercado Livre

@@ -32,7 +32,7 @@ from django.db import transaction
 from django.db.models import Q, Count
 
 # Importa a exceção de segurança que encerra a requisição retornando status HTTP 403 Forbidden
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 
 # Importa o modelo Loja que representa a entidade do tenant
 from apps.core.rede import ip_cliente as obter_ip_cliente
@@ -66,6 +66,7 @@ from apps.marketplaces.enums import EventoAuditoriaEnum, StatusSincronizacaoEnum
 from apps.marketplaces.connectors.factory import get_connector_for_conta
 
 # Importa os modelos de dados centrais do domínio de catálogo
+from .estoque import definir_saldo
 from .models import Categoria, Produto, AnuncioMarketplace, HistoricoPreco
 
 # Importa as funções de serviço desacopladas da camada de apresentação (elimina Fat View e IDOR)
@@ -84,6 +85,13 @@ from .forms import (
 # ==============================================================================
 # GESTÃO DE CATEGORIAS (RF-03 / RN-01)
 # ==============================================================================
+
+def avisar_abatimento(request, produto, abatido):
+    """A entrada cobre primeiro o negativo do estoque virtual (RN-05): sem o aviso, o saldo final pareceria errado."""
+    if abatido:
+        resta = f' Ainda restam {produto.virtual_devido} un. negativas.' if produto.virtual_devido else ''
+        messages.info(request, f'{abatido} un. cobriram vendas do estoque virtual; o estoque real ficou com {produto.estoque} un.{resta}')
+
 
 # Registra na auditoria a confirmação deliberada de preço abaixo do custo de aquisição
 def registrar_preco_abaixo_custo(request, form):
@@ -388,7 +396,7 @@ class ProdutoListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalida
         elif estoque_filtro == 'disponivel':
             queryset = queryset.filter(estoque__gt=0)
         elif estoque_filtro == 'negativo':
-            queryset = queryset.filter(estoque__lt=0)
+            queryset = queryset.filter(virtual_devido__gt=0)
 
         # Busca textual por SKU, nome do produto ou ID externo do anúncio no canal
         busca = self.request.GET.get('q', '').strip()
@@ -582,13 +590,17 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
 
     # Salva o produto, identifica alterações de valor e grava os logs de auditoria correspondentes
     def form_valid(self, form):
-        # Carrega o estado anterior antes de persistir as modificações
-        produto_antigo = Produto.objects.get(pk=self.object.pk)
-        preco_anterior = produto_antigo.preco
-        estoque_anterior = produto_antigo.estoque
-
         with transaction.atomic():
+            # Trava o produto: o saldo pode ter mudado por uma venda depois que a tela foi aberta
+            produto_antigo = Produto.objects.select_for_update().get(pk=self.object.pk)
+            preco_anterior = produto_antigo.preco
+            estoque_anterior = produto_antigo.estoque
+
             self.object = form.save(commit=False)
+            novo_saldo = self.object.estoque
+            for campo in ('estoque', 'virtual_ativo', 'virtual_devido'):
+                setattr(self.object, campo, getattr(produto_antigo, campo))
+            abatido = definir_saldo(self.object, novo_saldo) if 'estoque' in form.changed_data else 0
             # Anexa o usuário executor para que os signals possam registrar autoria
             self.object._usuario_operacao = self.request.user
             self.object.save()
@@ -637,6 +649,7 @@ class ProdutoUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
             )
 
         registrar_preco_abaixo_custo(self.request, form)
+        avisar_abatimento(self.request, self.object, abatido)
         messages.success(self.request, f"Produto '{self.object.nome}' atualizado com sucesso!")
         return redirect(self.success_url)
 
@@ -668,6 +681,9 @@ class ProdutoDeleteView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
 
     # Remove o produto e registra o log de auditoria da exclusão
     def form_valid(self, form):
+        if self.object.virtual_devido or self.object.baixas_pedido.filter(quantidade_retida__gt=0).exists():
+            messages.error(self.request, f"O SKU '{self.object.sku}' tem pedido sem estoque aguardando tratamento e não pode ser excluído.")
+            return redirect('produto_detail', public_id=self.object.public_id)
         with transaction.atomic():
             sku = self.object.sku
             loja = self.object.loja
@@ -723,15 +739,19 @@ class ProdutoBaixaEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunc
         tipo_baixa = form.cleaned_data['tipo_baixa']
         justificativa = form.cleaned_data['justificativa']
 
-        prod_locked, saldo_anterior, novo_saldo = executar_baixa_avaria_estoque(
-            produto_id=self.produto.pk,
-            loja=self.produto.loja,
-            quantidade=qtd,
-            tipo_baixa=tipo_baixa,
-            justificativa=justificativa,
-            usuario=self.request.user,
-            ip_origem=obter_ip_cliente(self.request)
-        )
+        try:
+            prod_locked, saldo_anterior, novo_saldo = executar_baixa_avaria_estoque(
+                produto_id=self.produto.pk,
+                loja=self.produto.loja,
+                quantidade=qtd,
+                tipo_baixa=tipo_baixa,
+                justificativa=justificativa,
+                usuario=self.request.user,
+                ip_origem=obter_ip_cliente(self.request)
+            )
+        except ValidationError as erro:
+            form.add_error('quantidade', erro)
+            return self.form_invalid(form)
 
         # Emite alerta de nível WARNING caso o item não possua anúncios vinculados a sincronizar
         if prod_locked.anuncios_publicados.count() == 0:
@@ -793,7 +813,7 @@ class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFun
         tipo_ajuste = form.cleaned_data['tipo_ajuste']
         justificativa = form.cleaned_data['justificativa']
 
-        prod_locked, saldo_anterior, novo_saldo = executar_ajuste_geral_estoque(
+        prod_locked, abatido, novo_saldo = executar_ajuste_geral_estoque(
             produto_id=self.produto.pk,
             loja=self.produto.loja,
             novo_saldo=novo_saldo,
@@ -804,6 +824,7 @@ class ProdutoAjusteEstoqueView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFun
         )
 
         # Emite aviso caso não haja canais dependentes deste estoque
+        avisar_abatimento(self.request, prod_locked, abatido)
         if prod_locked.anuncios_publicados.count() == 0:
             messages.warning(
                 self.request,

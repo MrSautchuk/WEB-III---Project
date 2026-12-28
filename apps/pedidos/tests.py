@@ -186,7 +186,7 @@ class PedidosAndAtomicStockTestCase(TestCase):
 
     # Valida detecção de estoque negativo e geração automática de alerta de auditoria
     def test_stock_rupture_detection_and_audit_alert(self):
-        """Valida que venda com quantidade superior ao saldo gera alerta de ruptura e flag de saldo negativo (RN-05)."""
+        """Valida que venda com quantidade superior ao saldo gera alerta e retém o pedido, sem saldo real negativo (RN-05)."""
         # Solicita 8 unidades quando o saldo em estoque é de apenas 5
         payload = {
             'order_id': 'ORD-RUPTURA',
@@ -206,13 +206,13 @@ class PedidosAndAtomicStockTestCase(TestCase):
         self.assertTrue(sucesso)
         self.assertTrue(pedido.teve_ruptura_estoque)
 
-        # Valida que o saldo físico resultante ficou negativo (-3)
+        # Sem estoque virtual, o real para em zero e o pedido espera a decisão do seller
         self.produto.refresh_from_db()
-        self.assertEqual(self.produto.estoque, -3)  # 5 - 8 = -3
+        self.assertEqual((self.produto.estoque, self.produto.virtual_devido, pedido.status), (0, 0, 'RETIDO'))
 
-        # Verifica se foi gerado o LogAuditoria com o evento ALERTA_RUPTURA_ESTOQUE
+        # Verifica se foi gerado o LogAuditoria com o evento PEDIDO_RETIDO
         log_ruptura = LogAuditoria.objects.filter(
-            loja=self.loja, evento=EventoAuditoriaEnum.ALERTA_RUPTURA_ESTOQUE
+            loja=self.loja, evento=EventoAuditoriaEnum.PEDIDO_RETIDO
         ).exists()
         self.assertTrue(log_ruptura)
 

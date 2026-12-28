@@ -76,7 +76,7 @@
                 <!-- Catálogo -->
                 {% if rbac.catalogo_produto_ver and modulos_ativos.catalogo %}
                 <li>
-                    <a class="fokus-nav-link {% if 'categoria' in request.resolver_match.url_name or 'produto' in request.resolver_match.url_name %}active{% endif %}"
+                    <a class="fokus-nav-link {% if 'categoria' in request.resolver_match.url_name or 'produto' in request.resolver_match.url_name or 'estoque_virtual' in request.resolver_match.url_name %}active{% endif %}"
                        data-bs-toggle="collapse" href="#subCatalogo" role="button" aria-expanded="false">
                         <span class="fokus-nav-link-left">
                             <i class="bi bi-journal-bookmark nav-icon"></i>
@@ -84,10 +84,11 @@
                         </span>
                         <i class="bi bi-chevron-down small opacity-50"></i>
                     </a>
-                    <div class="collapse {% if 'categoria' in request.resolver_match.url_name or 'produto' in request.resolver_match.url_name %}show{% endif %}" id="subCatalogo">
+                    <div class="collapse {% if 'categoria' in request.resolver_match.url_name or 'produto' in request.resolver_match.url_name or 'estoque_virtual' in request.resolver_match.url_name %}show{% endif %}" id="subCatalogo">
                         <ul class="fokus-subnav">
                             <li><a href="{% url 'produto_list' %}" data-fokus-nav="true">Produtos</a></li>
                             <li><a href="{% url 'categoria_list' %}" data-fokus-nav="true">Categorias</a></li>
+                            {% if rbac.catalogo_estoque_virtual and modulos_ativos.estoque_virtual %}<li><a href="{% url 'estoque_virtual_list' %}" data-fokus-nav="true">Estoque Virtual</a></li>{% endif %}
                         </ul>
                     </div>
                 </li>

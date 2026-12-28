@@ -34,7 +34,7 @@
     <div class="col-md-4">
         <div class="card shadow-sm border-start border-4 {% if total_rupturas > 0 %}border-danger{% else %}border-secondary{% endif %}">
             <div class="card-body py-3">
-                <div class="text-muted small fw-semibold">ALERTAS DE RUPTURA</div>
+                <div class="text-muted small fw-semibold">COM FALTA DE ESTOQUE</div>
                 <h3 class="fw-bold {% if total_rupturas > 0 %}text-danger{% else %}text-muted{% endif %} mb-0">{{ total_rupturas|default:0 }}</h3>
             </div>
         </div>
@@ -48,7 +48,7 @@
             <div class="col-md-4">
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                    <input type="text" name="q" value="{{ termo_busca }}" class="form-control" placeholder="Buscar por nº do pedido, comprador ou item...">
+                    <input type="text" name="q" value="{{ termo_busca }}" class="form-control" placeholder="Buscar por nº do pedido, comprador, item ou SKU...">
                 </div>
             </div>
             {% if is_dev %}
@@ -71,11 +71,13 @@
             </div>
             <div class="col-md-2">
                 <select name="ruptura" class="form-select">
-                    <option value="">Status de Ruptura</option>
-                    <option value="1" {% if ruptura_filtro == '1' %}selected{% endif %}>Apenas com Ruptura</option>
+                    <option value="">Falta de estoque</option>
+                    <option value="retido" {% if ruptura_filtro == 'retido' %}selected{% endif %}>Aguardando decisão</option>
+                    <option value="virtual" {% if ruptura_filtro == 'virtual' %}selected{% endif %}>No estoque virtual</option>
+                    <option value="1" {% if ruptura_filtro == '1' %}selected{% endif %}>Já teve falta</option>
                 </select>
             </div>
-            <div class="col-md-1 d-flex gap-1">
+            <div class="col-md-auto d-flex gap-1">
                 <button type="submit" class="btn btn-secondary w-100"><i class="bi bi-funnel"></i></button>
                 {% if termo_busca or canal_filtro or ruptura_filtro or loja_filtro %}
                     <a href="{% url 'pedido_list' %}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
@@ -88,7 +90,7 @@
 <!-- TABELA DE PEDIDOS -->
 <div class="card shadow-sm">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 tabela-acoes">
             <thead class="table-light">
                 <tr>
                     <th>Data / Hora</th>
@@ -98,7 +100,7 @@
                     {% if is_dev %}<th>Loja</th>{% endif %}
                     <th class="text-end">Valor Total</th>
                     <th class="text-center">Status</th>
-                    <th class="text-center">Status de Ruptura</th>
+                    <th class="text-center">Estoque</th>
                     <th class="text-end">Ações</th>
                 </tr>
             </thead>
@@ -115,10 +117,10 @@
                         <td>{{ p.comprador_nome|default:"Comprador Marketplace" }}</td>
                         {% if is_dev %}<td>{{ p.loja.nome }}</td>{% endif %}
                         <td class="text-end fw-bold font-monospace">R$ {{ p.valor_total|floatformat:2 }}</td>
-                        <td class="text-center"><span class="badge bg-success">{{ p.get_status_display }}</span></td>
+                        <td class="text-center"><span class="badge {% if p.status == 'RETIDO' %}bg-warning text-dark{% elif p.status == 'CANCELADO' %}bg-secondary{% else %}bg-success{% endif %}">{% if p.status == 'RETIDO' %}Retido{% else %}{{ p.get_status_display }}{% endif %}</span></td>
                         <td class="text-center">
                             {% if p.teve_ruptura_estoque %}
-                                <span class="badge bg-danger" title="Venda gerou saldo negativo de estoque"><i class="bi bi-exclamation-triangle"></i> Ruptura</span>
+                                <span class="badge bg-danger" title="Venda maior que o saldo real"><i class="bi bi-exclamation-triangle"></i> Faltou</span>
                             {% else %}
                                 <span class="badge bg-light text-muted border">Normal</span>
                             {% endif %}

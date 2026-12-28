@@ -1,6 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o tipo Decimal para tratamento financeiro e monetário preciso sem erros de arredondamento
+import logging
 from decimal import Decimal
 
 # Importa tipagens estáticas da biblioteca typing para assinaturas formais de métodos
@@ -25,13 +26,16 @@ from apps.marketplaces.connectors.factory import get_connector_for_conta
 from apps.marketplaces.utils import safe_decimal, safe_int
 
 # Importa as entidades de catálogo: Produto (estoque físico) e AnuncioMarketplace (anúncio legado)
+from apps.catalogo import estoque
 from apps.catalogo.models import Produto, AnuncioMarketplace
 
 # Importa os modelos de persistência de pedidos e seus itens vendidos
-from .models import PedidoVenda, ItemPedidoVenda
+from .models import BaixaItemPedido, ItemPedidoVenda, PedidoVenda
 
 # Importa o enum com as constantes de status de pedidos no Hub
 from .enums import StatusPedidoEnum
+
+logger = logging.getLogger(__name__)
 
 
 # Declaração da classe do serviço que orquestra a ingestão de pedidos, dedução atômica de estoque e broadcast multicanal
@@ -147,264 +151,108 @@ class ProcessamentoPedidoService:
                 # Retorna idempotência positiva informando o processamento prévio
                 return True, f"Pedido #{pedido_id_externo} já processado anteriormente.", pedido_existente
 
-            # Flag acumuladora para registrar se houve pelo menos uma ocorrência de estoque negativo no pedido
-            houve_ruptura_geral = False
-
-            # Itera sobre cada item comercial vendido constante no payload
-            for item_raw in itens_payload:
-                # Ignora entradas malformadas que não sejam estruturas do tipo dicionário
-                if not isinstance(item_raw, dict):
-                    continue
-
-                # Extrai o sub-dicionário 'item' se encapsulado ou mantém o próprio dicionário
-                item_info = item_raw.get('item', item_raw)
-                if not isinstance(item_info, dict):
-                    item_info = item_raw
-
-                # Obtém o identificador externo do anúncio/item vendido
-                item_id_ext = str(item_info.get('id', item_raw.get('item_id', ''))).strip()
-
-                # Obtém o título comercial do produto vendido
-                titulo = item_info.get('title', item_raw.get('titulo', 'Item Vendido'))
-
-                # Obtém e valida a quantidade vendida aplicando piso mínimo de 1 unidade
-                quantidade = max(1, safe_int(item_raw.get('quantity'), default=1))
-
-                # Extrai o valor unitário cobrado por item a partir de múltiplos atributos comuns
-                unit_price_val = item_raw.get('unit_price')
-                if unit_price_val is None:
-                    unit_price_val = item_raw.get('full_unit_price')
-                if unit_price_val is None:
-                    unit_price_val = item_raw.get('preco_unitario')
-                if unit_price_val is None:
-                    unit_price_val = item_raw.get('price')
-                # Converte o preço unitário em Decimal seguro
-                unit_price = safe_decimal(unit_price_val, Decimal('0.00'))
-
-                # 1. Busca prioritária pelo Anuncio moderno (apps.anuncios.models.Anuncio)
-                # Importação tardia do modelo moderno de Anúncio unificado
-                from apps.anuncios.models import Anuncio
-                anuncio_v2 = None
-
-                # Busca o anúncio filtrando rigorosamente pela conta de integração atual
-                if conta:
-                    anuncio_v2 = Anuncio.objects.filter(
-                        conta=conta, item_id_externo=item_id_ext
-                    ).prefetch_related('itens_composicao__produto').first()
-
-                # Se não encontrado pela conta, busca pelos anúncios pertencentes à loja tenant
-                if not anuncio_v2:
-                    anuncio_v2 = Anuncio.objects.filter(
-                        conta__loja=loja, item_id_externo=item_id_ext
-                    ).prefetch_related('itens_composicao__produto').first()
-
-                # Fallback adicional: busca pelo ID externo sem filtro de conta
-                if not anuncio_v2:
-                    anuncio_v2 = Anuncio.objects.filter(
-                        item_id_externo=item_id_ext
-                    ).prefetch_related('itens_composicao__produto').first()
-
-                # 2. Localiza anúncio legado AnuncioMarketplace se existir
-                # Consulta de retrocompatibilidade para anúncios legados
-                anuncio_legado = AnuncioMarketplace.objects.filter(
-                    conta_marketplace__loja=loja, item_id_externo=item_id_ext
-                ).first()
-
-                # Lista de componentes físicos para anúncios compostos (Kits/Combos)
-                composicoes = []
-                # Se o anúncio moderno foi localizado
-                if anuncio_v2:
-                    # Sobrescreve o título se estiver ausente ou for o valor de fallback
-                    if not titulo or titulo == 'Item Vendido':
-                        titulo = anuncio_v2.titulo
-                    # Carrega as regras de composição ordenadas por ID do produto físico
-                    composicoes = list(anuncio_v2.itens_composicao.select_related('produto').order_by('produto_id'))
-
-                # Inicializa variáveis de controle de estoque para a linha do item
-                produto = None
-                estoque_ant = None
-                estoque_pos = None
-                teve_ruptura = False
-                estoque_baixado = False
-
-                # Resolve o nome legível do marketplace para descrições de auditoria
-                try:
-                    canal_label = CanalMarketplaceEnum(canal).label
-                except (ValueError, TypeError):
-                    canal_label = str(canal or 'Marketplace').title()
-
-                # CENÁRIO 1: Anúncio possui composição vinculada (Kit, Combo ou Simples com regras)
-                if composicoes:
-                    # Composição heterogênea ou homogênea (Kit/Combo/Simples)
-                    # Dedução ordenada por produto_id para prevenir deadlocks (ADR-008, ADR-009)
-                    # Itera por cada componente físico que compõe a unidade vendida
-                    for comp in composicoes:
-                        # Aplica bloqueio pessimista exclusivo na linha do produto para concorrência segura
-                        prod_locked = Produto.objects.select_for_update().get(pk=comp.produto_id)
-
-                        # Vincula o primeiro produto da composição como referência principal do item
-                        if produto is None:
-                            produto = prod_locked
-
-                        # Calcula o total de unidades físicas a deduzir (quantidade vendida vezes o multiplicador do kit)
-                        qtd_deduzir = quantidade * comp.quantidade
-
-                        # Registra o saldo físico anterior
-                        saldo_ant = prod_locked.estoque
-
-                        # Calcula o novo saldo físico resultante
-                        saldo_pos = saldo_ant - qtd_deduzir
-
-                        # Atualiza o saldo no objeto
-                        prod_locked.estoque = saldo_pos
-
-                        # Sinaliza para os hooks do modelo o motivo da alteração
-                        prod_locked._motivo_alteracao = 'VENDA_MARKETPLACE'
-
-                        # Persiste o saldo no banco de dados
-                        prod_locked.save(update_fields=['estoque', 'atualizado_em'])
-
-                        # Marca que a baixa de estoque foi efetivamente concretizada
-                        estoque_baixado = True
-
-                        # Guarda os saldos para preenchimento da linha do item de venda
-                        if estoque_ant is None:
-                            estoque_ant = saldo_ant
-                            estoque_pos = saldo_pos
-
-                        # Registro de Histórico de Estoque do Produto
-                        # Grava o histórico detalhado na linha do tempo do produto
-                        prod_locked.registrar_historico(
-                            estoque_anterior=saldo_ant,
-                            novo_estoque=saldo_pos,
-                            motivo=f"Baixa por venda via {canal_label} - Pedido #{pedido_id_externo} ({comp.quantidade}x)"
-                        )
-
-                        # Alerta de Ruptura se o saldo ficar negativo
-                        # Se o saldo resultante for negativo, caracteriza ruptura de inventário (RN-06)
-                        if saldo_pos < 0:
-                            teve_ruptura = True
-                            houve_ruptura_geral = True
-
-                            # Registra evento de auditoria técnica alertando a equipe operacional
-                            LogAuditoria.objects.create(
-                                loja=loja,
-                                evento=EventoAuditoriaEnum.ALERTA_RUPTURA_ESTOQUE,
-                                detalhes=(
-                                    f"ALERTA DE RUPTURA: Venda do pedido #{pedido_id_externo} no canal '{canal}' "
-                                    f"deixou o componente SKU '{prod_locked.sku}' com saldo NEGATIVO ({saldo_pos} un.). "
-                                    f"Estoque anterior: {saldo_ant} un. | Quantidade deduzida: {qtd_deduzir} un."
-                                )
-                            )
-
-                        # Registra log de auditoria técnica da baixa de estoque realizada com êxito
-                        LogAuditoria.objects.create(
-                            loja=loja,
-                            evento=EventoAuditoriaEnum.BAIXA_ESTOQUE_VENDA,
-                            detalhes=(
-                                f"Baixa automática de {qtd_deduzir} un. no componente SKU '{prod_locked.sku}' "
-                                f"por venda #{pedido_id_externo} ({canal}). Saldo: {saldo_ant} -> {saldo_pos}."
-                            )
-                        )
-
-                        # Propaga o novo saldo do produto físico para todas as demais plataformas conectadas
-                        cls.propagar_estoque_multicanal(prod_locked, canal_origem=canal)
-
-                    # Atualiza o estoque publicado no anúncio com a nova cota
-                    # Recalcula a cota máxima de venda disponível no anúncio após a dedução dos componentes
-                    anuncio_v2.estoque_publicado = anuncio_v2.calcular_cota_disponivel()
-                    anuncio_v2.save(update_fields=['estoque_publicado', 'atualizado_em'])
-
-                # CENÁRIO 2: Anúncio direto/legado sem tabela de composição
-                else:
-                    # Anúncio sem composição direta ou busca por SKU direto / legado
-                    # Tenta associar o produto através do SKU vendedor do anúncio moderno
-                    if anuncio_v2 and anuncio_v2.sku_vendedor:
-                        produto = Produto.objects.filter(loja=loja, sku=anuncio_v2.sku_vendedor).first()
-                    # Tenta associar através do anúncio legado
-                    elif anuncio_legado:
-                        produto = anuncio_legado.produto
-                    # Tenta resolver via SKU de vendedor enviado no payload do marketplace
-                    else:
-                        sku_seller = item_info.get('seller_sku', item_info.get('seller_custom_field', ''))
-                        if sku_seller:
-                            produto = Produto.objects.filter(loja=loja, sku=sku_seller).first()
-
-                    # Se um produto físico do catálogo foi identificado
-                    if produto:
-                        # Executa bloqueio pessimista na linha do produto (select_for_update)
-                        prod_locked = Produto.objects.select_for_update().get(pk=produto.pk)
-
-                        # Coleta saldo anterior
-                        estoque_ant = prod_locked.estoque
-                        qtd_deduzir = quantidade
-                        estoque_pos = estoque_ant - qtd_deduzir
-
-                        # Atualiza saldo no produto
-                        prod_locked.estoque = estoque_pos
-                        prod_locked._motivo_alteracao = 'VENDA_MARKETPLACE'
-                        prod_locked.save(update_fields=['estoque', 'atualizado_em'])
-                        estoque_baixado = True
-
-                        # Grava registro na trilha de histórico de estoque
-                        prod_locked.registrar_historico(
-                            estoque_anterior=estoque_ant,
-                            novo_estoque=estoque_pos,
-                            motivo=f"Baixa por venda via {canal_label} - Pedido #{pedido_id_externo}"
-                        )
-
-                        # Se o saldo pós-baixa for negativo, sinaliza alerta de ruptura
-                        if estoque_pos < 0:
-                            teve_ruptura = True
-                            houve_ruptura_geral = True
-
-                            # Registra evento de auditoria para o estoque em ruptura
-                            LogAuditoria.objects.create(
-                                loja=loja,
-                                evento=EventoAuditoriaEnum.ALERTA_RUPTURA_ESTOQUE,
-                                detalhes=(
-                                    f"ALERTA DE RUPTURA: Venda do pedido #{pedido_id_externo} no canal '{canal}' "
-                                    f"deixou o produto SKU '{prod_locked.sku}' com saldo NEGATIVO ({estoque_pos} un.). "
-                                    f"Estoque anterior: {estoque_ant} un. | Quantidade vendida: {qtd_deduzir} un."
-                                )
-                            )
-
-                        # Registra log de auditoria técnica da baixa de estoque efetuada
-                        LogAuditoria.objects.create(
-                            loja=loja,
-                            evento=EventoAuditoriaEnum.BAIXA_ESTOQUE_VENDA,
-                            detalhes=(
-                                f"Baixa automática de {qtd_deduzir} un. no SKU '{prod_locked.sku}' por venda #{pedido_id_externo} ({canal}). "
-                                f"Saldo: {estoque_ant} -> {estoque_pos}."
-                            )
-                        )
-
-                        # Propaga o saldo recalculado aos demais canais
-                        cls.propagar_estoque_multicanal(prod_locked, canal_origem=canal)
-
-                # Persiste a linha detalhada do item vendido associado ao pedido
-                ItemPedidoVenda.objects.create(
-                    pedido=pedido,
-                    produto=produto,
-                    anuncio_marketplace=anuncio_legado,
-                    item_id_externo=item_id_ext,
-                    titulo_anuncio=titulo,
-                    quantidade=quantidade,
-                    preco_unitario=unit_price,
-                    status_integracao='vinculado' if produto else 'pendente_vinculo',
-                    estoque_baixado=estoque_baixado,
-                    estoque_anterior=estoque_ant,
-                    estoque_posterior=estoque_pos,
-                    ruptura_estoque=teve_ruptura
-                )
-
-            # Se houve ruptura de estoque em qualquer item, marca a flag correspondente no pedido
-            if houve_ruptura_geral:
-                pedido.teve_ruptura_estoque = True
-                pedido.save(update_fields=['teve_ruptura_estoque', 'atualizado_em'])
+            cls.registrar_itens(pedido, itens_payload)
 
         # Retorna tupla de sucesso com a instância persistida do pedido
         return True, f"Pedido #{pedido_id_externo} processado com sucesso!", pedido
+
+    @classmethod
+    def registrar_itens(cls, pedido: PedidoVenda, itens: list) -> None:
+        """
+        O QUE FAZ: Grava os itens da venda e retira as unidades do estoque. É a única baixa por venda do sistema (RN-05).
+        POR QUE FAZ: Com duas baixas diferentes, uma deixava o saldo negativo e a outra perdia a quantidade que faltou.
+        MULTI-TENANCY: Anúncio e produto são procurados só na loja do pedido; sem vínculo, o item fica pendente.
+        """
+        with transaction.atomic():
+            for item in itens:
+                if isinstance(item, dict):
+                    cls._registrar_item(pedido, item)
+            baixas = BaixaItemPedido.objects.filter(item__pedido=pedido)
+            if baixas.filter(quantidade_retida__gt=0).exists():
+                pedido.status = StatusPedidoEnum.RETIDO
+            pedido.teve_ruptura_estoque = pedido.itens.filter(ruptura_estoque=True).exists()
+            pedido.save(update_fields=['status', 'teve_ruptura_estoque', 'atualizado_em'])
+
+    @staticmethod
+    def _componentes(pedido, item_info, item_id):
+        """Produtos que a venda consome: [(produto_id, unidades por venda)], o anúncio e o vínculo do cadastro antigo."""
+        from apps.anuncios.models import Anuncio
+        da_loja = Anuncio.objects.filter(conta__loja=pedido.loja, conta__canal=pedido.canal_origem, item_id_externo=item_id)
+        anuncio = da_loja.filter(conta=pedido.conta_marketplace).first() or da_loja.first()
+        vinculos = AnuncioMarketplace.objects.filter(
+            conta_marketplace__loja=pedido.loja, conta_marketplace__canal=pedido.canal_origem, item_id_externo=item_id)
+        vinculo = vinculos.filter(conta_marketplace=pedido.conta_marketplace).first() or vinculos.first()
+        if anuncio:
+            composicao = list(anuncio.itens_composicao.filter(produto__loja=pedido.loja).order_by('produto_id')
+                              .values_list('produto_id', 'quantidade'))
+            if composicao:
+                return composicao, anuncio, vinculo
+        for sku in (anuncio and anuncio.sku_vendedor, None if vinculo else item_info.get('seller_sku') or item_info.get('seller_custom_field')):
+            produto = Produto.objects.filter(loja=pedido.loja, sku=str(sku).strip().upper()).first() if sku else None
+            if produto:
+                return [(produto.pk, 1)], anuncio, vinculo
+        return ([(vinculo.produto_id, 1)] if vinculo else []), anuncio, vinculo
+
+    @classmethod
+    def _registrar_item(cls, pedido: PedidoVenda, dados: dict) -> None:
+        item_info = dados['item'] if isinstance(dados.get('item'), dict) else dados
+        item_id = str(item_info.get('id') or dados.get('item_id') or dados.get('id') or '').strip()
+        quantidade = max(1, safe_int(dados.get('quantity'), default=1))
+        preco = next((dados[c] for c in ('unit_price', 'full_unit_price', 'preco_unitario', 'price') if dados.get(c) is not None), None)
+        componentes, anuncio, vinculo = cls._componentes(pedido, item_info, item_id)
+        titulo = item_info.get('title') or dados.get('title') or dados.get('titulo') or (anuncio.titulo if anuncio else '')
+
+        item = ItemPedidoVenda.objects.create(
+            pedido=pedido, anuncio_marketplace=vinculo, item_id_externo=item_id, titulo_anuncio=titulo or f'Item {item_id}',
+            quantidade=quantidade, preco_unitario=safe_decimal(preco, Decimal('0.00')),
+            status_integracao='vinculado' if componentes else 'pendente_vinculo',
+        )
+        if not componentes:
+            LogAuditoria.objects.create(
+                loja=pedido.loja, evento=EventoAuditoriaEnum.ALERTA_RUPTURA_ESTOQUE,
+                detalhes=(f"AVISO DE RECONCILIAÇÃO: Item '{item_id}' ({titulo}) do pedido #{pedido.pedido_id_externo} "
+                          f"não possui anúncio ou produto vinculado no catálogo da loja '{pedido.loja.nome}'. "
+                          f"Item gravado com status 'pendente_vinculo' para reconciliação manual posterior."))
+            return
+
+        # Sempre na ordem do produto_id: dois pedidos simultâneos nunca travam os mesmos SKUs em ordem trocada (ADR-008)
+        for produto_id, por_venda in componentes:
+            produto = Produto.objects.select_for_update().select_related('loja').get(pk=produto_id, loja=pedido.loja)
+            anterior, pedida = produto.estoque, quantidade * por_venda
+            baixa = estoque.retirar(produto, pedida)
+            estoque.gravar(produto, anterior, f'Baixa por venda via {pedido.get_canal_origem_display()} - Pedido #{pedido.pedido_id_externo}',
+                           venda=True)
+            BaixaItemPedido.objects.create(item=item, produto=produto, quantidade_real=baixa.real, quantidade_virtual=baixa.virtual,
+                                           quantidade_retida=baixa.retida)
+            cls._auditar_baixa(pedido, produto, anterior, pedida, baixa)
+            if item.produto_id is None:
+                item.produto, item.estoque_anterior, item.estoque_posterior = produto, anterior, produto.estoque
+            item.ruptura_estoque = item.ruptura_estoque or bool(baixa.virtual or baixa.retida)
+            if produto.estoque == anterior:                  # nada saiu do real, mas o canal vendeu: reenvia o saldo certo
+                cls.propagar_estoque_multicanal(produto)
+        item.estoque_baixado = not item.baixas.filter(quantidade_retida__gt=0).exists()
+        item.save()
+        if anuncio:
+            anuncio.estoque_publicado = anuncio.calcular_cota_disponivel() if anuncio.itens_composicao.exists() else item.produto.estoque
+            anuncio.status_sincronizacao = 'ENVIADO'
+            anuncio.save(update_fields=['estoque_publicado', 'status_sincronizacao', 'atualizado_em'])
+
+    @staticmethod
+    def _auditar_baixa(pedido, produto, anterior, pedida, baixa) -> None:
+        LogAuditoria.objects.create(
+            loja=pedido.loja, evento=EventoAuditoriaEnum.BAIXA_ESTOQUE_VENDA,
+            detalhes=(f"Baixa automática por venda: pedido #{pedido.pedido_id_externo}, SKU '{produto.sku}', {pedida} un. vendidas. "
+                      f"Estoque real: {anterior} -> {produto.estoque}."))
+        if baixa.virtual:
+            LogAuditoria.objects.create(
+                loja=pedido.loja, evento=EventoAuditoriaEnum.ALERTA_RUPTURA_ESTOQUE,
+                detalhes=(f"ESTOQUE VIRTUAL: o pedido #{pedido.pedido_id_externo} vendeu {baixa.virtual} un. do SKU '{produto.sku}' sem saldo real. "
+                          f"Negativo no virtual: {produto.virtual_devido} un."))
+        if baixa.retida:
+            LogAuditoria.objects.create(
+                loja=pedido.loja, evento=EventoAuditoriaEnum.PEDIDO_RETIDO,
+                detalhes=(f"O pedido #{pedido.pedido_id_externo} ficou retido: faltam {baixa.retida} un. do SKU '{produto.sku}' "
+                          f"e o estoque virtual não cobre. Aguarda a decisão do seller."))
 
     # Método de classe responsável por broadcast do saldo de estoque para outros marketplaces
     @classmethod
@@ -416,18 +264,13 @@ class ProcessamentoPedidoService:
         """
         # Fim da docstring explicativa
 
-        # Recupera todos os anúncios do catálogo vinculados ao produto e pré-carrega a conta de marketplace
-        anuncios = produto.anuncios.select_related('conta_marketplace').all()
-
-        # Itera disparando a sincronização de estoque para cada anúncio ativo em outras contas
-        for anuncio in anuncios:
-            conta = anuncio.conta_marketplace
-            # Não reenvia para o mesmo canal se for a origem imediata do webhook (opcional)
-            # Instancia o conector específico para a conta através da Factory
-            connector = get_connector_for_conta(conta)
+        from apps.anuncios.models import Anuncio
+        envios = [(a.conta_marketplace, a.item_id_externo, produto.estoque)
+                  for a in produto.anuncios.select_related('conta_marketplace')]
+        envios += [(a.conta, a.item_id_externo, a.calcular_cota_disponivel())
+                   for a in Anuncio.objects.filter(composicoes__produto=produto).select_related('conta').distinct()]
+        for conta, item_id, saldo in envios:
             try:
-                # Dispara a chamada de rede para atualização remota de estoque no marketplace
-                connector.atualizar_estoque(anuncio.item_id_externo, produto.estoque)
-            # Captura exceções de rede ou recusa da API prevenindo interrupção do loop principal
+                get_connector_for_conta(conta).atualizar_estoque(item_id, saldo)
             except Exception:
-                pass
+                logger.warning('Falha ao enviar o estoque do anúncio %s', item_id, exc_info=True)

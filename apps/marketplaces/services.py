@@ -43,6 +43,7 @@ from apps.pedidos.models import PedidoVenda, ItemPedidoVenda
 
 # Importa enumeração de status do ciclo de vida dos pedidos
 from apps.pedidos.enums import StatusPedidoEnum
+from apps.pedidos.services import ProcessamentoPedidoService
 
 # Instancia o logger específico deste módulo
 logger = logging.getLogger(__name__)
@@ -295,21 +296,19 @@ class MercadoLivreWebhookService:
                 # Ajuste 2: Proteção de concorrência com captura de IntegrityError no banco
                 # Atualiza ou cria a entidade PedidoVenda vinculando loja, conta e comprador
                 try:
-                    pedido, _ = PedidoVenda.objects.update_or_create(
+                    pedido = PedidoVenda.objects.create(
                         canal_origem=CanalMarketplaceEnum.MERCADOLIVRE,
                         pedido_id_externo=pedido_id_ext,
-                        defaults={
-                            'loja': loja_pedido,
-                            'conta_marketplace': conta,
-                            'status_externo': str(order_data.get('status', 'paid')),
-                            'status': StatusPedidoEnum.PAGO,
-                            'comprador_nome': comprador_nome,
-                            'comprador_documento': comprador_doc,
-                            'valor_total': valor_total,
-                            'valor_frete': valor_frete,
-                            'payload_original': order_data,
-                            'processado_com_sucesso': True,
-                        }
+                        loja=loja_pedido,
+                        conta_marketplace=conta,
+                        status_externo=str(order_data.get('status', 'paid')),
+                        status=StatusPedidoEnum.PAGO,
+                        comprador_nome=comprador_nome,
+                        comprador_documento=comprador_doc,
+                        valor_total=valor_total,
+                        valor_frete=valor_frete,
+                        payload_original=order_data,
+                        processado_com_sucesso=True,
                     )
                 # Captura colisão de concorrência detectada pela constraint única do banco
                 except IntegrityError as ie:
@@ -323,240 +322,8 @@ class MercadoLivreWebhookService:
                         "message": f"Notificação duplicada/concorrente para '{resource}'. Pedido #{pedido_id_ext} já gravado por transação concorrente."
                     }
 
-                # Limpa itens pré-existentes se for reprocessamento
-                # Remove itens anteriores vinculados ao pedido para regravação atômica consistente
-                pedido.itens.all().delete()
-                # Inicializa flag que detectará estoque insuficiente
-                houve_ruptura = False
-
-                # Itera por cada item integrante do pedido remoto
-                for order_item in order_items:
-                    if not isinstance(order_item, dict):
-                        continue
-                    # Normaliza o dicionário de informações do item
-                    item_info = order_item.get('item', {}) if isinstance(order_item.get('item'), dict) else order_item
-                    item_id = item_info.get('id') or order_item.get('item_id') or order_item.get('id')
-                    item_id_externo = str(item_id or '').strip()
-                    qtd_vendida = max(1, safe_int(order_item.get('quantity'), default=1))
-
-                    # Extrai e converte o preço unitário praticado na venda
-                    unit_price_val = order_item.get('unit_price')
-                    if unit_price_val is None:
-                        unit_price_val = order_item.get('full_unit_price')
-                    if unit_price_val is None:
-                        unit_price_val = order_item.get('price')
-                    unit_price = safe_decimal(unit_price_val, Decimal('0.00'))
-                    titulo_item = item_info.get('title') or order_item.get('title', '')
-
-                    # Localiza o Anuncio no sistema estritamente no escopo da conta
-                    # Consulta anúncio carregando composições de kit
-                    anuncio = Anuncio.objects.filter(
-                        conta=conta, item_id_externo=item_id_externo
-                    ).prefetch_related('itens_composicao__produto').first()
-
-                    # Consulta se há vínculo no modelo complementar AnuncioMarketplace
-                    anuncio_mkt = AnuncioMarketplace.objects.filter(
-                        conta_marketplace=conta, item_id_externo=item_id_externo
-                    ).first()
-
-                    prod_vinculado = None
-                    saldo_ant_item = None
-                    novo_saldo_item = None
-                    item_ruptura = False
-
-                    # Cenário 1: O anúncio foi localizado na tabela Anuncio
-                    if anuncio:
-                        if not titulo_item:
-                            titulo_item = anuncio.titulo
-                        # Obtém as composições de produtos do anúncio (suporte a kits e combos)
-                        composicoes = anuncio.itens_composicao.order_by('produto_id')
-                        # Se o anúncio for composto por itens de composição
-                        if composicoes.exists():
-                            for comp in composicoes:
-                                # Bloqueia pessimistamente a linha do produto físico para evitar corrida de estoque
-                                prod_locked = Produto.objects.select_for_update().get(pk=comp.produto_id)
-                                prod_vinculado = prod_locked
-                                # Quantidade a baixar é a quantidade vendida multiplicada pelo fator do item no kit
-                                qtd_baixa = qtd_vendida * comp.quantidade
-                                saldo_ant = prod_locked.estoque
-                                novo_saldo = max(0, saldo_ant - qtd_baixa)
-                                saldo_ant_item = saldo_ant
-                                novo_saldo_item = novo_saldo
-
-                                # Se o saldo físico for menor que a quantidade exigida, marca evento de ruptura
-                                if saldo_ant < qtd_baixa:
-                                    item_ruptura = True
-                                    houve_ruptura = True
-
-                                # Define motivo interno para rastreamento no modelo
-                                prod_locked._motivo_alteracao = 'VENDA_MARKETPLACE'
-                                prod_locked.estoque = novo_saldo
-                                prod_locked.save(update_fields=['estoque', 'atualizado_em'])
-
-                                # Registra auditoria histórica no catálogo
-                                prod_locked.registrar_historico(
-                                    estoque_anterior=saldo_ant,
-                                    novo_estoque=novo_saldo,
-                                    motivo=f"Baixa por venda via Mercado Livre - Pedido #{pedido_id_ext}"
-                                )
-
-                                # Registra log de governança de baixa de estoque
-                                LogAuditoria.objects.create(
-                                    loja=prod_locked.loja,
-                                    evento=EventoAuditoriaEnum.BAIXA_ESTOQUE_VENDA,
-                                    detalhes=(
-                                        f"Baixa automática de estoque por venda: Pedido {resource}. "
-                                        f"Anúncio: {anuncio.item_id_externo} ({anuncio.titulo[:30]}). "
-                                        f"Qtd vendida: {qtd_vendida} un. Multiplicador: {comp.quantidade}x. "
-                                        f"Total baixado do SKU '{prod_locked.sku}': {qtd_baixa} un. "
-                                        f"Saldo anterior: {saldo_ant} -> Novo saldo: {novo_saldo} un."
-                                    )
-                                )
-
-                            # Recalcula a cota disponível do anúncio composto e persiste
-                            anuncio.estoque_publicado = anuncio.calcular_cota_disponivel()
-                            anuncio.save(update_fields=['estoque_publicado', 'atualizado_em'])
-                        # Se o anúncio não possuir itens_composicao, busca vinculação direta por SKU
-                        else:
-                            # Anúncio sem composição direta: tenta por sku_vendedor
-                            sku = anuncio.sku_vendedor or item_info.get('seller_sku')
-                            if sku:
-                                # Trava o produto correspondente ao SKU no banco
-                                prod_locked = Produto.objects.select_for_update().filter(
-                                    loja=anuncio.conta.loja, sku=sku
-                                ).first()
-                                if prod_locked:
-                                    prod_vinculado = prod_locked
-                                    qtd_baixa = qtd_vendida
-                                    saldo_ant = prod_locked.estoque
-                                    novo_saldo = max(0, saldo_ant - qtd_baixa)
-                                    saldo_ant_item = saldo_ant
-                                    novo_saldo_item = novo_saldo
-
-                                    if saldo_ant < qtd_baixa:
-                                        item_ruptura = True
-                                        houve_ruptura = True
-
-                                    prod_locked._motivo_alteracao = 'VENDA_MARKETPLACE'
-                                    prod_locked.estoque = novo_saldo
-                                    prod_locked.save(update_fields=['estoque', 'atualizado_em'])
-
-                                    prod_locked.registrar_historico(
-                                        estoque_anterior=saldo_ant,
-                                        novo_estoque=novo_saldo,
-                                        motivo=f"Baixa por venda via Mercado Livre - Pedido #{pedido_id_ext}"
-                                    )
-
-                                    anuncio.status_sincronizacao = 'ENVIADO'
-                                    anuncio.estoque_publicado = novo_saldo
-                                    anuncio.save(update_fields=['status_sincronizacao', 'estoque_publicado', 'atualizado_em'])
-
-                                    LogAuditoria.objects.create(
-                                        loja=prod_locked.loja,
-                                        evento=EventoAuditoriaEnum.BAIXA_ESTOQUE_VENDA,
-                                        detalhes=(
-                                            f"Baixa automática de estoque por venda (via SKU {sku}): Pedido {resource}. "
-                                            f"Total baixado do SKU '{prod_locked.sku}': {qtd_baixa} un. "
-                                            f"Saldo anterior: {saldo_ant} -> Novo saldo: {novo_saldo} un."
-                                        )
-                                    )
-                    # Cenário 2: Anúncio localizado via modelo legada AnuncioMarketplace
-                    elif anuncio_mkt and anuncio_mkt.produto:
-                        prod_locked = Produto.objects.select_for_update().get(pk=anuncio_mkt.produto_id)
-                        prod_vinculado = prod_locked
-                        qtd_baixa = qtd_vendida
-                        saldo_ant = prod_locked.estoque
-                        novo_saldo = max(0, saldo_ant - qtd_baixa)
-                        saldo_ant_item = saldo_ant
-                        novo_saldo_item = novo_saldo
-
-                        if saldo_ant < qtd_baixa:
-                            item_ruptura = True
-                            houve_ruptura = True
-
-                        prod_locked._motivo_alteracao = 'VENDA_MARKETPLACE'
-                        prod_locked.estoque = novo_saldo
-                        prod_locked.save(update_fields=['estoque', 'atualizado_em'])
-
-                        prod_locked.registrar_historico(
-                            estoque_anterior=saldo_ant,
-                            novo_estoque=novo_saldo,
-                            motivo=f"Baixa por venda via Mercado Livre - Pedido #{pedido_id_ext}"
-                        )
-                    # Cenário 3: Resolução de contingência (fallback) por SKU direto informado no payload da venda
-                    else:
-                        # Fallback por SKU do seller dentro da loja identificada
-                        sku = item_info.get('seller_sku', item_info.get('seller_custom_field'))
-                        if sku:
-                            prod_locked = Produto.objects.select_for_update().filter(
-                                loja=loja_pedido, sku=sku
-                            ).first()
-                            if prod_locked:
-                                prod_vinculado = prod_locked
-                                qtd_baixa = qtd_vendida
-                                saldo_ant = prod_locked.estoque
-                                novo_saldo = max(0, saldo_ant - qtd_baixa)
-                                saldo_ant_item = saldo_ant
-                                novo_saldo_item = novo_saldo
-
-                                if saldo_ant < qtd_baixa:
-                                    item_ruptura = True
-                                    houve_ruptura = True
-
-                                prod_locked._motivo_alteracao = 'VENDA_MARKETPLACE'
-                                prod_locked.estoque = novo_saldo
-                                prod_locked.save(update_fields=['estoque', 'atualizado_em'])
-
-                                prod_locked.registrar_historico(
-                                    estoque_anterior=saldo_ant,
-                                    novo_estoque=novo_saldo,
-                                    motivo=f"Baixa por venda via Mercado Livre - Pedido #{pedido_id_ext}"
-                                )
-
-                    # Tarefa 2: Se o produto não foi localizado no catálogo da loja, registra com status pendente de vínculo
-                    # Define flags e alertas caso o SKU vendido não possua produto correspondente no catálogo local
-                    if prod_vinculado:
-                        status_integracao_item = 'vinculado'
-                        estoque_baixado_item = True
-                    else:
-                        status_integracao_item = 'pendente_vinculo'
-                        estoque_baixado_item = False
-                        # Gera alerta de conciliação para intervenção operacional
-                        LogAuditoria.objects.create(
-                            loja=loja_pedido,
-                            evento=EventoAuditoriaEnum.ALERTA_RUPTURA_ESTOQUE,
-                            detalhes=(
-                                f"AVISO DE RECONCILIAÇÃO: Item '{item_id_externo}' ({titulo_item}) do pedido #{pedido_id_ext} "
-                                f"não possui anúncio ou produto vinculado no catálogo da loja '{loja_pedido.nome}'. "
-                                f"Item gravado com status 'pendente_vinculo' para reconciliação manual posterior."
-                            )
-                        )
-                        logger.warning(
-                            f"[Webhook Meli] Item '{item_id_externo}' sem produto vinculado na loja '{loja_pedido.nome}'. "
-                            f"Gravado com status_integracao='pendente_vinculo'."
-                        )
-
-                    # Registra ItemPedidoVenda
-                    # Persiste a linha detalhada do item no pedido de venda
-                    ItemPedidoVenda.objects.create(
-                        pedido=pedido,
-                        produto=prod_vinculado,
-                        anuncio_marketplace=anuncio_mkt,
-                        item_id_externo=item_id_externo,
-                        titulo_anuncio=titulo_item or f"Item {item_id_externo}",
-                        quantidade=qtd_vendida,
-                        preco_unitario=unit_price,
-                        status_integracao=status_integracao_item,
-                        estoque_baixado=estoque_baixado_item,
-                        estoque_anterior=saldo_ant_item,
-                        estoque_posterior=novo_saldo_item,
-                        ruptura_estoque=item_ruptura
-                    )
-
-                # Se ao menos um dos itens sofreu ruptura por saldo insuficiente, marca a flag no cabeçalho do pedido
-                if houve_ruptura:
-                    pedido.teve_ruptura_estoque = True
-                    pedido.save(update_fields=['teve_ruptura_estoque', 'atualizado_em'])
+                # Itens e baixa pela regra única de estoque (RN-05 / ADR-027)
+                ProcessamentoPedidoService.registrar_itens(pedido, order_items)
 
                 # Sucesso: atualiza log para PROCESSADO
                 event_log.status = WebhookStatusEnum.PROCESSADO

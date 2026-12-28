@@ -21,7 +21,7 @@ from apps.anuncios.models import Anuncio, AnuncioComposicao, HistoricoSincroniza
 from apps.catalogo.models import AnuncioMarketplace, Categoria, HistoricoPreco, Produto
 from apps.financeiro.models import ConfiguracaoTaxasLoja, ParametroCanalMarketplace
 from apps.marketplaces.models import ContaMarketplace, LogAuditoria, LogSincronizacao, WebhookEventLog
-from apps.pedidos.models import ItemPedidoVenda, PedidoVenda
+from apps.pedidos.models import BaixaItemPedido, ItemPedidoVenda, PedidoVenda
 from apps.site.models import ConfigSite, ConfigTema
 from apps.tenancy.models import Loja, ModuloLoja, PerfilUsuario
 from apps.tenancy.permissions import (
@@ -110,6 +110,8 @@ ENTRADAS = {
                                   _pagina('anuncio_detail', 'anuncio')),
     'pedido': Entrada(PedidoVenda, 'pedidos', _tem(FUNC_PEDIDOS_VER), 'loja', _pagina('pedido_detail')),
     'item_pedido': Entrada(ItemPedidoVenda, 'pedidos', _tem(FUNC_PEDIDOS_VER), 'pedido__loja', _pagina('pedido_detail', 'pedido')),
+    'baixa_item_pedido': Entrada(BaixaItemPedido, 'pedidos', _tem(FUNC_PEDIDOS_VER), 'item__pedido__loja',
+                                 _pagina('pedido_detail', 'item.pedido')),
     'configuracao_taxas': Entrada(
         ConfiguracaoTaxasLoja, 'financeiro', _tem(FUNC_FINANCEIRO_TAXAS_EDITAR, FUNC_FINANCEIRO_SIMULADOR), 'loja', _edicao_ou_lista(
             lambda u, o: tem_funcionalidade(u, FUNC_FINANCEIRO_TAXAS_EDITAR), 'taxas_loja_update', lambda o: _lista('taxas_loja_list'))),

@@ -33,11 +33,10 @@
                     <span class="badge bg-success font-monospace">{{ prod.estoque }} un.</span>
                     {% elif prod.estoque > 0 %}
                     <span class="badge bg-warning text-dark font-monospace">{{ prod.estoque }} un.</span>
-                    {% elif prod.estoque == 0 %}
-                    <span class="badge bg-secondary font-monospace">0 un.</span>
                     {% else %}
-                    <span class="badge bg-danger font-monospace">{{ prod.estoque }} un. (Ruptura)</span>
+                    <span class="badge bg-secondary font-monospace">0 un.</span>
                     {% endif %}
+                    {% if prod.virtual_devido %}<span class="badge bg-danger font-monospace" title="Unidades vendidas sem saldo, no estoque virtual">Virtual -{{ prod.virtual_devido }}</span>{% endif %}
                 </td>
                 <td>
                     <div class="d-flex flex-wrap gap-1">

@@ -680,10 +680,8 @@ class SincronizacaoEstoquePrecoTestCase(TestCase):
     # Validação do tratamento defensivo contra estoques negativos no catálogo
     def test_bloqueio_saldo_negativo_defensivo(self):
         """Valida que valores negativos de estoque são clampados para zero."""
-        # Se produto ficar com estoque negativo (-5)
-        # Simula distorção de inventário com saldo físico negativo
-        self.produto_gamer.estoque = -5
-        # Salva a alteração
+        # O banco não guarda saldo real negativo (RN-05): a cota de um produto zerado é zero
+        self.produto_gamer.estoque = 0
         self.produto_gamer.save()
 
         # Calcula a cota disponível

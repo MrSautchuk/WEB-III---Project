@@ -27,7 +27,9 @@ from django.utils.decorators import method_decorator
 from django.http import Http404, JsonResponse, HttpResponse
 
 # Importa o mixin de autenticação para restringir telas administrativas apenas a operadores com sessão ativa
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from apps.core.rede import ip_cliente
 
 # Importa Q para consultas lógicas complexas (OR) e Sum para agregação estatística de valores totais
 from django.db.models import Q, Sum
@@ -42,7 +44,7 @@ from apps.tenancy.permissions import ModuloRequeridoMixin, usuario_is_dev
 
 # Importa a verificação da matriz RBAC exigida em cada tela
 from apps.accounts.rbac import (
-    RBACFuncionalidadeRequiredMixin, FUNC_PEDIDOS_VER
+    RBACFuncionalidadeRequiredMixin, FUNC_PEDIDOS_DECIDIR_RETIDO, FUNC_PEDIDOS_VER
 )
 
 # Importa os modelos de Conta integrada e Log de telemetria técnica de sincronização
@@ -58,7 +60,14 @@ from .models import PedidoVenda, ItemPedidoVenda
 from .enums import StatusPedidoEnum
 
 # Importa o serviço especialista responsável pela ingestão, baixa concorrente de estoque e broadcast
+from . import retencao
 from .services import ProcessamentoPedidoService
+
+FILTROS_FALTA = {
+    '1': Q(teve_ruptura_estoque=True),
+    'retido': Q(status=StatusPedidoEnum.RETIDO),
+    'virtual': Q(itens__baixas__quantidade_virtual__gt=0),
+}
 
 
 def _receber_pedido_assinado(request, canal, canal_enum, campos_pedido, campos_vendedor):
@@ -282,8 +291,8 @@ class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
 
         # Filtro específico para pedidos que sofreram ruptura de estoque (saldo negativo)
         ruptura_filtro = self.request.GET.get('ruptura', '').strip()
-        if ruptura_filtro == '1':
-            queryset = queryset.filter(teve_ruptura_estoque=True)
+        if ruptura_filtro in FILTROS_FALTA:
+            queryset = queryset.filter(pk__in=PedidoVenda.objects.filter(FILTROS_FALTA[ruptura_filtro]).values('pk'))
 
         # Filtro de busca textual abrangendo ID externo do pedido, nome do comprador e ID do item vendido
         busca = self.request.GET.get('q', '').strip()
@@ -291,7 +300,8 @@ class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
             queryset = queryset.filter(
                 Q(pedido_id_externo__icontains=busca) |
                 Q(comprador_nome__icontains=busca) |
-                Q(itens__item_id_externo__icontains=busca)
+                Q(itens__item_id_externo__icontains=busca) |
+                Q(itens__baixas__produto__sku__icontains=busca)
             ).distinct()
 
         # Retorna o queryset devidamente filtrado
@@ -374,5 +384,33 @@ class PedidoVendaDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncio
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         # Otimiza a consulta dos itens do pedido evitando queries repetidas no template
-        context['itens'] = self.object.itens.select_related('produto', 'anuncio_marketplace').all()
+        context['itens'] = self.object.itens.select_related('produto', 'anuncio_marketplace').prefetch_related('baixas__produto')
+        context['falta'] = retencao.situacao(self.object)
         return context
+
+
+class PedidoDecidirView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
+    """
+    O QUE FAZ: Registra a decisão do seller sobre a venda sem estoque (RN-05).
+    PERMISSÕES RBAC: pedidos.retido_decidir.
+    MULTI-TENANCY: Pedido de outra loja responde 404.
+    """
+    funcionalidade_requerida = FUNC_PEDIDOS_DECIDIR_RETIDO
+    modulo_requerido = 'pedidos'
+    http_method_names = ['post']
+
+    def post(self, request, public_id):
+        pedidos = PedidoVenda.objects.all()
+        if not usuario_is_dev(request.user):
+            pedidos = pedidos.filter(loja=request.user.perfil.loja_id)
+        pedido = get_object_or_404(pedidos, public_id=public_id)
+        acao = request.POST.get('acao', '')
+        try:
+            retencao.decidir(pedido.pk, acao, request.user, ip_cliente(request))
+        except retencao.DecisaoRecusada as erro:
+            messages.error(request, str(erro))
+        else:
+            messages.success(request, f'Pedido #{pedido.pedido_id_externo} {retencao.ACOES[acao]}.')
+            if acao == retencao.CANCELAR:
+                messages.warning(request, 'O Hub não avisa o canal: cancele também no marketplace.')
+        return redirect('pedido_detail', public_id=pedido.public_id)

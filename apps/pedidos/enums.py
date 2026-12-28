@@ -21,6 +21,9 @@ class StatusPedidoEnum(models.TextChoices):
     # Constante para pedidos cancelados antes do envio ou devolvidos
     CANCELADO = 'CANCELADO', 'Cancelado'
 
+    # Venda sem saldo que o estoque virtual não cobre: espera a decisão do seller (RN-05)
+    RETIDO = 'RETIDO', 'Retido — aguardando decisão'
+
     # Constante para pedidos despachados e em trânsito com transportadora/correios
     ENVIADO = 'ENVIADO', 'Enviado / Em Trânsito'
 

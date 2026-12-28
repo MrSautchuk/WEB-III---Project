@@ -20,6 +20,12 @@
                 <i class="bi bi-sliders me-2"></i>Ajuste de Balanço / Inventário (Gestores)
             </div>
             <div class="card-body p-4">
+                {% if produto.virtual_devido %}
+                <div class="alert alert-warning">
+                    Este SKU tem <strong>-{{ produto.virtual_devido }} un.</strong> no estoque virtual. O que entrar cobre primeiro esse negativo, e só o resto soma ao estoque real.
+                    Informe o total contado; para zerar o virtual, informe {{ produto.virtual_devido }} ou mais.
+                </div>
+                {% endif %}
                 <form id="formAjusteEstoque" method="post" novalidate>
                     {% csrf_token %}
 

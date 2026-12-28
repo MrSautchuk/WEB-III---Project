@@ -117,6 +117,9 @@ class EventoAuditoriaEnum(models.TextChoices):
 
     # Evento que audita a dedução transacional automática de estoque físico no momento da confirmação de compra remota
     BAIXA_ESTOQUE_VENDA = 'BAIXA_ESTOQUE_VENDA', 'Baixa Automática de Estoque por Venda'
+    ESTOQUE_VIRTUAL = 'ESTOQUE_VIRTUAL', 'Estoque Virtual Alterado'
+    PEDIDO_RETIDO = 'PEDIDO_RETIDO', 'Pedido Retido por Falta de Estoque'
+    PEDIDO_DECIDIDO = 'PEDIDO_DECIDIDO', 'Decisão sobre Pedido sem Estoque'
 
     # Evento crítico gerado quando o saldo do produto atinge zero ou fica negativo em virtude de vendas simultâneas
     ALERTA_RUPTURA_ESTOQUE = 'ALERTA_RUPTURA_ESTOQUE', 'Alerta de Ruptura / Saldo Negativo'

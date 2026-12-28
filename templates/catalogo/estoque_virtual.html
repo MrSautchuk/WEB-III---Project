@@ -1,0 +1,132 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "base.html" %}
+
+{% block title %}Estoque Virtual — Hub Marketplaces{% endblock %}
+{% block page_title %}Estoque Virtual{% endblock %}
+{% block page_subtitle %}Aceita a venda feita antes de o canal encerrar o SKU zerado. Não soma ao estoque nem é publicado.{% endblock %}
+
+{% block toolbar_actions %}
+    <a href="{% url 'produto_list' %}" class="btn btn-outline-secondary"><i class="bi bi-box-seam"></i> Produtos</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-sm-6">
+        <div class="card shadow-sm"><div class="card-body py-3">
+            <div class="text-muted small fw-semibold">SKUs ativados</div>
+            <div class="h3 fw-bold mb-0">{{ total_ativados }}</div>
+        </div></div>
+    </div>
+    <div class="col-sm-6">
+        <div class="card shadow-sm"><div class="card-body py-3">
+            <div class="text-muted small fw-semibold">Unidades vendidas sem saldo</div>
+            <div class="h3 fw-bold mb-0 {% if total_negativo %}text-danger{% endif %}">{% if total_negativo %}-{% endif %}{{ total_negativo }}</div>
+        </div></div>
+    </div>
+</div>
+
+<div class="card mb-4 shadow-sm">
+    <div class="card-body py-3">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-lg-4 col-md-6">
+                <label for="f-q" class="form-label small mb-1">SKU ou nome</label>
+                <input type="search" id="f-q" name="q" value="{{ filtros.q }}" class="form-control" maxlength="100">
+            </div>
+            <div class="col-lg-2 col-md-3 col-6">
+                <label for="f-situacao" class="form-label small mb-1">Situação</label>
+                <select id="f-situacao" name="situacao" class="form-select">
+                    {% for valor, nome in situacoes %}<option value="{{ valor }}" {% if filtros.situacao == valor %}selected{% endif %}>{{ nome }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-3 col-6">
+                <label for="f-saldo" class="form-label small mb-1">Saldo virtual</label>
+                <select id="f-saldo" name="saldo" class="form-select">
+                    <option value="">Qualquer</option>
+                    {% for valor, nome in saldos %}<option value="{{ valor }}" {% if filtros.saldo == valor %}selected{% endif %}>{{ nome }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-3 col-6">
+                <label for="f-categoria" class="form-label small mb-1">Categoria</label>
+                <select id="f-categoria" name="categoria" class="form-select">
+                    <option value="">Todas</option>
+                    {% for c in categorias %}<option value="{{ c.public_id }}" {% if filtros.categoria == c.public_id|stringformat:"s" %}selected{% endif %}>{{ c.nome }}{% if is_dev %} ({{ c.loja.nome }}){% endif %}</option>{% endfor %}
+                </select>
+            </div>
+            {% if is_dev %}
+            <div class="col-lg-4 col-md-4 col-6">
+                <label for="f-loja" class="form-label small mb-1">Loja</label>
+                <select id="f-loja" name="loja" class="form-select">
+                    <option value="">Todas</option>
+                    {% for l in lojas %}<option value="{{ l.public_id }}" {% if filtros.loja == l.public_id|stringformat:"s" %}selected{% endif %}>{{ l.nome }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="col-auto">
+                <button type="submit" class="btn btn-secondary"><i class="bi bi-funnel"></i> Filtrar</button>
+                {% if parametros %}<a href="{% url 'estoque_virtual_list' %}" class="btn btn-outline-secondary">Limpar</a>{% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Produto</th>
+                    <th class="text-center">Real</th>
+                    <th class="text-center">Virtual</th>
+                    <th>Pedidos</th>
+                    <th>Estoque virtual</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in produtos %}
+                <tr>
+                    <td>
+                        <a href="{% url 'produto_detail' public_id=p.public_id %}" class="fw-bold text-decoration-none">{{ p.nome }}</a>
+                        <div><code class="small">{{ p.sku }}</code> {% include 'includes/codigo.html' with de=p %}</div>
+                        {% if is_dev %}<small class="text-muted">{{ p.loja.nome }}{% if p.loja_id not in lojas_ligadas %} — recurso desligado na loja{% endif %}</small>{% endif %}
+                    </td>
+                    <td class="text-center font-monospace">{{ p.estoque }}</td>
+                    <td class="text-center font-monospace {% if p.virtual_devido %}text-danger fw-bold{% endif %}">{% if p.virtual_devido %}-{% endif %}{{ p.virtual_devido }}</td>
+                    <td class="small">
+                        {% if p.pedidos_no_virtual %}<a href="{% url 'pedido_list' %}?ruptura=virtual&amp;q={{ p.sku|urlencode }}">{{ p.pedidos_no_virtual }} no virtual</a><br>{% endif %}
+                        {% if p.pedidos_retidos %}<a href="{% url 'pedido_list' %}?ruptura=retido&amp;q={{ p.sku|urlencode }}" class="text-danger">{{ p.pedidos_retidos }} retido{{ p.pedidos_retidos|pluralize }}</a>{% endif %}
+                        {% if not p.pedidos_no_virtual and not p.pedidos_retidos %}<span class="text-muted">Nenhum</span>{% endif %}
+                    </td>
+                    <td>
+                        <form method="post" action="{% url 'estoque_virtual_salvar' public_id=p.public_id %}" class="d-flex flex-wrap align-items-center gap-3">
+                            {% csrf_token %}
+                            <input type="hidden" name="voltar" value="{{ voltar }}">
+                            <div class="form-check form-switch mb-0">
+                                {% if p.virtual_devido %}<input type="hidden" name="ativo" value="on">{% endif %}
+                                <input class="form-check-input" type="checkbox" role="switch" id="ativo-{{ p.public_id }}" name="ativo" {% if p.virtual_ativo %}checked{% endif %} {% if p.virtual_devido %}disabled{% endif %}>
+                                <label class="form-check-label" for="ativo-{{ p.public_id }}">Ativo</label>
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-success" aria-label="Salvar {{ p.sku }}">Salvar</button>
+                        </form>
+                        {% if p.virtual_devido %}<small class="text-muted d-block mt-1">Com negativo, não pode ser desativado. Zere com entrada de estoque ou balanço.</small>{% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center py-4 text-muted">
+                    Nenhum SKU encontrado.
+                    {% if filtros.situacao != 'todos' %}<br><a href="?situacao=todos{% if filtros.q %}&amp;q={{ filtros.q|urlencode }}{% endif %}">Procurar em todos os SKUs{% if not filtros.q %} para ativar o primeiro{% endif %}</a>{% endif %}
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if is_paginated %}
+    <div class="card-footer d-flex justify-content-between align-items-center py-2">
+        <small class="text-muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</small>
+        <ul class="pagination pagination-sm mb-0">
+            {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?{% if parametros %}{{ parametros }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Anterior</a></li>{% endif %}
+            {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?{% if parametros %}{{ parametros }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Próxima</a></li>{% endif %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

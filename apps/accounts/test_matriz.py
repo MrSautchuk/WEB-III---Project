@@ -92,6 +92,8 @@ class TelasObedecemMatrizTests(BaseMatrizTestCase):
             ('pedidos.pedido_baixar_estoque', 'USUARIO', [('produto_baixa_avaria', prod)]),
             ('pedidos.pedido_ver', 'USUARIO', [
                 ('pedido_list', {}), ('pedido_detail', {'public_id': self.pedido.public_id})]),
+            ('pedidos.retido_decidir', 'SUPERVISOR', [('pedido_decidir', {'public_id': self.pedido.public_id})]),
+            ('catalogo.estoque_virtual', 'ADMIN', [('estoque_virtual_list', {}), ('estoque_virtual_salvar', prod)]),
             ('anuncios.anuncio_ver', 'USUARIO', [('anuncio_list', {}), ('anuncio_detail', anun)]),
             ('anuncios.anuncio_publicar', 'SUPERVISOR', [
                 ('anuncio_create', {}), ('anuncio_update', anun), ('anuncio_composicao_add', anun),
@@ -307,7 +309,7 @@ class PermissoesDeCampoTests(BaseMatrizTestCase):
         da_loja = {
             'site.tema_editar', 'accounts.matriz', 'accounts.atribuir_perfis', 'accounts.alterar_senha',   # matriz: só consulta
             'catalogo.categoria_gerenciar', 'catalogo.produto_ver', 'catalogo.produto_criar', 'catalogo.produto_editar',
-            'catalogo.produto_excluir', 'marketplaces.conector_ver', 'marketplaces.conector_configurar',
+            'catalogo.produto_excluir', 'catalogo.estoque_virtual', 'pedidos.retido_decidir', 'marketplaces.conector_ver', 'marketplaces.conector_configurar',
             'marketplaces.sincronizar_manual', 'anuncios.anuncio_ver', 'anuncios.anuncio_publicar', 'anuncios.preco_ajustar',
             'pedidos.pedido_ver', 'pedidos.pedido_baixar_estoque', 'financeiro.simulador_acessar', 'financeiro.taxas_editar',
             'financeiro.parametros_canais', 'core.logs_ver', 'core.auditoria_ver',

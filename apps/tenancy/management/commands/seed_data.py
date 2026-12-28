@@ -370,9 +370,9 @@ class Command(BaseCommand):
                 }
             )
 
-            # Provisiona e ativa os 4 módulos essenciais do sistema para o tenant caso o modelo exista
+            # Provisiona e ativa os módulos essenciais do sistema para o tenant caso o modelo exista
             if ModuloLoja:
-                for mod_slug in ["catalogo", "pedidos", "marketplaces", "financeiro"]:
+                for mod_slug in ["catalogo", "pedidos", "marketplaces", "financeiro", "estoque_virtual"]:
                     ModuloLoja.objects.update_or_create(
                         loja=loja,
                         modulo=mod_slug,

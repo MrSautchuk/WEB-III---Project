@@ -236,6 +236,12 @@
                             {{ produto.estoque }} unidades
                         </span>
                     </li>
+                    {% if produto.virtual_ativo or produto.virtual_devido %}
+                    <li class="mb-2">
+                        <strong>Estoque Virtual:</strong>
+                        <span class="badge {% if produto.virtual_devido %}bg-danger{% else %}bg-secondary{% endif %} font-monospace">{% if produto.virtual_devido %}-{% endif %}{{ produto.virtual_devido }} unidades</span>
+                    </li>
+                    {% endif %}
                     <li class="mb-2"><strong>Status:</strong> <span class="badge bg-secondary">{{ produto.get_status_display }}</span></li>
                     <li class="mb-2"><strong>Status Sincronização:</strong> <span class="badge {{ produto.status_sincronizacao_consolidado_badge }}">{{ produto.status_sincronizacao_consolidado }}</span></li>
                     <li class="mb-0 text-muted small"><strong>Criado em:</strong> {{ produto.criado_em|date:"d/m/Y H:i" }}</li>

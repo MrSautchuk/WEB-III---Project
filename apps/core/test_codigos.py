@@ -26,7 +26,7 @@ from apps.core.models import EventoCodigo, somar_evento
 from apps.core.testes_apoio import entrar
 from apps.core.views_codigo import ENTRADAS
 from apps.marketplaces.models import LogAuditoria, LogSincronizacao
-from apps.pedidos.models import ItemPedidoVenda
+from apps.pedidos.models import BaixaItemPedido, ItemPedidoVenda
 from apps.site.models import ConfigSite, ConfigTema
 
 from .test_rotas import VOLATEIS, BaseDuasLojas
@@ -84,6 +84,7 @@ class BaseBusca(BaseDuasLojas):
         super().setUpTestData()
         for d in (cls.a, cls.b):
             d['item_pedido'] = ItemPedidoVenda.objects.create(pedido=d['pedido'], quantidade=1, preco_unitario=1)
+            d['baixa'] = BaixaItemPedido.objects.create(item=d['item_pedido'], produto=d['produto'], quantidade_real=1)
             d['log'] = LogAuditoria.objects.create(loja=d['loja'], evento='LOGIN', detalhes='x')
             d['sinc'] = LogSincronizacao.objects.create(loja=d['loja'], evento='LOGIN')
             d['h_preco'] = HistoricoPreco.objects.create(loja=d['loja'], produto=d['produto'], preco_novo=1)

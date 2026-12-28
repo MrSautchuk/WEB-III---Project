@@ -46,6 +46,8 @@ FUNC_ANUNCIOS_PUBLICAR = 'anuncios.anuncio_publicar'
 FUNC_ANUNCIOS_PRECO_AJUSTAR = 'anuncios.preco_ajustar'
 FUNC_PEDIDOS_VER = 'pedidos.pedido_ver'
 FUNC_PEDIDOS_BAIXAR_ESTOQUE = 'pedidos.pedido_baixar_estoque'
+FUNC_PEDIDOS_DECIDIR_RETIDO = 'pedidos.retido_decidir'
+FUNC_CATALOGO_ESTOQUE_VIRTUAL = 'catalogo.estoque_virtual'
 
 # Mapeamento canônico dos papéis para os números de grupos canônicos (Doc ① §17.4)
 PAPEL_PARA_GRUPO = {
@@ -219,6 +221,13 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
                 'padrao': {'USUARIO': False, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
+            {
+                'codigo': 'catalogo.estoque_virtual',
+                'nome': 'Definir Estoque Virtual',
+                'descricao': 'Escolher os SKUs que aceitam a venda feita antes de o canal encerrar. Decisão do ADMIN da loja.',
+                'padrao': {'USUARIO': False, 'SUPERVISOR': False, 'ADMIN': True, 'DEV': True},
+                'delegavel': True,
+            },
         ]
     },
     {
@@ -294,6 +303,13 @@ CATALOGO_FUNCIONALIDADES_RBAC: List[Dict[str, Any]] = [
                 'nome': 'Registrar Baixa Pontual de Estoque',
                 'descricao': 'Registrar baixa pontual de estoque, como avaria ou perda.',
                 'padrao': {'USUARIO': True, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
+                'delegavel': True,
+            },
+            {
+                'codigo': 'pedidos.retido_decidir',
+                'nome': 'Decidir Pedidos Retidos',
+                'descricao': 'Aceitar, atender ou cancelar o pedido vendido sem estoque.',
+                'padrao': {'USUARIO': False, 'SUPERVISOR': True, 'ADMIN': True, 'DEV': True},
                 'delegavel': True,
             },
         ]
@@ -382,6 +398,8 @@ TETO_FUNCIONALIDADES: Dict[str, frozenset] = {
     'tenancy.loja_editar': _SO_DEV,
     # Ações vedadas ao USUARIO pela matriz de regras de negócio (§3.3 e RN-09)
     'catalogo.produto_excluir': _GESTAO,
+    'catalogo.estoque_virtual': _ADMINISTRACAO,   # quais SKUs vendem sem saldo é decisão do ADMIN da loja (ADR-027)
+    'pedidos.retido_decidir': _GESTAO,
     'anuncios.anuncio_publicar': _GESTAO,
     'anuncios.preco_ajustar': _GESTAO,
     'marketplaces.sincronizar_manual': _GESTAO,

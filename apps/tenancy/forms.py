@@ -182,6 +182,16 @@ class LojaModulosForm(forms.Form):
                     widget=forms.CheckboxInput(attrs={'class': 'form-check-input'})
                 )
 
+    def clean(self):
+        dados = super().clean()
+        ligado = self.loja and self.loja.tem_modulo_ativo(ModuloSistemaEnum.ESTOQUE_VIRTUAL)
+        if ligado and not dados.get(f'modulo_{ModuloSistemaEnum.ESTOQUE_VIRTUAL}'):
+            pendentes = self.loja.produtos.filter(virtual_devido__gt=0).count()
+            if pendentes:
+                raise forms.ValidationError(
+                    f'O estoque virtual não pode ser desligado: {pendentes} SKU(s) com saldo negativo. Zere com entrada de estoque ou balanço.')
+        return dados
+
     # Método que persiste as alterações das feature flags no banco de dados
     def save(self):
         # Aborta se nenhuma loja estiver vinculada ao formulário

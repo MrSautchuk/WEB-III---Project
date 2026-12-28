@@ -175,6 +175,13 @@ class Produto(LNLNModel):
         default=0, verbose_name="Saldo de Estoque Físico"
     )
 
+    # Estoque virtual (RN-05 / ADR-027): regra de decisão da venda sem saldo; nunca é publicado nem soma ao real
+    virtual_ativo = models.BooleanField(default=False, verbose_name="Estoque Virtual Ativo")
+    virtual_devido = models.PositiveIntegerField(
+        default=0, editable=False, verbose_name="Unidades Vendidas sem Saldo",
+        help_text="Aparece como negativo no estoque virtual. A entrada de estoque abate primeiro daqui."
+    )
+
     # Status operacional de disponibilidade do item perante o hub
     status = models.CharField(
         max_length=20, choices=StatusProdutoEnum.choices, default=StatusProdutoEnum.ATIVO,
@@ -235,6 +242,14 @@ class Produto(LNLNModel):
                 condition=~models.Q(status=StatusProdutoEnum.ATIVO) | models.Q(preco__isnull=False),
                 name='produto_ativo_exige_preco',
                 violation_error_message="Defina o preço de venda antes de ativar o produto (RN-06).",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(estoque__gte=0), name='produto_estoque_real_nao_negativo',
+                violation_error_message="O estoque real não pode ficar negativo (RN-05).",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(virtual_devido=0) | models.Q(estoque=0), name='produto_virtual_devido_so_sem_saldo_real',
+                violation_error_message="A entrada de estoque abate primeiro o negativo do estoque virtual (RN-05).",
             ),
         ]
 

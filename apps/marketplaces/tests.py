@@ -1116,7 +1116,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         ).first()
         self.assertIsNotNone(auditoria)
         self.assertIn('SKU-UNIT-01', auditoria.detalhes)
-        self.assertIn('Saldo anterior: 10 -> Novo saldo: 8', auditoria.detalhes)
+        self.assertIn('Estoque real: 10 -> 8', auditoria.detalhes)
 
         # HistoricoPreco registrado para o Produto
         historico = HistoricoPreco.objects.filter(produto=self.produto_unit).latest('criado_em')
@@ -1738,7 +1738,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        with patch('apps.pedidos.models.PedidoVenda.objects.update_or_create') as mock_create:
+        with patch('apps.pedidos.models.PedidoVenda.objects.create') as mock_create:
             mock_create.side_effect = IntegrityError("UNIQUE constraint failed: pedidos_pedidovenda.canal_origem, pedidos_pedidovenda.pedido_id_externo")
 
             status_code, resp = MercadoLivreWebhookService.processar_notificacao(payload, confiavel=True)

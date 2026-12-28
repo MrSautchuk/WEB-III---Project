@@ -288,5 +288,31 @@ class ItemPedidoVenda(LNLNModel):
 
 
 # Aliases de compatibilidade para evitar quebras em módulos e códigos legados
+class BaixaItemPedido(LNLNModel):
+    """
+    O QUE FAZ: De onde saiu cada unidade do item vendido: estoque real, estoque virtual ou ainda retida (RN-05).
+    POR QUE FAZ: Um kit baixa vários SKUs; sem esta linha não há como cobrir, aceitar ou devolver a quantidade certa.
+    PERMISSÕES RBAC: As mesmas do pedido.
+    MULTI-TENANCY: Herda o tenant do pedido pai.
+    """
+    LNLN_CLASSE = 'baixa_item_pedido'
+    item = models.ForeignKey(ItemPedidoVenda, on_delete=models.CASCADE, related_name='baixas', verbose_name="Item do Pedido")
+    produto = models.ForeignKey(
+        Produto, on_delete=models.SET_NULL, null=True, related_name='baixas_pedido', verbose_name="Produto (SKU)"
+    )
+    quantidade_real = models.PositiveIntegerField(default=0, verbose_name="Do Estoque Real")
+    quantidade_virtual = models.PositiveIntegerField(default=0, verbose_name="No Estoque Virtual")
+    quantidade_retida = models.PositiveIntegerField(default=0, verbose_name="Retida")
+
+    class Meta:
+        verbose_name = "Baixa do Item do Pedido"
+        verbose_name_plural = "Baixas dos Itens dos Pedidos"
+        ordering = ['pk']
+        constraints = [restricao_lnln('baixa_item_pedido')]
+
+    def __str__(self):
+        return f"{self.produto} — real {self.quantidade_real}, virtual {self.quantidade_virtual}, retida {self.quantidade_retida}"
+
+
 Pedido = PedidoVenda
 ItemPedido = ItemPedidoVenda

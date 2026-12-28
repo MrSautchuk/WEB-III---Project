@@ -41,6 +41,25 @@ def _get_fallback_context() -> Dict[str, Any]:
     return {**_contexto_do_tema(ConfigTema()), 'menu_grupos': [], 'notificacoes_sistema': []}
 
 
+def _avisos_de_falta(tenant) -> List[Dict[str, Any]]:
+    """Vendas sem estoque que esperam o seller (RN-05). Vêm primeiro: o prazo do marketplace continua correndo."""
+    if not tenant:
+        return []
+    from apps.pedidos.models import PedidoVenda
+    avisos = []
+    retidos = PedidoVenda.objects.filter(loja=tenant, status='RETIDO').count() if tenant.tem_modulo_ativo('pedidos') else 0
+    if retidos:
+        avisos.append({
+            'titulo': f"{retidos} pedido(s) aguardando sua decisão", 'descricao': "Vendidos sem estoque. O prazo de envio do canal continua correndo.",
+            'tempo': 'Pendente', 'icone': 'bi-exclamation-triangle-fill', 'cor': 'warning', 'url': f"{reverse('pedido_list')}?ruptura=retido"})
+    negativos = tenant.produtos.filter(virtual_devido__gt=0).count() if tenant.tem_modulo_ativo('estoque_virtual') else 0
+    if negativos:
+        avisos.append({
+            'titulo': f"{negativos} SKU(s) com estoque virtual negativo", 'descricao': "Há vendas a cobrir com entrada de estoque.",
+            'tempo': 'Pendente', 'icone': 'bi-box-seam', 'cor': 'warning', 'url': f"{reverse('estoque_virtual_list')}?saldo=negativo"})
+    return avisos
+
+
 def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
     """
     Gera a lista de notificações operacionais do sistema (conexão de marketplace,
@@ -162,8 +181,11 @@ def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
         reverse('produto_list'): 'catalogo.produto_ver',
         reverse('loja_list'): 'tenancy.loja_ver',
         reverse('anuncio_list'): 'anuncios.anuncio_ver',
+        reverse('pedido_list'): 'pedidos.pedido_ver',
+        reverse('estoque_virtual_list'): 'catalogo.estoque_virtual',
     }
-    return [n for n in notificacoes if n['url'] not in exigida or pode[exigida[n['url']]]]
+    notificacoes = _avisos_de_falta(tenant) + notificacoes
+    return [n for n in notificacoes if pode.get(exigida.get(n['url'].split('?')[0]), True)]
 
 
 def _construir_menus_rbac(user) -> List[Dict[str, Any]]:

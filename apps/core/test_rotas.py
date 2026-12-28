@@ -113,7 +113,7 @@ class BaseDuasLojas(TestCase):
             u = User.objects.create_user(f'{marca}-{papel}'.lower(), password='x', first_name=marca)
             d[papel] = PerfilUsuario.objects.create(usuario=u, papel=papel, loja=loja)
         d['categoria'] = Categoria.objects.create(loja=loja, nome=f'{marca}-cat', slug='geral')
-        d['produto'] = Produto.objects.create(loja=loja, categoria=d['categoria'], sku=f'SKU-{marca}', nome=f'{marca}-prod',
+        d['produto'] = Produto.objects.create(loja=loja, categoria=d['categoria'], sku=f'SKU-{marca}', nome=f'{marca}-prod', virtual_ativo=True,
                                               preco=Decimal('50'), estoque=5, status='ATIVO')
         d['conta'] = ContaMarketplace.objects.create(loja=loja, canal='mercadolivre', apelido_conta=f'{marca}-conta',
                                                      seller_id_externo=cnpj, access_token='TOKEN')
@@ -167,7 +167,7 @@ class SeparacaoEntreLojasTests(BaseDuasLojas):
         'anuncio_detail': 'anuncio', 'anuncio_update': 'anuncio', 'anuncio_composicao_add': 'anuncio',
         'anuncio_sincronizar': 'anuncio', 'anuncio_toggle_ignorar': 'anuncio',
         'anuncio_composicao_delete': 'item', 'anuncio_composicao_delete_legacy': 'item',
-        'pedido_detail': 'pedido', 'taxas_loja_update': 'taxas', 'parametro_canal_update': 'parametro',
+        'pedido_detail': 'pedido', 'pedido_decidir': 'pedido', 'estoque_virtual_salvar': 'produto', 'taxas_loja_update': 'taxas', 'parametro_canal_update': 'parametro',
     }
     SO_DEV = {'loja_detail_uuid', 'loja_update_uuid', 'loja_modulos_uuid'}      # 403 antes de consultar o objeto
     SEM_LOGIN = {'webhook_individual'}
@@ -219,7 +219,7 @@ class SeparacaoEntreLojasTests(BaseDuasLojas):
     def test_listagens_mostram_os_proprios_dados(self):
         """Garante que o teste anterior não passa por tela vazia."""
         entrar(self.client, self.a['ADMIN'].usuario)
-        for rota in ('produto_list', 'categoria_list', 'anuncio_list', 'pedido_list', 'canal_list'):
+        for rota in ('produto_list', 'categoria_list', 'anuncio_list', 'pedido_list', 'canal_list', 'estoque_virtual_list'):
             self.assertContains(self.client.get(reverse(rota)), 'PROPRIO')
         self.assertContains(self.client.get(reverse('usuario_list')), 'proprio-supervisor')
 

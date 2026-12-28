@@ -192,6 +192,8 @@ class ConcorrenciaEstoqueTestService:
 
                         # Calcula o novo saldo físico após a dedução solicitada
                         novo_saldo = saldo_ant - qtd_deduzir
+                        if novo_saldo < 0:                   # o estoque real nunca fica negativo (RN-05)
+                            raise ValueError(f'Saldo insuficiente: {saldo_ant} un. para uma baixa de {qtd_deduzir}.')
 
                         # Atualiza o atributo estoque da instância
                         prod.estoque = novo_saldo
