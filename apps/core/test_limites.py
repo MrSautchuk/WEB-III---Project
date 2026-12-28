@@ -279,7 +279,8 @@ class ChaveDeCriptografiaTests(BaseEntrada):
     def test_sem_chave_valida_o_sistema_nao_inicia(self):
         for chave, inicia in (('', False), ('exemplo_invalido', False), (Fernet.generate_key().decode(), True)):
             ambiente = {**os.environ, 'FIELD_ENCRYPTION_KEY': chave, 'SECRET_KEY': 'x' * 50, 'HMAC_KEY': 'h' * 40, 'DEBUG': 'False',
-                        'ALLOWED_HOSTS': 'localhost', 'PASSWORD_PEPPERS': 'v1=' + 'p' * 40, 'DATABASE_URL': 'sqlite://:memory:'}
+                        'ALLOWED_HOSTS': 'localhost', 'PASSWORD_PEPPERS': 'v1=' + 'p' * 40, 'LNLN_CHAVE': '0' * 64,
+                        'DATABASE_URL': 'sqlite://:memory:'}
             ambiente.pop('TESTING', None)
             r = subprocess.run([sys.executable, '-c', 'import hub.settings'], cwd=settings.BASE_DIR, env=ambiente,
                                capture_output=True, text=True)

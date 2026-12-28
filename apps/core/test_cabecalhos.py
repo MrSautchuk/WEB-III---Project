@@ -165,7 +165,8 @@ class HttpsTests(SimpleTestCase):
                   's.SESSION_COOKIE_NAME, s.SECURE_HSTS_SECONDS, s.SECURE_CSP["upgrade-insecure-requests"], s.ADMIN_URL]))')
         ambiente = {**os.environ, 'DEBUG': 'False', 'TESTING': 'False', 'ALLOWED_HOSTS': hosts,
                     'DJANGO_SETTINGS_MODULE': 'hub.settings', 'REDIS_URL': 'redis://127.0.0.1:6379/1',
-                    'PASSWORD_PEPPERS': 'v1=' + 'p' * 40, 'HMAC_KEY': 'h' * 40, **extra}
+                    'PASSWORD_PEPPERS': 'v1=' + 'p' * 40, 'HMAC_KEY': 'h' * 40,
+                    'FIELD_ENCRYPTION_KEY': 'A' * 43 + '=', 'LNLN_CHAVE': '0' * 64, **extra}
         r = subprocess.run([sys.executable, '-c', codigo], cwd=settings.BASE_DIR, env=ambiente,
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
