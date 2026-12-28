@@ -57,12 +57,12 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #020 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #021 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 444 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 456 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Pendente de endereço público; cabeçalhos conferidos localmente com gunicorn (#019) |
 | Decisões pendentes do responsável | Aprovar a proposta DT-06; provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
 | Próximo passo recomendado | Receber o cancelamento feito no marketplace e devolver as unidades (RN-05) |
@@ -223,7 +223,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | 10 | Limites de entrada (`apps/core/limites.py`, *system check* `core.E002`) e `ler_zip_seguro` | Doc ① §15.4, §15.5 | ☑ Sem envio de arquivos, `ler_zip_seguro` não se aplica | #011 |
 | 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | ☑ | #010, #015 |
 | 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | ☑ Quatro cores, 6 tons e tela Aparência (ADR 024) | #012 |
-| 13 | `TENANCY_MODE` declarado; ADR se não for `single`; **nível da matriz RBAC** declarado (de sistema, só o Desenvolvedor altera) | Doc ① §10.6, §17.6, §7.9 | ☐ | |
+| 13 | `TENANCY_MODE` declarado; ADR se não for `single`; **nível da matriz RBAC** declarado (de sistema, só o Desenvolvedor altera) | Doc ① §10.6, §17.6, §7.9 | ☑ `row`, ADR-003; matriz de sistema | #021 |
 | 14 | `projeto/design/` criado; teste do caderno passando | Doc ① §7.9 | ☐ | |
 | 15 | Antes do primeiro deploy público: CSP imposta, e-mail real (ou Modo A desabilitado), **A+** registrado no §2 | Anexo ①-A §8 | ☐ | |
 | 16 | LNLN: motor em `libs/lnln/`, `LNLN_CHAVE` própria, `tipos.json` versionado, `core/codigos.py` e `core/busca_codigo.py` | Doc ① §10.4, §19.4, §21.1 | ☑ | #015 |
@@ -256,6 +256,19 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #021 — Modo multi-tenant declarado e loja nunca suposta
+
+- **Pedido:** declarar no código o modo que o projeto sempre teve (Doc ① §10.6, ADR-003) e corrigir a `get_tenant`.
+- **Declaração:** `TENANCY_MODE` passa a `row`, e `TENANCY_ADR` cita o ADR-003. Outro modo, ou a falta do ADR, impede a inicialização (`core.E010` e `core.E011`).
+- **Defeito corrigido:** `get_tenant` devolvia a primeira loja do banco a quem não tinha loja. Agora devolve `None`. O tema da loja passou a usar a mesma função.
+- **Retirado da `get_tenant`:** o modo `single` e a leitura da loja pela sessão, que nenhuma parte do sistema usava.
+- **Avisos do topo:** o DEV sem loja recebe os de todas as lojas ativas, com o nome da loja em cada um. Antes via só os da primeira. Para quem tem loja, nada muda.
+- **Para usar:** sem migração. Quem tiver `TENANCY_MODE=single` no `.env` deve retirar a linha.
+- **Testes que não rodavam:** `apps/core/tests_tenancy.py` ficava fora da suíte e da CI, porque o nome não segue o `pytest.ini`. Agora é `test_tenancy.py`.
+- **Pendente:** parte das notificações do sino é texto ilustrativo ("Estoque multicanal sincronizado", "Há 12 min"), e não um evento real.
+- **Testes:** suíte completa, 456 aprovados.
+- **Commit:** `c986450`.
 
 ### [2026-12-27] #020 — Validação dos campos no navegador, igual à do servidor
 

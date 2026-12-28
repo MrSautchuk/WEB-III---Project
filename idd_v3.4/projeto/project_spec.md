@@ -736,10 +736,11 @@ Mecanismo e contrato: Doc ① §10.6. **Sem declaração, o projeto é `single`.
 
 | Item | Valor |
 | :--- | :--- |
-| Modo (`TENANCY_MODE`) | `row`: banco compartilhado, com cada registro ligado a uma loja (ADR-003). O padrão no `settings.py` ainda é `single`; alinhar na etapa de código |
+| Modo (`TENANCY_MODE`) | `row`: banco compartilhado, com cada registro ligado a uma loja (ADR-003). É o valor do `settings.py`; outro modo impede a inicialização |
 | ADR da decisão | ADR-003, em `projeto/design/`, citado em `TENANCY_ADR` (§13) |
 | Bateria de segregação entre tenants | Obrigatória fora de `single` (Doc ① §17.7; §6.6) |
-| Resolução do tenant | Vínculo do usuário (`perfil.loja`) |
+| Resolução do tenant | Vínculo do usuário (`perfil.loja`), por `get_tenant`; quem não tem loja recebe `None`, nunca a primeira loja |
+| Avisos do topo | Só os da própria loja; o DEV sem loja recebe os de todas, com o nome da loja |
 | Dados globais compartilhados (sem escopo) | Matriz RBAC; tema e visibilidade quando não houver configuração da loja |
 | Configurações por tenant | Tema · visibilidade pública · credenciais OAuth (cifradas no banco) · módulos ativos · taxas e parâmetros por canal |
 | Superadministrador entre tenants | Grupo 4 com escopo global **[PADRÃO]** |
@@ -1464,8 +1465,8 @@ footer { margin-top: auto; border-top: 1px solid var(--tema-borda); background: 
 from django.contrib.messages import constants as messages
 MESSAGE_TAGS = {messages.ERROR: 'danger'}   # alert-danger no Bootstrap
 
-TENANCY_MODE = env('TENANCY_MODE', default='single')   # Doc ① §10.6
-TENANCY_ADR = ''                    # obrigatório se TENANCY_MODE != 'single' (ex.: 'ADR-002', §13)
+TENANCY_MODE = env('TENANCY_MODE', default='row')   # Doc ① §10.6
+TENANCY_ADR = 'ADR-003'             # obrigatório se TENANCY_MODE != 'single' (§13)
 ENTRADA_LIMITES_ADR = ''            # só se algum limite passar do teto padrão de 5 MiB (§13)
 MFA_OBRIGATORIA = env.bool('MFA_OBRIGATORIA', default=True)   # 2FA para todos; False só com DEBUG=True (§9.3)
 MESSAGE_STORAGE = 'django.contrib.messages.storage.session.SessionStorage'   # sem cookie de mensagens (§10.4)
@@ -1502,7 +1503,7 @@ ALLOWED_HOSTS=
 CSRF_TRUSTED_ORIGINS=
 ADMIN_URL=
 SITE_DOMINIO=
-TENANCY_MODE=single
+TENANCY_MODE=row
 # MFA_OBRIGATORIA=False   # só no .env de desenvolvimento local (DEBUG=True); ignorada em produção (§9.3)
 
 # Criptografia e assinaturas (FIELD_ENCRYPTION_KEY obrigatória: segredo da 2FA)
