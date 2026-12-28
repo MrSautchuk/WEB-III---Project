@@ -21,6 +21,8 @@ exclude = [
     "htmlcov",
     "scratch",
     "scripts",
+    "libs",
+    "idd_v*",
 ]
 
 [tool.ruff.lint]
@@ -58,6 +60,7 @@ omit = [
     "venv/*",
     "scratch/*",
     "scripts/*",
+    "idd_v*/*",
 ]
 
 [tool.coverage.report]

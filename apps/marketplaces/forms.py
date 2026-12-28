@@ -7,6 +7,8 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 # Importa o modelo Loja para manipulação de vínculos e isolamento multi-tenant
+from apps.core.escolhas import EscolhaPorUUID
+from apps.core.validacao import EntradaMixin
 from apps.tenancy.models import Loja
 
 # Importa a função utilitária de RBAC que verifica se o usuário autenticado possui o papel global DEV
@@ -20,7 +22,7 @@ from .enums import CanalMarketplaceEnum
 
 
 # Declaração do formulário de criação e manutenção de contas de marketplace herdando de ModelForm
-class ContaMarketplaceForm(forms.ModelForm):
+class ContaMarketplaceForm(EntradaMixin, forms.ModelForm):
     # Início do bloco de docstring que documenta os objetivos, o modelo híbrido de aplicação e as permissões de acesso
     """
     O QUE FAZ: Formulário de cadastro e edição de Contas e Conexões de Marketplaces.
@@ -31,7 +33,7 @@ class ContaMarketplaceForm(forms.ModelForm):
     # Fim da docstring explicativa
 
     # Campo de seleção de Loja inicializado vazio, com queryset dinamizado no método __init__
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,
@@ -50,6 +52,7 @@ class ContaMarketplaceForm(forms.ModelForm):
     # Campo para entrada pública da chave da aplicação externa (App ID / Client ID / Partner ID)
     app_key_or_id = forms.CharField(
         label="App ID (Client ID) / Partner ID",
+        max_length=100,
         required=False,
         widget=forms.TextInput(attrs={
             'class': 'form-control font-monospace',
@@ -61,6 +64,7 @@ class ContaMarketplaceForm(forms.ModelForm):
     # Campo protegido para inserção do segredo de cliente (Client Secret), mascarado na interface
     app_secret = forms.CharField(
         label="Client Secret / Partner Key",
+        max_length=4096,
         required=False,
         widget=forms.PasswordInput(render_value=True, attrs={
             'class': 'form-control font-monospace',
@@ -72,6 +76,7 @@ class ContaMarketplaceForm(forms.ModelForm):
     # Campo protegido para entrada do segredo de validação de assinatura criptográfica de webhooks
     webhook_secret = forms.CharField(
         label="Webhook Secret (Validação de Assinatura)",
+        max_length=4096,
         required=False,
         widget=forms.PasswordInput(render_value=True, attrs={
             'class': 'form-control font-monospace',
@@ -101,6 +106,10 @@ class ContaMarketplaceForm(forms.ModelForm):
     def __init__(self, *args, autor=None, **kwargs):
         self.autor = autor
         super().__init__(*args, **kwargs)
+        exigidos = ['app_key_or_id'] if self.instance.pk and self.instance.app_secret else ['app_key_or_id', 'app_secret']
+        for nome in exigidos:
+            self.fields[nome].widget.attrs.update({
+                'data-exigido-se': 'tipo_aplicacao=INDIVIDUAL', 'data-mensagem': 'Obrigatório para o aplicativo próprio.'})
 
         # Se o autor for desenvolvedor (DEV), permite escolher qualquer loja ativa do sistema
         if usuario_is_dev(self.autor):

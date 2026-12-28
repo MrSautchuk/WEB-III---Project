@@ -1,5 +1,6 @@
 <!-- Os códigos foram gerados com auxilio de I.A. -->
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}
     {% if modo_edicao %}Configurar Conexão: {{ conta.get_canal_display }} — {{ conta.apelido_conta }}{% else %}Conectar Nova Conta de Marketplace{% endif %}
@@ -15,6 +16,8 @@
         <i class="bi bi-arrow-left"></i> Voltar aos Marketplaces
     </a>
 {% endblock %}
+
+{% block codigo_registro %}{% include 'includes/codigo.html' with de=object %}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -85,7 +88,7 @@
                             </div>
 
                             {% if conta.access_token %}
-                                <form method="post" action="{% url 'conta_marketplace_desconectar' public_id=conta.public_id %}" class="d-inline" onsubmit="return confirm('Tem certeza que deseja revogar os tokens desta conta?');">
+                                <form method="post" action="{% url 'conta_marketplace_desconectar' public_id=conta.public_id %}" class="d-inline" data-confirmar="Tem certeza que deseja revogar os tokens desta conta?">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-outline-danger btn-sm">
                                         <i class="bi bi-power me-1"></i> Desconectar Conta
@@ -104,7 +107,7 @@
                 <i class="bi bi-sliders me-2 text-primary"></i>Configurar Conexão com Marketplace
             </div>
             <div class="card-body p-4">
-                <form method="post" novalidate id="contaMarketplaceForm">
+                <form method="post" id="contaMarketplaceForm">
                     {% csrf_token %}
 
                     {% if form.non_field_errors %}
@@ -185,7 +188,7 @@
                     </div>
 
                     <!-- 4. BLOCO DINÂMICO: MODO INDIVIDUAL -->
-                    <div id="secaoModoIndividual" class="mb-4" style="display: none;">
+                    <div id="secaoModoIndividual" class="e-oculto mb-4">
                         <!-- CREDENCIAIS DO DESENVOLVEDOR -->
                         <div class="card border mb-3">
                             <div class="card-header bg-light py-2 fw-semibold">
@@ -204,7 +207,7 @@
                                         <label class="form-label fw-semibold" id="labelAppSecret">Client Secret *</label>
                                         <div class="input-group">
                                             {{ form.app_secret }}
-                                            <button class="btn btn-outline-secondary" type="button" onclick="alternarVisibilidadeSenha('{{ form.app_secret.id_for_label }}', this)">
+                                            <button class="btn btn-outline-secondary" type="button" data-ver-senha="{{ form.app_secret.id_for_label }}">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                         </div>
@@ -237,7 +240,7 @@
                                     <div class="input-group mb-2">
                                         <input type="text" class="form-control font-monospace bg-light" id="inputWebhookUrl"
                                                value="{% if modo_edicao %}{{ webhook_url_individual }}{% else %}{{ base_url }}/api/v1/webhooks/mercadolivre/{{ form.instance.webhook_uuid|default:'<uuid>' }}/{% endif %}" readonly>
-                                        <button class="btn btn-outline-primary" type="button" id="btnCopiarWebhook" onclick="copiarWebhookUrl()">
+                                        <button class="btn btn-outline-primary" type="button" id="btnCopiarWebhook">
                                             <i class="bi bi-clipboard me-1"></i> <span id="btnCopiarTexto">Copiar URL</span>
                                         </button>
                                     </div>
@@ -249,7 +252,7 @@
                                         <label class="form-label fw-semibold">Webhook Secret (HMAC)</label>
                                         <div class="input-group">
                                             {{ form.webhook_secret }}
-                                            <button class="btn btn-outline-secondary" type="button" onclick="alternarVisibilidadeSenha('{{ form.webhook_secret.id_for_label }}', this)">
+                                            <button class="btn btn-outline-secondary" type="button" data-ver-senha="{{ form.webhook_secret.id_for_label }}">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                         </div>
@@ -263,7 +266,7 @@
                                 </div>
 
                                 <!-- CASO MENSAGERIA / QUEUE EVENT (AMAZON) -->
-                                <div id="webhookQueueConfig" style="display: none;" class="alert alert-warning border-0 mb-0">
+                                <div id="webhookQueueConfig" class="e-oculto alert alert-warning border-0 mb-0">
                                     <h6 class="fw-bold"><i class="bi bi-box-seam me-2"></i>Mensageria Amazon SP-API (SQS / EventBridge)</h6>
                                     <p class="small mb-1">
                                         A Amazon SP-API utiliza notificações baseadas em mensageria de fila AWS SQS/EventBridge, não possuindo endpoint HTTP tradicional de webhook direto.
@@ -311,121 +314,6 @@
     </div>
 </div>
 
-<script>
-    // Dicionário de canais e endpoints vindo do backend
-    const canalRegistry = {{ canal_registry_json|safe|default:"{}" }};
-    const baseUrl = window.location.protocol + '//' + window.location.host;
-    const contaUuid = "{% if modo_edicao %}{{ conta.webhook_uuid }}{% else %}{{ form.instance.webhook_uuid|default:'' }}{% endif %}";
-
-    function getRadioValue(name) {
-        const checked = document.querySelector('input[name="' + name + '"]:checked');
-        return checked ? checked.value : 'GLOBAL';
-    }
-
-    function atualizarVisibilidadeModo() {
-        const modo = getRadioValue('tipo_aplicacao');
-        const secaoGlobal = document.getElementById('secaoModoGlobal');
-        const secaoIndividual = document.getElementById('secaoModoIndividual');
-
-        if (modo === 'INDIVIDUAL') {
-            secaoGlobal.style.display = 'none';
-            secaoIndividual.style.display = 'block';
-        } else {
-            secaoGlobal.style.display = 'block';
-            secaoIndividual.style.display = 'none';
-        }
-        atualizarCamposCanal();
-    }
-
-    function atualizarCamposCanal() {
-        const canalSelect = document.getElementById('id_canal');
-        if (!canalSelect) return;
-        const canal = canalSelect.value.toLowerCase();
-        const config = canalRegistry[canal] || canalRegistry[canalSelect.value] || {};
-
-        // Rótulo Dev
-        const devLabel = document.getElementById('canalDevLabel');
-        if (devLabel) {
-            devLabel.innerText = (config.nome || 'Canal') + ' Developers';
-        }
-
-        // Labels dinâmicos
-        const labelId = document.getElementById('labelAppId');
-        if (labelId) {
-            labelId.innerText = (config.label_id || 'App ID (Client ID)') + ' *';
-        }
-        const labelSecret = document.getElementById('labelAppSecret');
-        if (labelSecret) {
-            labelSecret.innerText = (config.label_secret || 'Client Secret') + ' *';
-        }
-
-        // Redirect URI esperada
-        const redirectDisplay = document.getElementById('redirectUriDisplay');
-        if (redirectDisplay) {
-            const callbackPath = config.callback_path || ('/marketplaces/' + canal + '/callback/');
-            redirectDisplay.innerText = baseUrl + callbackPath;
-        }
-
-        // Mecanismo de notificação (HTTP vs QUEUE)
-        const httpConfig = document.getElementById('webhookHttpConfig');
-        const queueConfig = document.getElementById('webhookQueueConfig');
-        const inputUrl = document.getElementById('inputWebhookUrl');
-
-        if (config.mecanismo_notificacao === 'QUEUE_EVENT') {
-            if (httpConfig) httpConfig.style.display = 'none';
-            if (queueConfig) queueConfig.style.display = 'block';
-        } else {
-            if (httpConfig) httpConfig.style.display = 'block';
-            if (queueConfig) queueConfig.style.display = 'none';
-
-            if (inputUrl) {
-                const uuidPart = contaUuid ? (contaUuid + '/') : '<uuid_da_conta>/';
-                inputUrl.value = baseUrl + '/api/v1/webhooks/' + (config.canal_key || canal) + '/' + uuidPart;
-            }
-        }
-    }
-
-    function alternarVisibilidadeSenha(inputId, btn) {
-        const input = document.getElementById(inputId);
-        if (!input) return;
-        const icon = btn.querySelector('i');
-        if (input.type === 'password') {
-            input.type = 'text';
-            icon.className = 'bi bi-eye-slash';
-        } else {
-            input.type = 'password';
-            icon.className = 'bi bi-eye';
-        }
-    }
-
-    function copiarWebhookUrl() {
-        const input = document.getElementById('inputWebhookUrl');
-        if (!input) return;
-        navigator.clipboard.writeText(input.value).then(() => {
-            const btnTexto = document.getElementById('btnCopiarTexto');
-            const original = btnTexto.innerText;
-            btnTexto.innerText = 'Copiado!';
-            setTimeout(() => {
-                btnTexto.innerText = original;
-            }, 2000);
-        }).catch(err => {
-            input.select();
-            document.execCommand('copy');
-            const btnTexto = document.getElementById('btnCopiarTexto');
-            btnTexto.innerText = 'Copiado!';
-        });
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-        const radios = document.querySelectorAll('input[name="tipo_aplicacao"]');
-        radios.forEach(r => r.addEventListener('change', atualizarVisibilidadeModo));
-
-        const canalSelect = document.getElementById('id_canal');
-        if (canalSelect) {
-            canalSelect.addEventListener('change', atualizarCamposCanal);
-        }
-
-        atualizarVisibilidadeModo();
-    });
-</script>
+{{ canal_registry|json_script:"dados-canais" }}
+<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/conta-form.js' %}?v=20261228" data-uuid="{% if modo_edicao %}{{ conta.webhook_uuid }}{% else %}{{ form.instance.webhook_uuid|default:'' }}{% endif %}"></script>
 {% endblock %}

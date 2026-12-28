@@ -8,11 +8,12 @@ e garantindo isolamento multi-tenant obrigatório contra IDOR.
 
 from typing import Tuple
 from django.db import transaction
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404
 
 from apps.marketplaces.models import LogAuditoria
 from apps.marketplaces.enums import EventoAuditoriaEnum
+from .estoque import definir_saldo
 from .models import Produto, HistoricoPreco
 
 
@@ -40,6 +41,8 @@ def executar_baixa_avaria_estoque(
         # Busca o produto com bloqueio de concorrência garantindo isolamento de loja
         prod_locked = Produto.objects.select_for_update().get(pk=produto_id, loja=loja)
         saldo_anterior = prod_locked.estoque
+        if quantidade > saldo_anterior:      # o formulário conferiu antes da trava; outra saída pode ter vindo no meio
+            raise ValidationError(f'O saldo atual é de {saldo_anterior} un. e não cobre esta baixa.')
         novo_saldo = saldo_anterior - quantidade
         prod_locked.estoque = novo_saldo
         prod_locked._usuario_operacao = usuario
@@ -86,7 +89,7 @@ def executar_ajuste_geral_estoque(
     O QUE FAZ: Executa o ajuste geral de balanço de inventário com bloqueio pessimista,
                histórico e log de auditoria isolados por loja.
     MULTI-TENANCY: Filtra estritamente por produto_id e loja para evitar acesso cross-tenant.
-    RETORNA: Tupla (produto, saldo_anterior, novo_saldo).
+    RETORNA: Tupla (produto, unidades abatidas do estoque virtual, novo saldo real). A entrada abate primeiro o virtual (RN-05).
     """
     if not loja:
         raise PermissionDenied("Operação não permitida: loja inquilina (tenant) não identificada.")
@@ -94,9 +97,10 @@ def executar_ajuste_geral_estoque(
     with transaction.atomic():
         prod_locked = Produto.objects.select_for_update().get(pk=produto_id, loja=loja)
         saldo_anterior = prod_locked.estoque
-        prod_locked.estoque = novo_saldo
+        abatido = definir_saldo(prod_locked, novo_saldo)
+        novo_saldo = prod_locked.estoque
         prod_locked._usuario_operacao = usuario
-        prod_locked.save(update_fields=['estoque', 'atualizado_em'])
+        prod_locked.save(update_fields=['estoque', 'virtual_devido', 'atualizado_em'])
 
         HistoricoPreco.objects.create(
             produto=prod_locked,
@@ -116,9 +120,10 @@ def executar_ajuste_geral_estoque(
             detalhes=(
                 f"Ajuste geral de estoque do SKU '{prod_locked.sku}' ({tipo_ajuste}). "
                 f"Saldo anterior: {saldo_anterior} -> Novo saldo: {novo_saldo}. "
+                f"{f'Abateu {abatido} un. do estoque virtual. ' if abatido else ''}"
                 f"Justificativa: {justificativa}"
             ),
             ip_origem=ip_origem
         )
 
-    return prod_locked, saldo_anterior, novo_saldo
+    return prod_locked, abatido, novo_saldo

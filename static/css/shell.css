@@ -1,0 +1,698 @@
+/* Os códigos foram gerados com auxilio de I.A. */
+        /* =====================================================
+           VARIÁVEIS DA CASCA: todas vêm do tema (/tema.css)
+           ===================================================== */
+        :root {
+            --fk-bg-body: var(--tema-fundo);
+            --fk-bg-layout: var(--tema-fundo);
+            --fk-sidebar-bg: var(--tema-barra);
+            --fk-sidebar-border: var(--tema-borda);
+            --fk-text-main: var(--tema-escrita);
+            --fk-text-muted: var(--tema-escrita-suave);
+            --fk-text-nav: var(--tema-escrita-suave);
+            --fk-nav-hover-bg: var(--tema-superficie-alt);
+            --fk-card-bg: var(--tema-superficie);
+            --fk-panel-bg: var(--tema-superficie);
+            --fk-inner-card-bg: var(--tema-superficie-alt);
+            --fk-inner-card-hover: var(--tema-superficie);
+            --fk-border-subtle: var(--tema-borda);
+            --fk-pill-bg: var(--tema-superficie);
+            --fk-pill-hover: var(--tema-superficie-alt);
+            --fk-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+            --fk-divider: var(--tema-borda);
+        }
+
+        /* No menu, o texto acompanha a cor Barras. Os realces só escurecem, para o contraste nunca cair */
+        .fokus-admin-sidebar {
+            --fk-text-main: var(--tema-sobre-barra);
+            --fk-text-muted: var(--tema-sobre-barra-suave);
+            --fk-text-nav: var(--tema-sobre-barra-suave);
+            --fk-nav-hover-bg: rgba(0, 0, 0, 0.18);
+            --fk-inner-card-bg: rgba(0, 0, 0, 0.18);
+            --fk-inner-card-hover: rgba(0, 0, 0, 0.3);
+            --fk-border-subtle: rgba(255, 255, 255, 0.2);
+            --fk-divider: rgba(255, 255, 255, 0.2);
+        }
+
+        body {
+            background-color: var(--fk-bg-body) !important;
+            color: var(--fk-text-main) !important;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow-x: hidden;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        /* =====================================================
+           ESTRUTURA GERAL DO DASHBOARD (SIDEBAR + MAIN)
+           ===================================================== */
+        .fokus-admin-layout {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+            background: var(--fk-bg-layout);
+            position: relative;
+        }
+
+        /* Backdrop escuro para quando a sidebar abre em telas menores */
+        .fokus-sidebar-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.65);
+            backdrop-filter: blur(3px);
+            z-index: 1040;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.25s ease, visibility 0.25s ease;
+        }
+
+        /* =====================================================
+           SIDEBAR ESQUERDA FOKUS + ABA DE ABRE E FECHA
+           ===================================================== */
+        .fokus-admin-sidebar {
+            width: 260px;
+            flex-shrink: 0;
+            background: var(--fk-sidebar-bg);
+            border-right: 1px solid var(--fk-sidebar-border);
+            display: flex;
+            flex-direction: column;
+            padding: 22px 16px 18px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            z-index: 1050;
+            transition: margin-left 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+                        transform 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+                        box-shadow 0.28s ease;
+        }
+
+        /* Estado recolhido no Desktop */
+        .fokus-admin-layout.sidebar-collapsed .fokus-admin-sidebar {
+            margin-left: -260px;
+        }
+
+        /* Aba Lateral ("Aba de Abre e Fecha") presa na borda direita da Sidebar */
+        .fokus-sidebar-tab {
+            position: absolute;
+            top: 78px;
+            right: -30px;
+            width: 30px;
+            height: 56px;
+            background: var(--tema-botao);
+            color: var(--tema-sobre-botao);
+            border: 1px solid rgba(var(--tema-destaque-rgb), 0.45);
+            border-left: none;
+            border-radius: 0 12px 12px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 4px 0 16px rgba(var(--tema-destaque-rgb), 0.35);
+            z-index: 1060;
+            transition: all 0.2s ease;
+            padding: 0;
+        }
+
+        .fokus-sidebar-tab:hover {
+            width: 34px;
+            right: -34px;
+            background: var(--tema-botao-hover);
+        }
+
+        .fokus-sidebar-tab i {
+            font-size: 1rem;
+            transition: transform 0.28s ease;
+        }
+
+        .fokus-admin-layout.sidebar-collapsed .fokus-sidebar-tab i {
+            transform: rotate(180deg);
+        }
+
+        .fokus-sidebar-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 8px 22px;
+        }
+
+        .fokus-sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            text-decoration: none;
+        }
+
+        .fokus-sidebar-logo {
+            width: 42px;
+            height: 42px;
+            object-fit: contain;
+            filter: drop-shadow(0 0 10px rgba(0, 198, 255, 0.4));
+            flex-shrink: 0;
+        }
+
+        .fokus-sidebar-brand-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.1;
+        }
+
+        .fokus-sidebar-brand-title {
+            font-family: 'Poppins', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: var(--fk-text-main);
+        }
+
+        .fokus-sidebar-brand-title span {
+            color: #00b8e6;
+        }
+
+        .fokus-sidebar-brand-sub {
+            font-size: 0.67rem;
+            color: var(--fk-text-muted);
+            font-weight: 500;
+            margin-top: 2px;
+            line-height: 1.2;
+        }
+
+        .fokus-sidebar-close-btn {
+            display: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: 1px solid var(--fk-border-subtle);
+            background: var(--fk-inner-card-bg);
+            color: var(--fk-text-main);
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        /* Navegação Vertical */
+        .fokus-sidebar-nav {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex: 1;
+            overflow-y: auto;
+            scrollbar-width: none;      /* sem barra visível; a roda do mouse, o toque e o teclado continuam rolando */
+        }
+
+        .fokus-nav-link {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 11px 14px;
+            border-radius: 12px;
+            color: var(--fk-text-nav);
+            font-size: 0.9rem;
+            font-weight: 500;
+            text-decoration: none;
+            transition: all 0.18s ease;
+            border: 1px solid transparent;
+        }
+
+        .fokus-nav-link-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .fokus-nav-link i.nav-icon {
+            font-size: 1.1rem;
+            color: var(--fk-text-muted);
+            transition: color 0.18s ease;
+            width: 20px;
+            text-align: center;
+        }
+
+        .fokus-nav-link:hover {
+            color: var(--fk-text-main);
+            background: var(--fk-nav-hover-bg);
+            border-color: var(--fk-border-subtle);
+        }
+
+        .fokus-nav-link:hover i.nav-icon {
+            color: var(--tema-sobre-barra);
+        }
+
+        .fokus-nav-link.active {
+            background: rgba(0, 0, 0, 0.3);
+            color: var(--tema-sobre-barra) !important;
+            font-weight: 600;
+            box-shadow: inset 4px 0 0 var(--tema-sobre-barra);
+        }
+
+        .fokus-nav-link.active i.nav-icon {
+            color: var(--tema-sobre-barra) !important;
+        }
+
+        /* Submenu retrátil na Sidebar */
+        .fokus-subnav {
+            list-style: none;
+            padding: 4px 0 6px 36px;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .fokus-subnav a {
+            display: block;
+            padding: 6px 10px;
+            border-radius: 8px;
+            color: var(--fk-text-muted);
+            font-size: 0.82rem;
+            text-decoration: none;
+            transition: all 0.15s ease;
+        }
+
+        .fokus-subnav a:hover,
+        .fokus-subnav a.active {
+            color: var(--fk-text-main);
+            background: var(--fk-nav-hover-bg);
+            font-weight: 600;
+        }
+
+        /* Janela baixa: menu mais compacto, para caber sem rolar */
+        @media (max-height: 760px) {
+            .fokus-sidebar-header { padding-bottom: 12px; }
+            .fokus-sidebar-nav { gap: 2px; }
+            .fokus-nav-link { padding-top: 5px; padding-bottom: 5px; line-height: 1.3; }
+        }
+
+        /* Rodapé do usuário na Sidebar */
+        .fokus-sidebar-footer {
+            padding-top: 14px;
+            border-top: 1px solid var(--fk-divider);
+            margin-top: 12px;
+        }
+
+        .fokus-sidebar-user-btn {
+            width: 100%;
+            background: var(--fk-inner-card-bg);
+            border: 1px solid var(--fk-border-subtle);
+            border-radius: 12px;
+            padding: 9px 12px;
+            color: var(--fk-text-main);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.88rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .fokus-sidebar-user-btn:hover {
+            background: var(--fk-inner-card-hover);
+            border-color: rgba(var(--tema-destaque-rgb), 0.35);
+        }
+
+        .fokus-user-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: var(--tema-botao);
+            color: var(--tema-sobre-botao);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+        }
+
+        /* =====================================================
+           ÁREA PRINCIPAL DIREITA (CONTEÚDO E TRANSIÇÃO SPA)
+           ===================================================== */
+        .fokus-admin-main {
+            flex: 1;
+            min-width: 0;
+            padding: 26px 34px 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        /* Topbar de Saudação e Controles */
+        .fokus-admin-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .fokus-topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .fokus-menu-toggle-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: var(--fk-pill-bg);
+            border: 1px solid var(--fk-border-subtle);
+            color: var(--fk-text-main);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            flex-shrink: 0;
+        }
+
+        .fokus-menu-toggle-btn:hover {
+            background: var(--fk-pill-hover);
+            border-color: var(--tema-link);
+            color: var(--tema-link);
+        }
+
+        .fokus-greeting-title {
+            font-size: 1.7rem;
+            font-weight: 700;
+            color: var(--fk-text-main);
+            margin: 0 0 2px 0;
+            letter-spacing: -0.3px;
+        }
+
+        .fokus-greeting-sub {
+            font-size: 0.88rem;
+            color: var(--fk-text-muted);
+            margin: 0;
+        }
+
+        .fokus-topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .fokus-pill-btn {
+            background: var(--fk-pill-bg);
+            border: 1px solid var(--fk-border-subtle);
+            color: var(--fk-text-main);
+            border-radius: 999px;
+            padding: 7px 15px;
+            font-size: 0.84rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            text-decoration: none;
+        }
+
+        .fokus-pill-btn:hover {
+            background: var(--fk-pill-hover);
+            border-color: rgba(var(--tema-destaque-rgb), 0.45);
+        }
+
+        .fokus-notif-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--fk-pill-bg);
+            border: 1px solid var(--fk-border-subtle);
+            color: var(--tema-link);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .fokus-notif-btn:hover {
+            background: var(--fk-pill-hover);
+            border-color: rgba(var(--tema-destaque-rgb), 0.45);
+        }
+
+        .fokus-notif-dot {
+            position: absolute;
+            top: 7px;
+            right: 8px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--tema-link);
+            box-shadow: 0 0 8px var(--tema-link);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .fokus-notif-dot.d-none {
+            display: none !important;
+        }
+
+        /* Menu Dropdown de Notificações do Sistema */
+        .fokus-notif-menu {
+            width: 360px;
+            max-width: 92vw;
+            background: var(--fk-panel-bg) !important;
+            border: 1px solid var(--fk-border-subtle) !important;
+            border-radius: 16px !important;
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45) !important;
+            padding: 0 !important;
+            overflow: hidden;
+        }
+
+        .fokus-notif-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--fk-divider);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .fokus-notif-title {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--fk-text-main);
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .fokus-notif-clear-btn {
+            background: none;
+            border: none;
+            color: var(--tema-link);
+            font-size: 0.76rem;
+            font-weight: 600;
+            padding: 0;
+            cursor: pointer;
+        }
+
+        .fokus-notif-clear-btn:hover {
+            text-decoration: underline;
+        }
+
+        .fokus-notif-list {
+            max-height: 340px;
+            overflow-y: auto;
+        }
+
+        .fokus-notif-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--fk-divider);
+            text-decoration: none;
+            color: var(--fk-text-main);
+            transition: background-color 0.15s ease;
+        }
+
+        .fokus-notif-item:last-child {
+            border-bottom: none;
+        }
+
+        .fokus-notif-item:hover {
+            background: var(--fk-inner-card-hover);
+            color: var(--fk-text-main);
+        }
+
+        .fokus-notif-item.notif-read {
+            opacity: 0.6;
+        }
+
+        .fokus-notif-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .fokus-notif-icon.notif-success {
+            background: rgba(34, 197, 94, 0.16);
+            border: 1px solid rgba(74, 222, 128, 0.35);
+            color: var(--tema-sucesso);
+        }
+
+        .fokus-notif-icon.notif-info {
+            background: rgba(var(--tema-destaque-rgb), 0.16);
+            border: 1px solid rgba(var(--tema-destaque-rgb), 0.35);
+            color: var(--tema-link);
+        }
+
+        .fokus-notif-icon.notif-primary {
+            background: rgba(59, 130, 246, 0.16);
+            border: 1px solid rgba(96, 165, 250, 0.35);
+            color: var(--tema-link);
+        }
+
+        .fokus-notif-icon.notif-warning {
+            background: rgba(245, 158, 11, 0.16);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            color: var(--tema-alerta);
+        }
+
+        .fokus-notif-body {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .fokus-notif-item-title {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: var(--fk-text-main);
+            margin-bottom: 2px;
+            line-height: 1.25;
+        }
+
+        .fokus-notif-item-desc {
+            font-size: 0.76rem;
+            color: var(--fk-text-muted);
+            line-height: 1.3;
+            margin-bottom: 4px;
+        }
+
+        .fokus-notif-item-time {
+            font-size: 0.7rem;
+            color: var(--tema-link);
+            font-weight: 500;
+        }
+
+        /* Animação suave de troca de aba sem recarregar a página */
+        #fokus-dynamic-view {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            transition: opacity 0.18s ease, transform 0.18s ease;
+        }
+
+        #fokus-dynamic-view.fokus-view-loading {
+            opacity: 0.45;
+            pointer-events: none;
+        }
+
+        #fokus-dynamic-view.fokus-view-enter {
+            animation: fokusFadeSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes fokusFadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Toolbar interna para páginas filhas (Lojas, Produtos, Pedidos, etc.) */
+        .fokus-page-toolbar {
+            background: var(--fk-panel-bg);
+            border: 1px solid var(--fk-border-subtle);
+            border-radius: 16px;
+            padding: 18px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+            box-shadow: var(--fk-shadow);
+        }
+
+        .fokus-page-toolbar h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--fk-text-main);
+            margin: 0;
+        }
+
+        .fokus-page-toolbar small {
+            color: var(--fk-text-muted);
+            font-size: 0.84rem;
+        }
+
+        /* Adaptação automática dos cards e tabelas das telas internas ao tema FOKUS */
+        #fokus-dynamic-view .card {
+            background: var(--fk-panel-bg) !important;
+            border: 1px solid var(--fk-border-subtle) !important;
+            border-radius: 16px !important;
+            box-shadow: var(--fk-shadow) !important;
+            color: var(--fk-text-main) !important;
+        }
+
+        /* =====================================================
+           RESPONSIVIDADE: GAVETA DESLIZANTE EM TELAS MENORES
+           ===================================================== */
+        @media (max-width: 991.98px) {
+            .fokus-admin-sidebar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                height: 100vh;
+                margin-left: 0 !important;
+                transform: translateX(-100%);
+                box-shadow: none;
+            }
+
+            .fokus-admin-layout.sidebar-mobile-open .fokus-admin-sidebar {
+                transform: translateX(0);
+                box-shadow: 16px 0 40px rgba(0, 0, 0, 0.55);
+            }
+
+            .fokus-admin-layout.sidebar-mobile-open .fokus-sidebar-backdrop {
+                opacity: 1;
+                visibility: visible;
+            }
+
+            .fokus-sidebar-tab i {
+                transform: rotate(180deg);
+            }
+
+            .fokus-admin-layout.sidebar-mobile-open .fokus-sidebar-tab i {
+                transform: rotate(0deg);
+            }
+
+            .fokus-sidebar-close-btn {
+                display: inline-flex;
+            }
+
+            .fokus-admin-main {
+                padding: 20px 18px 32px;
+            }
+
+            .fokus-greeting-title {
+                font-size: 1.4rem;
+            }
+        }

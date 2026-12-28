@@ -7,23 +7,7 @@
 {% endblock %}
 
 {% block content %}
-<style>
-    .btn-hub-solid {
-        background-color: #0f2b48 !important;
-        color: #ffffff !important;
-        border: 1px solid #0f2b48 !important;
-    }
-    .btn-hub-solid:hover, .btn-hub-solid:focus {
-        background-color: #18426d !important;
-        color: #ffffff !important;
-        border-color: #18426d !important;
-    }
-    .composicao-row.marked-for-delete {
-        opacity: 0.35;
-        background-color: rgba(220, 53, 69, 0.08);
-        text-decoration: line-through;
-    }
-</style>
+    <link rel="stylesheet" href="{% static 'css/anuncio-form.css' %}?v=20261227">
 
 <div class="container-fluid py-4">
     <!-- NAVEGAÇÃO E TÍTULO -->
@@ -53,7 +37,7 @@
         </div>
     </div>
 
-    <form method="post" id="form-anuncio" novalidate>
+    <form method="post" id="form-anuncio">
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -179,9 +163,9 @@
                             <table class="table table-sm table-hover align-middle mb-3" id="tabela-composicao">
                                 <thead class="table-light">
                                     <tr>
-                                        <th style="width: 65%;">Produto Físico no Estoque Central</th>
-                                        <th style="width: 25%;" class="text-center">Multiplicador (Qtd)</th>
-                                        <th style="width: 10%;" class="text-center">Ações</th>
+                                        <th class="e-width-65">Produto Físico no Estoque Central</th>
+                                        <th class="e-width-25 text-center">Multiplicador (Qtd)</th>
+                                        <th class="e-width-10 text-center">Ações</th>
                                     </tr>
                                 </thead>
                                 <tbody id="composicao-tbody">
@@ -246,12 +230,12 @@
 </div>
 
 <!-- TEMPLATE OCULTO PARA NOVAS LINHAS DO FORMSET -->
-<table style="display: none;">
+<table class="e-oculto">
     <tbody id="empty-form-row">
         <tr class="composicao-row">
             <td>
                 <input type="hidden" name="{{ formset.prefix }}-__prefix__-id" id="id_{{ formset.prefix }}-__prefix__-id">
-                <select name="{{ formset.prefix }}-__prefix__-produto" id="id_{{ formset.prefix }}-__prefix__-produto" class="form-select select-item-produto" required>
+                <select name="{{ formset.prefix }}-__prefix__-produto" id="id_{{ formset.prefix }}-__prefix__-produto" class="form-select select-item-produto">
                     <option value="" selected>Selecione um produto físico do catálogo...</option>
                     {% for f in formset %}
                         {% if forloop.first %}
@@ -265,7 +249,7 @@
                 </select>
             </td>
             <td class="text-center">
-                <input type="number" name="{{ formset.prefix }}-__prefix__-quantidade" value="1" min="1" class="form-control text-center fw-bold input-item-qtd" id="id_{{ formset.prefix }}-__prefix__-quantidade" required>
+                <input type="number" name="{{ formset.prefix }}-__prefix__-quantidade" value="1" min="1" max="1000000" class="form-control text-center fw-bold input-item-qtd" id="id_{{ formset.prefix }}-__prefix__-quantidade" required>
             </td>
             <td class="text-center">
                 <input type="checkbox" name="{{ formset.prefix }}-__prefix__-DELETE" id="id_{{ formset.prefix }}-__prefix__-DELETE" class="d-none">
@@ -278,160 +262,9 @@
 </table>
 
 <!-- DADOS JSON PARA ISOLAMENTO REATIVO MULTI-TENANT (MESMO PARA DEV) -->
-<script id="dados-contas-lojas" type="application/json">{{ contas_lojas_json|default:"{}"|safe }}</script>
-<script id="dados-produtos-lojas" type="application/json">{{ produtos_por_loja_json|default:"{}"|safe }}</script>
+{{ contas_lojas|json_script:"dados-contas-lojas" }}
+{{ produtos_por_loja|json_script:"dados-produtos-lojas" }}
 
 <!-- JAVASCRIPT DINÂMICO DE COMPOSIÇÃO E FORMSET -->
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const prefix = "{{ formset.prefix }}";
-    const totalFormsInput = document.getElementById('id_' + prefix + '-TOTAL_FORMS');
-    const tbody = document.getElementById('composicao-tbody');
-    const emptyRowTbody = document.getElementById('empty-form-row');
-    const btnAdd = document.getElementById('btn-adicionar-produto');
-    const badgeContainer = document.getElementById('live-composition-badge');
-    const resumoTotal = document.getElementById('total-linhas-ativas');
-    const contaSelect = document.getElementById('id_conta');
-
-    const contasLojasMap = JSON.parse(document.getElementById('dados-contas-lojas')?.textContent || '{}');
-    const produtosPorLojaMap = JSON.parse(document.getElementById('dados-produtos-lojas')?.textContent || '{}');
-
-    function getSelectedLojaId() {
-        if (!contaSelect) return null;
-        const contaVal = contaSelect.value;
-        return contasLojasMap[contaVal] || null;
-    }
-
-    function rebindProductSelect(selectElement, keepCurrentValue = true) {
-        const lojaId = getSelectedLojaId();
-        if (!lojaId || !produtosPorLojaMap[lojaId]) return;
-
-        const currentVal = selectElement.value;
-        const produtos = produtosPorLojaMap[lojaId];
-
-        selectElement.innerHTML = '<option value="">Selecione um produto físico do catálogo...</option>';
-        produtos.forEach(p => {
-            const opt = document.createElement('option');
-            opt.value = p.id;
-            opt.textContent = p.label;
-            selectElement.appendChild(opt);
-        });
-
-        if (keepCurrentValue && produtos.some(p => String(p.id) === String(currentVal))) {
-            selectElement.value = currentVal;
-        } else {
-            selectElement.value = '';
-        }
-    }
-
-    // Se o operador alterar a conta (em criação ou se DEV alterar), re-filtra todos os produtos
-    if (contaSelect) {
-        contaSelect.addEventListener('change', function() {
-            tbody.querySelectorAll('.select-item-produto').forEach(sel => {
-                rebindProductSelect(sel, false);
-            });
-            const emptySelect = emptyRowTbody.querySelector('.select-item-produto');
-            if (emptySelect) {
-                rebindProductSelect(emptySelect, false);
-            }
-            updateBadgeAndSummary();
-        });
-    }
-
-    function updateBadgeAndSummary() {
-        const rows = Array.from(tbody.querySelectorAll('.composicao-row'));
-        const activeRows = rows.filter(r => !r.classList.contains('marked-for-delete'));
-        
-        let validItems = [];
-        activeRows.forEach(row => {
-            const select = row.querySelector('.select-item-produto');
-            const qtdInput = row.querySelector('.input-item-qtd');
-            const prodVal = select ? select.value : null;
-            const qtdVal = qtdInput ? parseInt(qtdInput.value, 10) || 1 : 1;
-            if (prodVal) {
-                validItems.push({ prod: prodVal, qtd: qtdVal });
-            }
-        });
-
-        resumoTotal.textContent = validItems.length;
-
-        if (validItems.length === 0) {
-            badgeContainer.innerHTML = '<span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1"></i> Sem Vínculo Físico</span>';
-        } else if (validItems.length === 1) {
-            const first = validItems[0];
-            if (first.qtd > 1) {
-                badgeContainer.innerHTML = '<span class="badge bg-primary text-white"><i class="bi bi-boxes me-1"></i> Kit Homogêneo (' + first.qtd + 'x)</span>';
-            } else {
-                badgeContainer.innerHTML = '<span class="badge bg-info text-dark"><i class="bi bi-box me-1"></i> Item Simples (1x)</span>';
-            }
-        } else {
-            badgeContainer.innerHTML = '<span class="badge bg-success text-white"><i class="bi bi-collection me-1"></i> Combo Multi-Produto (' + validItems.length + ' produtos)</span>';
-        }
-    }
-
-    // Botão Adicionar Linha
-    btnAdd.addEventListener('click', function() {
-        const formIndex = parseInt(totalFormsInput.value, 10);
-        let templateHtml = emptyRowTbody.innerHTML;
-        templateHtml = templateHtml.replace(/__prefix__/g, formIndex);
-
-        const tempContainer = document.createElement('tbody');
-        tempContainer.innerHTML = templateHtml;
-        const newRow = tempContainer.querySelector('.composicao-row');
-
-        // Se houver loja selecionada, re-filtra o select da nova linha
-        const newSelect = newRow.querySelector('.select-item-produto');
-        if (newSelect && getSelectedLojaId()) {
-            rebindProductSelect(newSelect, false);
-        }
-
-        tbody.appendChild(newRow);
-        totalFormsInput.value = formIndex + 1;
-
-        attachRowEvents(newRow);
-        updateBadgeAndSummary();
-    });
-
-    // Eventos de Deleção e Alteração
-    function attachRowEvents(row) {
-        const btnDelete = row.querySelector('.btn-remover-linha');
-        const deleteCheckbox = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
-        const selectProd = row.querySelector('.select-item-produto');
-        const qtdInput = row.querySelector('.input-item-qtd');
-
-        if (btnDelete) {
-            btnDelete.addEventListener('click', function() {
-                if (deleteCheckbox) {
-                    deleteCheckbox.checked = true;
-                    row.classList.add('marked-for-delete');
-                    row.style.display = 'none';
-                } else {
-                    row.remove();
-                }
-                updateBadgeAndSummary();
-            });
-        }
-
-        if (selectProd) {
-            selectProd.addEventListener('change', updateBadgeAndSummary);
-        }
-        if (qtdInput) {
-            qtdInput.addEventListener('input', updateBadgeAndSummary);
-        }
-    }
-
-    // Inicializa template vazio com os produtos da loja atual
-    const emptySelect = emptyRowTbody.querySelector('.select-item-produto');
-    if (emptySelect && getSelectedLojaId()) {
-        rebindProductSelect(emptySelect, false);
-    }
-
-    // Inicializa linhas existentes
-    tbody.querySelectorAll('.composicao-row').forEach(row => {
-        attachRowEvents(row);
-    });
-
-    updateBadgeAndSummary();
-});
-</script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/anuncio-form.js' %}?v=20261228b" data-prefixo="{{ formset.prefix }}"></script>
 {% endblock %}

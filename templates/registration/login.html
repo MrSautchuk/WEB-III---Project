@@ -1,7 +1,7 @@
 <!-- Os códigos foram gerados com auxilio de I.A. -->
 {% load static %}
 <!DOCTYPE html>
-<html lang="pt-br" data-bs-theme="light">
+<html lang="pt-br" data-bs-theme="light" data-tom="claro">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -137,15 +137,17 @@
             </div>
             {% endif %}
 
+            {% for m in messages %}<div class="alert alert-info py-2 px-3 small mb-3 rounded-3" role="status">{{ m }}</div>{% endfor %}
+
             {% if form.errors %}
             <div class="alert alert-danger alert-dismissible fade show py-2 px-3 small mb-3 rounded-3" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                Usuário ou senha incorretos. Verifique seus dados.
+                {% for erro in form.non_field_errors %}{{ erro }}{% empty %}Preencha o usuário e a senha.{% endfor %}
                 <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Fechar"></button>
             </div>
             {% endif %}
 
-            <form method="post" action="{% url 'login' %}" novalidate>
+            <form method="post" action="{% url 'login' %}">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{% url 'home' as dashboard_url %}{{ next|default:dashboard_url }}">
 
@@ -165,7 +167,7 @@
                     <label for="id_password" class="visually-hidden">Senha</label>
                     <div class="fokus-input-wrapper">
                         <i class="bi bi-lock"></i>
-                        <input type="password" name="password" autocomplete="current-password" required id="id_password"
+                        <input type="password" name="password" autocomplete="current-password" required maxlength="128" id="id_password"
                             placeholder="Senha" value="{% if login_debug %}{{ dev_debug_pass }}{% endif %}">
                         <button type="button" class="fokus-password-toggle" data-toggle-password="id_password"
                             aria-label="Mostrar ou ocultar senha">
@@ -201,8 +203,8 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+<script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
         crossorigin="anonymous" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"></script>
-<script src="{% static 'js/app.js' %}?v={{ tema_versao }}_20261101e" defer></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/app.js' %}?v={{ tema_versao }}_20261228" defer></script>
 </body>
 </html>

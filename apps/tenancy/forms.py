@@ -13,6 +13,8 @@ from django.utils.text import slugify
 from django.core.exceptions import ValidationError
 
 # Importa os modelos de domínio de governança: Loja (tenant), PerfilUsuario (vínculo RBAC) e ModuloLoja (feature flags)
+from apps.core.escolhas import EscolhaPorUUID
+from apps.core.validacao import LOGIN, EntradaMixin
 from .models import Loja, PerfilUsuario, ModuloLoja
 
 # Importa as enumerações de papéis de usuários (RBAC) e módulos contratáveis do sistema
@@ -23,7 +25,7 @@ from .permissions import usuario_is_dev, usuario_is_admin, pode_criar_usuario, p
 
 
 # Declaração do ModelForm para cadastro, provisionamento e edição cadastral de tenants (Lojas)
-class LojaForm(forms.ModelForm):
+class LojaForm(EntradaMixin, forms.ModelForm):
     # Início do bloco de docstring que documenta a finalidade, requisitos RF-01/RN-07, permissões e papel no multi-tenancy
     """
     O QUE FAZ: Formulário de cadastro, provisionamento e edição de Lojas (Tenants).
@@ -42,7 +44,7 @@ class LojaForm(forms.ModelForm):
         fields = [
             'nome', 'slug', 'cnpj', 'inscricao_estadual',
             'telefone', 'email',
-            'cep', 'endereco', 'numero', 'complemento', 'bairro', 'cidade', 'estado', 'pais',
+            'cep', 'endereco', 'numero', 'complemento', 'bairro', 'cidade', 'estado',
             'ativo',
         ]
 
@@ -116,10 +118,6 @@ class LojaForm(forms.ModelForm):
                 'class': 'form-select'
             }),
             # Campo de país com valor padrão
-            'pais': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Brasil'
-            }),
             # Checkbox de ativação operacional do tenant
             'ativo': forms.CheckboxInput(attrs={
                 'class': 'form-check-input'
@@ -132,8 +130,6 @@ class LojaForm(forms.ModelForm):
         # Permite submissão sem slug manual para que seja preenchido no clean_slug
         self.fields['slug'].required = False
         # Torna o país opcional e preenche 'Brasil' como padrão
-        self.fields['pais'].required = False
-        self.fields['pais'].initial = 'Brasil'
 
     # Método de limpeza e sanitização do CNPJ removendo espaços em branco acidentais
     def clean_cnpj(self):
@@ -150,7 +146,7 @@ class LojaForm(forms.ModelForm):
 
 
 # Declaração do formulário para alternância direta de feature flags de módulos de uma Loja
-class LojaModulosForm(forms.Form):
+class LojaModulosForm(EntradaMixin, forms.Form):
     # Início do bloco de docstring estrutural
     """
     O QUE FAZ: Formulário para o usuário DEV ativar ou desativar os módulos do sistema para uma Loja.
@@ -181,6 +177,16 @@ class LojaModulosForm(forms.Form):
                     widget=forms.CheckboxInput(attrs={'class': 'form-check-input'})
                 )
 
+    def clean(self):
+        dados = super().clean()
+        ligado = self.loja and self.loja.tem_modulo_ativo(ModuloSistemaEnum.ESTOQUE_VIRTUAL)
+        if ligado and not dados.get(f'modulo_{ModuloSistemaEnum.ESTOQUE_VIRTUAL}'):
+            pendentes = self.loja.produtos.filter(virtual_devido__gt=0).count()
+            if pendentes:
+                raise forms.ValidationError(
+                    f'O estoque virtual não pode ser desligado: {pendentes} SKU(s) com saldo negativo. Zere com entrada de estoque ou balanço.')
+        return dados
+
     # Método que persiste as alterações das feature flags no banco de dados
     def save(self):
         # Aborta se nenhuma loja estiver vinculada ao formulário
@@ -200,7 +206,7 @@ class LojaModulosForm(forms.Form):
 
 
 # Declaração do formulário unificado de criação de novos usuários e vínculos RBAC
-class UsuarioCreateForm(forms.Form):
+class UsuarioCreateForm(EntradaMixin, forms.Form):
     # Início do bloco de docstring documentando as regras hierárquicas RBAC e tenant
     """
     O QUE FAZ: Formulário unificado para criação de Usuário e PerfilUsuario com controle dinâmico RBAC.
@@ -214,10 +220,13 @@ class UsuarioCreateForm(forms.Form):
     username = forms.CharField(
         label="Nome de Usuário (Login)",
         max_length=150,
+        validators=[User.username_validator],
         widget=forms.TextInput(attrs={
             'class': 'form-control',
             'placeholder': 'ex: joao.silva',
-            'autofocus': 'autofocus'
+            'autofocus': 'autofocus',
+            'pattern': LOGIN,
+            'title': 'Use só letras, números e os sinais @ . + - _, sem espaço.',
         })
     )
     # Campo opcional para primeiro nome
@@ -238,17 +247,8 @@ class UsuarioCreateForm(forms.Form):
     email = forms.EmailField(
         label="E-mail",
         required=False,
+        max_length=254,
         widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'joao@empresa.com.br'})
-    )
-    # Campo para definição da senha inicial com widget de proteção de caracteres
-    password1 = forms.CharField(
-        label="Senha",
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Mínimo de 8 caracteres'})
-    )
-    # Campo para confirmação da senha digitada
-    password2 = forms.CharField(
-        label="Confirmação de Senha",
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Digite a senha novamente'})
     )
     # Dropdown para escolha do papel hierárquico (populado dinamicamente no __init__)
     papel = forms.ChoiceField(
@@ -257,7 +257,7 @@ class UsuarioCreateForm(forms.Form):
         widget=forms.Select(attrs={'class': 'form-select'})
     )
     # Campo de seleção da loja tenant associada (populado dinamicamente no __init__)
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,
@@ -282,6 +282,8 @@ class UsuarioCreateForm(forms.Form):
             self.fields['papel'].choices = PapelUsuarioEnum.choices
             self.fields['loja'].queryset = Loja.objects.filter(ativo=True).order_by('nome')
             self.fields['loja'].help_text = "Obrigatório para papéis não-DEV. Deixe vazio para escopo global DEV."
+            self.fields['loja'].widget.attrs.update({
+                'data-dispensado-se': f'papel={PapelUsuarioEnum.DEV}', 'data-mensagem': 'Escolha a loja para este papel.'})
         # Regra para usuário com perfil ADMIN: pode criar apenas subordinados na sua própria loja
         elif usuario_is_admin(self.autor):
             # Restringe papéis elegíveis a Supervisor e Usuário Comum
@@ -311,22 +313,19 @@ class UsuarioCreateForm(forms.Form):
     # Validação cruzada (cross-field) de senhas, permissões RBAC e regras de obrigatoriedade de tenant
     def clean(self):
         cleaned_data = super().clean()
-        p1 = cleaned_data.get('password1')
-        p2 = cleaned_data.get('password2')
         papel = cleaned_data.get('papel')
         loja = cleaned_data.get('loja')
 
-        # Valida coincidência das senhas digitadas
-        if p1 and p2 and p1 != p2:
-            self.add_error('password2', "As senhas digitadas não conferem.")
-        # Valida comprimento mínimo de 8 caracteres
-        if p1 and len(p1) < 8:
-            self.add_error('password1', "A senha deve conter no mínimo 8 caracteres.")
 
         # Se o autor for ADMIN, força a vinculação à sua loja para evitar manipulação de payloads
         if usuario_is_admin(self.autor):
             loja = getattr(self.autor.perfil, 'loja', None)
             cleaned_data['loja'] = loja
+
+        # Papel com loja obrigatória: avisa no próprio campo, antes de conferir a permissão
+        if papel and papel != PapelUsuarioEnum.DEV and not loja:
+            self.add_error('loja', "Escolha a loja para este papel.")
+            return cleaned_data
 
         # Checagem centralizada na matriz de permissões RBAC
         if not pode_criar_usuario(self.autor, papel, loja):
@@ -334,9 +333,6 @@ class UsuarioCreateForm(forms.Form):
                 "Você não possui permissão para cadastrar este papel de usuário para a loja informada."
             )
 
-        # Exige que qualquer papel que não seja DEV tenha obrigatoriamente uma loja selecionada
-        if papel != PapelUsuarioEnum.DEV and not loja:
-            self.add_error('loja', "A seleção de uma Loja é obrigatória para este papel.")
 
         return cleaned_data
 
@@ -347,7 +343,6 @@ class UsuarioCreateForm(forms.Form):
         user = User.objects.create_user(
             username=data['username'],
             email=data.get('email', ''),
-            password=data['password1'],
             first_name=data.get('first_name', ''),
             last_name=data.get('last_name', ''),
             is_active=data.get('is_active', True)
@@ -362,7 +357,7 @@ class UsuarioCreateForm(forms.Form):
 
 
 # Declaração do ModelForm para edição cadastral e atualização de papéis de usuários existentes
-class UsuarioUpdateForm(forms.ModelForm):
+class UsuarioUpdateForm(EntradaMixin, forms.ModelForm):
     # Início do bloco de docstring
     """
     O QUE FAZ: Formulário de edição de dados cadastrais e papel de um usuário existente.
@@ -379,7 +374,7 @@ class UsuarioUpdateForm(forms.ModelForm):
         widget=forms.Select(attrs={'class': 'form-select'})
     )
     # Campo de seleção da loja tenant
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,
@@ -463,47 +458,4 @@ class UsuarioUpdateForm(forms.ModelForm):
                 elif nova_loja and not self.fields['loja'].disabled:
                     perfil.loja = nova_loja
                 perfil.save()
-        return user
-
-
-# Declaração do formulário para redefinição administrativa direta de senhas de subordinados
-class UsuarioPasswordResetAdminForm(forms.Form):
-    # Início do bloco de docstring explicativa
-    """
-    O QUE FAZ: Formulário de redefinição de senha administrativa por gestores.
-    POR QUE FAZ: Permite que administradores definam novas credenciais para subordinados.
-    PERMISSÕES RBAC: DEV e ADMIN.
-    MULTI-TENANCY: Restrito à própria loja para ADMIN.
-    """
-    # Fim da docstring informativa
-
-    # Campo para a nova senha do usuário subordinado
-    nova_senha1 = forms.CharField(
-        label="Nova Senha",
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Mínimo de 8 caracteres'})
-    )
-    # Campo para repetição da nova senha
-    nova_senha2 = forms.CharField(
-        label="Confirmação da Nova Senha",
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Digite a senha novamente'})
-    )
-
-    # Validação de confirmação de senha e tamanho mínimo
-    def clean(self):
-        cleaned_data = super().clean()
-        s1 = cleaned_data.get('nova_senha1')
-        s2 = cleaned_data.get('nova_senha2')
-
-        # Valida se ambas as senhas coincidem
-        if s1 and s2 and s1 != s2:
-            self.add_error('nova_senha2', "As senhas digitadas não conferem.")
-        # Impõe comprimento mínimo de 8 caracteres
-        if s1 and len(s1) < 8:
-            self.add_error('nova_senha1', "A nova senha deve conter no mínimo 8 caracteres.")
-        return cleaned_data
-
-    # Aplica a nova senha no usuário alvo via algoritmo de hash do Django (set_password)
-    def save(self, user):
-        user.set_password(self.cleaned_data['nova_senha1'])
-        user.save()
         return user

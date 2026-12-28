@@ -4,6 +4,7 @@
 from functools import wraps
 
 # Importa a classe base AccessMixin do framework de autenticação do Django para controle de permissões em CBVs
+from django.http import Http404
 from django.contrib.auth.mixins import AccessMixin
 
 # Importa a exceção PermissionDenied para disparar respostas HTTP 403 Forbidden em caso de recusa de acesso
@@ -17,6 +18,12 @@ from django.contrib import messages
 
 # Importa os enums de papéis de usuários (RBAC) e módulos estruturais do sistema
 from .enums import PapelUsuarioEnum, ModuloSistemaEnum
+
+# Importa a matriz RBAC: as funções abaixo combinam o limite fixo do papel com a permissão gravada na matriz
+from apps.accounts.rbac import (
+    tem_funcionalidade, FUNC_ACCOUNTS_ATRIBUIR_PERFIS, FUNC_FINANCEIRO_SIMULADOR,
+    FUNC_MARKETPLACES_CONECTOR_CONFIGURAR, FUNC_MARKETPLACES_SINCRONIZAR, FUNC_PEDIDOS_BAIXAR_ESTOQUE
+)
 
 
 # ==============================================================================
@@ -207,7 +214,7 @@ def pode_gerenciar_usuarios(user):
     if usuario_is_dev(user):
         return True
     # Concede gestão local a administradores de tenant
-    if usuario_is_admin(user):
+    if usuario_is_admin(user) and tem_funcionalidade(user, FUNC_ACCOUNTS_ATRIBUIR_PERFIS):
         return True
     return False
 
@@ -252,6 +259,15 @@ def pode_criar_usuario(autor, papel_alvo, loja_alvo):
 
 
 # Valida se determinado autor pode editar os dados de um usuário alvo (Ownership e Hierarquia)
+def exigir_mesma_loja(autor, usuario_alvo):
+    """Usuário de outra loja responde 404, igual a inexistente: a resposta não confirma que ele existe."""
+    if usuario_is_dev(autor):
+        return
+    loja_autor = getattr(getattr(autor, 'perfil', None), 'loja_id', None)
+    if not loja_autor or loja_autor != getattr(getattr(usuario_alvo, 'perfil', None), 'loja_id', None):
+        raise Http404
+
+
 def pode_editar_usuario(autor, usuario_alvo):
     # Início do bloco de docstring
     """
@@ -391,7 +407,9 @@ def pode_dar_baixa_avaria(user):
         return True
     # Qualquer usuário autenticado associado a uma loja possui permissão para apontar avarias
     perfil = getattr(user, 'perfil', None)
-    return perfil is not None and perfil.loja is not None
+    if perfil is None or perfil.loja is None:
+        return False
+    return tem_funcionalidade(user, FUNC_PEDIDOS_BAIXAR_ESTOQUE)
 
 
 # Validação universal de posse multi-tenant para qualquer entidade com chave estrangeira para Loja (RN-01)
@@ -432,7 +450,7 @@ def pode_configurar_integracao(user, loja=None):
         return False
     if usuario_is_dev(user):
         return True
-    if usuario_is_admin(user):
+    if usuario_is_admin(user) and tem_funcionalidade(user, FUNC_MARKETPLACES_CONECTOR_CONFIGURAR):
         if loja is None:
             return True
         perfil = getattr(user, 'perfil', None)
@@ -457,7 +475,7 @@ def pode_disparar_sincronizacao(user):
         return True
     perfil = getattr(user, 'perfil', None)
     if perfil and perfil.papel in [PapelUsuarioEnum.ADMIN, PapelUsuarioEnum.SUPERVISOR]:
-        return True
+        return tem_funcionalidade(user, FUNC_MARKETPLACES_SINCRONIZAR)
     return False
 
 
@@ -471,7 +489,7 @@ def pode_acessar_inteligencia_financeira(user):
     MULTI-TENANCY: Escopo da loja.
     """
     # Fim da docstring explicativa
-    return pode_disparar_sincronizacao(user)
+    return tem_funcionalidade(user, FUNC_FINANCEIRO_SIMULADOR)
 
 
 # ==============================================================================
@@ -566,6 +584,7 @@ class UserOwnershipCheckMixin:
         # Extrai a instância de User independentemente de o modelo ser User ou PerfilUsuario
         target_user = obj if hasattr(obj, 'perfil') else getattr(obj, 'usuario', obj)
         # Valida as regras de autorização de edição sobre o usuário alvo
+        exigir_mesma_loja(self.request.user, target_user)
         if not pode_editar_usuario(self.request.user, target_user):
             raise PermissionDenied("Acesso negado: você não possui permissão para gerenciar este usuário.")
         return obj
@@ -586,7 +605,7 @@ class CatalogOwnershipCheckMixin:
         obj = super().get_object(queryset=queryset)
         # Rejeita requisição com HTTP 403 caso o registro pertença a outro tenant
         if not pode_acessar_objeto_loja(self.request.user, obj):
-            raise PermissionDenied("Acesso negado: este registro pertence a outra loja.")
+            raise Http404
         return obj
 
 

@@ -7,6 +7,10 @@ from decimal import Decimal
 from django import forms
 
 # Importa a função utilitária slugify para converter títulos e nomes em slugs normalizados para URLs
+from django.core.validators import MaxValueValidator
+from apps.core.validacao import EntradaMixin, faixa
+from apps.core.escolhas import EscolhaPorUUID, ler_uuid
+from apps.core.limites import ITENS_POR_LOTE, QUANTIDADE_MAXIMA
 from django.utils.text import slugify
 
 # Importa a exceção de validação padrão utilizada para interceptar e disparar erros de formulário
@@ -19,6 +23,7 @@ from apps.tenancy.models import Loja
 from apps.tenancy.permissions import (
     usuario_is_dev, pode_alterar_preco, pode_ajustar_estoque_geral
 )
+from apps.accounts.rbac import tem_funcionalidade, FUNC_ANUNCIOS_PRECO_AJUSTAR
 
 # Importa o modelo de Contas de Marketplace integradas
 from apps.marketplaces.models import ContaMarketplace
@@ -31,7 +36,7 @@ from .enums import StatusProdutoEnum, TipoAjusteEstoqueEnum
 
 
 # Formulário baseado em modelo para cadastro e manutenção de Categorias de produtos
-class CategoriaForm(forms.ModelForm):
+class CategoriaForm(EntradaMixin, forms.ModelForm):
     # Docstring documentando a responsabilidade arquitetural, validações de unicidade e isolamento multi-tenant
     """
     O QUE FAZ: Formulário de cadastro e edição de Categoria de Produtos com isolamento multi-tenant.
@@ -41,7 +46,7 @@ class CategoriaForm(forms.ModelForm):
     """
 
     # Campo de seleção da Loja dona da categoria, inicializado com queryset vazio por proteção defensiva
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,
@@ -141,7 +146,7 @@ class CategoriaForm(forms.ModelForm):
 
 
 # Formulário principal de cadastro e edição de Produtos físicos no catálogo
-class ProdutoForm(forms.ModelForm):
+class ProdutoForm(EntradaMixin, forms.ModelForm):
     # Docstring documentando a conformidade com regras RBAC de preço e estoque (RN-09)
     """
     O QUE FAZ: Formulário de cadastro e edição de Produto com controle de preço/estoque por perfil (RN-09).
@@ -151,7 +156,7 @@ class ProdutoForm(forms.ModelForm):
     """
 
     # Campo de seleção da Loja inquilina inicializado com queryset vazio
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,
@@ -159,6 +164,15 @@ class ProdutoForm(forms.ModelForm):
     )
 
     # Metadados relacionando o formulário à entidade Produto e declarando os campos manipuláveis
+    # Confirmação deliberada de preço abaixo do custo; guarda os valores exibidos no aviso
+    confirmar_preco_abaixo_custo = forms.CharField(required=False, max_length=100, widget=forms.HiddenInput())
+
+    # Indica à view que houve confirmação válida nesta gravação
+    confirmou_preco_abaixo_custo = False
+
+    # Valores do aviso exibido na tela (preço, custo e o código que a confirmação deve devolver)
+    aviso_preco_abaixo_custo = None
+
     class Meta:
         model = Produto
         fields = [
@@ -166,6 +180,7 @@ class ProdutoForm(forms.ModelForm):
             'preco', 'estoque', 'status',
             'custo_aquisicao', 'custo_embalagem', 'modalidade_full'
         ]
+        field_classes = {'categoria': EscolhaPorUUID}
         # Customização detalhada dos inputs e selects do produto
         widgets = {
             # Código SKU em maiúsculas com fonte monoespaçada
@@ -188,8 +203,8 @@ class ProdutoForm(forms.ModelForm):
             'preco': forms.NumberInput(attrs={
                 'class': 'form-control',
                 'step': '0.01',
-                'min': '0.00',
-                'placeholder': '0.00'
+                'min': '0.01',
+                'placeholder': 'A definir'
             }),
             # Saldo físico de estoque inteiro não-negativo
             'estoque': forms.NumberInput(attrs={
@@ -217,6 +232,8 @@ class ProdutoForm(forms.ModelForm):
     def __init__(self, *args, autor=None, **kwargs):
         self.autor = autor
         super().__init__(*args, **kwargs)
+        faixa(self, 0, QUANTIDADE_MAXIMA, 'estoque')
+        faixa(self, 0, None, 'custo_aquisicao', 'custo_embalagem')
 
         # Identifica a loja efetiva da operação com base na instância ou no perfil do usuário logado
         if self.instance.pk:
@@ -251,6 +268,10 @@ class ProdutoForm(forms.ModelForm):
         if not pode_alterar_preco(self.autor):
             self.fields['preco'].disabled = True
             self.fields['preco'].help_text = "Seu perfil possui permissão de leitura sobre preços de venda (RN-09)."
+            # Quem não define preço cadastra o produto como rascunho; a ativação exige preço (RN-06)
+            if not self.instance.pk:
+                self.fields['status'].initial = StatusProdutoEnum.RASCUNHO
+                self.initial['status'] = StatusProdutoEnum.RASCUNHO
 
         # Se o perfil não puder realizar ajuste geral de estoque, desativa o campo
         if not pode_ajustar_estoque_geral(self.autor):
@@ -305,7 +326,7 @@ class ProdutoForm(forms.ModelForm):
         # Se campos estiverem desabilitados para USUARIO, preserva valores da instância
         # Preserva os valores originais persistidos caso o usuário comum tenha submetido o formulário com campos travados
         if not pode_alterar_preco(self.autor):
-            preco = self.instance.preco if self.instance.pk else Decimal('0.00')
+            preco = self.instance.preco if self.instance.pk else None
             cleaned_data['preco'] = preco
 
         if not pode_ajustar_estoque_geral(self.autor):
@@ -313,8 +334,6 @@ class ProdutoForm(forms.ModelForm):
             cleaned_data['estoque'] = estoque
 
         # Validação RN-06: Impede valores negativos para preço de venda e estoque
-        if preco is not None and preco < Decimal('0.00'):
-            self.add_error('preco', "O preço de venda não pode ser negativo (RN-06).")
         if estoque is not None and estoque < 0:
             self.add_error('estoque', "O saldo de estoque não pode ser negativo (RN-06).")
 
@@ -323,11 +342,33 @@ class ProdutoForm(forms.ModelForm):
         if categoria and loja and categoria.loja_id != loja.id:
             self.add_error('categoria', "A categoria selecionada não pertence à loja deste produto.")
 
+        # Preço abaixo do custo exige confirmação explícita dos valores exibidos
+        self._exigir_confirmacao_preco_abaixo_custo(preco, cleaned_data.get('custo_aquisicao'), cleaned_data)
+
         return cleaned_data
+
+    # Bloqueia a gravação até o operador confirmar o preço abaixo do custo de aquisição
+    def _exigir_confirmacao_preco_abaixo_custo(self, preco, custo, cleaned_data):
+        """
+        O QUE FAZ: Recusa preço menor que o custo de aquisição enquanto não houver confirmação deliberada.
+        POR QUE FAZ: Evita prejuízo por erro de digitação, sem impedir uma decisão comercial consciente.
+        REGRA: A confirmação vale só para o par preço e custo exibido; mudou um dos dois, confirma-se de novo.
+        """
+        if preco is None or not custo or preco >= custo:
+            return
+        # Edição que não mexe em preço nem em custo não pede nova confirmação
+        if self.instance.pk and not {'preco', 'custo_aquisicao'} & set(self.changed_data):
+            return
+        codigo = f"{preco:.2f}|{custo:.2f}"
+        if cleaned_data.get('confirmar_preco_abaixo_custo') == codigo:
+            self.confirmou_preco_abaixo_custo = True
+            return
+        self.aviso_preco_abaixo_custo = {'preco': preco, 'custo': custo, 'codigo': codigo}
+        self.add_error('confirmar_preco_abaixo_custo', "Confirme o preço abaixo do custo de aquisição para salvar.")
 
 
 # Formulário para vincular uma publicação externa (anúncio de marketplace) a um produto local
-class AnuncioMarketplaceForm(forms.ModelForm):
+class AnuncioMarketplaceForm(EntradaMixin, forms.ModelForm):
     # Docstring documentando a associação externa de marketplace ao catálogo físico
     """
     O QUE FAZ: Formulário para vincular um Anúncio em marketplace externo (MLB..., Shopee ID) a um Produto local.
@@ -339,6 +380,7 @@ class AnuncioMarketplaceForm(forms.ModelForm):
     class Meta:
         model = AnuncioMarketplace
         fields = ['conta_marketplace', 'item_id_externo', 'status_anuncio', 'preco_sincronizado', 'link_anuncio']
+        field_classes = {'conta_marketplace': EscolhaPorUUID}
         widgets = {
             'conta_marketplace': forms.Select(attrs={'class': 'form-select'}),
             'item_id_externo': forms.TextInput(attrs={
@@ -364,6 +406,7 @@ class AnuncioMarketplaceForm(forms.ModelForm):
     def __init__(self, *args, produto: Produto = None, **kwargs):
         self.produto = produto
         super().__init__(*args, **kwargs)
+        faixa(self, Decimal('0.01'), None, 'preco_sincronizado')
         if self.produto:
             self.fields['conta_marketplace'].queryset = ContaMarketplace.objects.filter(
                 loja=self.produto.loja, ativo=True
@@ -386,7 +429,7 @@ class AnuncioMarketplaceForm(forms.ModelForm):
 
 
 # Formulário para registro de baixas pontuais motivadas por quebras, avarias ou perdas físicas
-class ProdutoBaixaAvariaForm(forms.Form):
+class ProdutoBaixaAvariaForm(EntradaMixin, forms.Form):
     # Docstring detalhando o registro de perdas operacionais autorizado para todos os perfis (RN-09)
     """
     O QUE FAZ: Formulário de baixa pontual de estoque por motivo de avaria ou perda física (RN-09).
@@ -399,6 +442,7 @@ class ProdutoBaixaAvariaForm(forms.Form):
     quantidade = forms.IntegerField(
         label="Quantidade da Baixa",
         min_value=1,
+        max_value=QUANTIDADE_MAXIMA,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
             'min': '1',
@@ -431,22 +475,13 @@ class ProdutoBaixaAvariaForm(forms.Form):
     def __init__(self, *args, produto=None, **kwargs):
         self.produto = produto
         super().__init__(*args, **kwargs)
-
-    # Validação garantindo que a baixa não exceda o saldo físico disponível
-    def clean_quantidade(self):
-        quantidade = self.cleaned_data.get('quantidade', 0)
-        if self.produto:
-            if self.produto.estoque <= 0:
-                raise ValidationError("Este produto já está com saldo de estoque zerado.")
-            if quantidade > self.produto.estoque:
-                raise ValidationError(
-                    f"A quantidade informada ({quantidade}) é maior do que o saldo atual ({self.produto.estoque})."
-                )
-        return quantidade
+        if produto:
+            self.fields['quantidade'].validators.append(MaxValueValidator(
+                produto.estoque, message="A quantidade informada (%(show_value)s) é maior do que o saldo atual (%(limit_value)s)."))
 
 
 # Formulário de ajuste geral do saldo de estoque físico por balanço ou inventário
-class ProdutoAjusteEstoqueForm(forms.Form):
+class ProdutoAjusteEstoqueForm(EntradaMixin, forms.Form):
     # Docstring descrevendo a finalidade de contagem de inventário restrita a gestores
     """
     O QUE FAZ: Formulário para ajuste geral de saldo de estoque por gestores.
@@ -459,6 +494,7 @@ class ProdutoAjusteEstoqueForm(forms.Form):
     novo_estoque = forms.IntegerField(
         label="Novo Saldo de Estoque",
         min_value=0,
+        max_value=QUANTIDADE_MAXIMA,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
             'min': '0',
@@ -486,31 +522,32 @@ class ProdutoAjusteEstoqueForm(forms.Form):
 
 
 # Formulário para captura e validação de lotes de produtos selecionados via checkboxes
-class ProdutoSincronizacaoLoteForm(forms.Form):
+class ProdutoSincronizacaoLoteForm(EntradaMixin, forms.Form):
     # Docstring documentando a validação de IDs de produtos para ações em lote
     """
     O QUE FAZ: Validação de IDs de produtos selecionados para sincronização de preço em lote.
     """
 
     # Campo oculto contendo a lista de IDs separados por vírgula
-    produtos_ids = forms.CharField(widget=forms.HiddenInput())
+    produtos_ids = forms.CharField(max_length=4000, widget=forms.HiddenInput())
 
     # Converte e valida a string de IDs em uma lista segura de inteiros
     def clean_produtos_ids(self):
         raw_ids = self.cleaned_data.get('produtos_ids', '').strip()
         if not raw_ids:
             raise ValidationError("Nenhum produto foi selecionado para sincronização.")
-        try:
-            ids = [int(x.strip()) for x in raw_ids.split(',') if x.strip()]
-        except ValueError:
-            raise ValidationError("Lista de IDs inválida.")
+        ids = [ler_uuid(x) for x in raw_ids.split(',') if x.strip()]
+        if None in ids:
+            raise ValidationError("Lista de códigos inválida.")
         if not ids:
             raise ValidationError("Nenhum produto válido selecionado.")
+        if len(ids) > ITENS_POR_LOTE:
+            raise ValidationError(f"Selecione no máximo {ITENS_POR_LOTE} produtos por vez.")
         return ids
 
 
 # Formulário que viabiliza a publicação direta de uma oferta no canal parceiro (ex: Mercado Livre)
-class PublicarAnuncioForm(forms.Form):
+class PublicarAnuncioForm(EntradaMixin, forms.Form):
     # Docstring explicando a criação de anúncio remoto a partir do catálogo mestre
     """
     O QUE FAZ: Formulário de publicação de anúncio em marketplace para um produto do catálogo (RF-04).
@@ -526,7 +563,7 @@ class PublicarAnuncioForm(forms.Form):
     ]
 
     # Campo para selecionar a conta de destino onde a oferta será publicada
-    conta_marketplace = forms.ModelChoiceField(
+    conta_marketplace = EscolhaPorUUID(
         label="Conta de Marketplace de Destino *",
         queryset=ContaMarketplace.objects.none(),
         widget=forms.Select(attrs={'class': 'form-select'}),
@@ -547,6 +584,7 @@ class PublicarAnuncioForm(forms.Form):
         label="Preço de Publicação (R$) *",
         max_digits=10,
         decimal_places=2,
+        min_value=Decimal('0.01'),
         widget=forms.NumberInput(attrs={'class': 'form-control font-monospace', 'step': '0.01'}),
         help_text="Preço inicial com o qual o anúncio será publicado no marketplace."
     )
@@ -556,6 +594,7 @@ class PublicarAnuncioForm(forms.Form):
         label="ID da Categoria Externa (Opcional)",
         required=False,
         initial="MLB3530",
+        max_length=50,
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: MLB3530'}),
         help_text="Identificador da folha de categoria no canal de destino (fallback: MLB3530)."
     )
@@ -569,6 +608,9 @@ class PublicarAnuncioForm(forms.Form):
         # Se o produto foi fornecido, define seu preço físico como valor inicial sugerido
         if produto:
             self.fields['preco'].initial = produto.preco
+            # Sem a permissão da matriz, publica somente com o preço do produto
+            if not tem_funcionalidade(autor, FUNC_ANUNCIOS_PRECO_AJUSTAR):
+                self.fields['preco'].disabled = True
 
         # Se o autor for desenvolvedor global (DEV)
         if usuario_is_dev(autor):

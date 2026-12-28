@@ -1,6 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo nativo json para serialização de cargas úteis em testes de requisições AJAX
+from apps.core.testes_apoio import entrar
 import json
 
 # Importa a classe Decimal para manipulação aritmética exata de moedas e alíquotas sem perda de precisão
@@ -183,14 +184,14 @@ class SimuladorPromocionalTestCase(TestCase):
     def test_usuario_role_blocked_from_simulator_view_with_403(self):
         """Valida que o perfil USUARIO é bloqueado de acessar a view do simulador financeiro (FinancialAccessMixin)."""
         # Autentica com o usuário sem privilégios de gestão financeira
-        self.client.login(username='user_fin', password='password123')
+        entrar(self.client, username='user_fin', password='password123')
         # Tenta acessar via GET a interface do simulador
         response = self.client.get(reverse('simulador_promocional'))
         # Valida que o acesso foi negado com status HTTP 403 Forbidden
         self.assertEqual(response.status_code, 403)
 
         # Autentica com o perfil administrador
-        self.client.login(username='admin_fin', password='password123')
+        entrar(self.client, username='admin_fin', password='password123')
         # Tenta acessar novamente a tela do simulador
         response_admin = self.client.get(reverse('simulador_promocional'))
         # Valida que a requisição foi autorizada com status HTTP 200 OK
@@ -200,12 +201,12 @@ class SimuladorPromocionalTestCase(TestCase):
     def test_simulator_ajax_post_endpoint(self):
         """Valida a requisição AJAX POST no simulador financeiro retornando JSON com os dados calculados."""
         # Autentica o cliente com perfil de administrador
-        self.client.login(username='admin_fin', password='password123')
+        entrar(self.client, username='admin_fin', password='password123')
         # Submete requisição POST enviando JSON com os parâmetros da simulação
         response = self.client.post(
             reverse('simulador_promocional'),
             data=json.dumps({
-                'produto_id': self.produto.pk,
+                'produto_id': str(self.produto.public_id),
                 'canal': 'mercadolivre_classico',
                 'desconto_pct': '15.0',
                 'volume_mensal': 120
@@ -232,25 +233,25 @@ class SimuladorPromocionalTestCase(TestCase):
     def test_configuracao_taxas_view_rbac_and_get(self):
         """Valida que ADMIN e SUPERVISOR acessam a tela de configuração e USUARIO recebe 403."""
         # 1. USUARIO é bloqueado com 403
-        self.client.login(username='user_fin', password='password123')
+        entrar(self.client, username='user_fin', password='password123')
         res_user = self.client.get(reverse('configuracao_taxas'))
         self.assertEqual(res_user.status_code, 403)
 
         # 2. ADMIN acessa com sucesso
-        self.client.login(username='admin_fin', password='password123')
+        entrar(self.client, username='admin_fin', password='password123')
         res_admin = self.client.get(reverse('configuracao_taxas'))
         self.assertEqual(res_admin.status_code, 200)
         self.assertContains(res_admin, "Alíquota de Imposto")
         self.assertContains(res_admin, "Loja Finanças")
 
         # 3. SUPERVISOR acessa para leitura
-        self.client.login(username='super_fin', password='password123')
+        entrar(self.client, username='super_fin', password='password123')
         res_super = self.client.get(reverse('configuracao_taxas'))
         self.assertEqual(res_super.status_code, 200)
 
     def test_configuracao_taxas_post_save_by_admin(self):
         """Valida persistência de parâmetros fiscais e taxas de canais por ADMIN."""
-        self.client.login(username='admin_fin', password='password123')
+        entrar(self.client, username='admin_fin', password='password123')
         post_data = {
             'aliquota_imposto': '0.0650',
             'custo_embalagem_padrao': '3.20',
@@ -277,7 +278,7 @@ class SimuladorPromocionalTestCase(TestCase):
 
     def test_configuracao_taxas_post_denied_for_supervisor(self):
         """Valida que SUPERVISOR é impedido de modificar parâmetros (403 Forbidden)."""
-        self.client.login(username='super_fin', password='password123')
+        entrar(self.client, username='super_fin', password='password123')
         post_data = {
             'aliquota_imposto': '0.0800',
             'custo_embalagem_padrao': '5.00',
@@ -292,7 +293,7 @@ class SimuladorPromocionalTestCase(TestCase):
     # --------------------------------------------------------------------------
     def test_calcular_margem_view_success_and_cross_tenant_block(self):
         """Valida endpoint /financeiro/margem/calcular/ e bloqueio de produto de outra loja."""
-        self.client.login(username='admin_fin', password='password123')
+        entrar(self.client, username='admin_fin', password='password123')
 
         # Cria produto com margem confortável para simulação de viabilidade
         prod_viavel = Produto.objects.create(
@@ -307,7 +308,7 @@ class SimuladorPromocionalTestCase(TestCase):
         )
         res = self.client.post(
             reverse('calcular_margem'),
-            data={'produto_id': prod_viavel.pk, 'canal': 'mercadolivre_classico', 'desconto_pct': '5.0'}
+            data={'produto_id': prod_viavel.public_id, 'canal': 'mercadolivre_classico', 'desconto_pct': '5.0'}
         )
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status_viabilidade'), 'VIAVEL')
@@ -319,9 +320,9 @@ class SimuladorPromocionalTestCase(TestCase):
 
         res_cross = self.client.post(
             reverse('calcular_margem'),
-            data={'produto_id': prod_b.pk, 'canal': 'mercadolivre_classico'}
+            data={'produto_id': prod_b.public_id, 'canal': 'mercadolivre_classico'}
         )
-        self.assertEqual(res_cross.status_code, 403)
+        self.assertEqual(res_cross.status_code, 404)
 
 
 class TaxasEParametrosViewsTestCase(TestCase):
@@ -397,18 +398,18 @@ class TaxasEParametrosViewsTestCase(TestCase):
         self.assertEqual(res.status_code, 302)
 
         # USUARIO -> 403 Forbidden
-        self.client.login(username='user_comum', password='password123')
+        entrar(self.client, username='user_comum', password='password123')
         res = self.client.get(reverse('taxas_loja_list'))
         self.assertEqual(res.status_code, 403)
 
         # ADMIN -> 200 OK
-        self.client.login(username='admin_alpha', password='password123')
+        entrar(self.client, username='admin_alpha', password='password123')
         res = self.client.get(reverse('taxas_loja_list'))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Loja Alpha")
 
         # DEV -> 200 OK
-        self.client.login(username='dev_tester', password='password123')
+        entrar(self.client, username='dev_tester', password='password123')
         res = self.client.get(reverse('taxas_loja_list'))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Loja Alpha")
@@ -419,10 +420,10 @@ class TaxasEParametrosViewsTestCase(TestCase):
         url_loja1 = reverse('taxas_loja_update', kwargs={'public_id': self.config_loja1.public_id})
         url_loja2 = reverse('taxas_loja_update', kwargs={'public_id': self.config_loja2.public_id})
 
-        # ADMIN da Loja 1 tenta acessar taxas da Loja 2 -> 403 Forbidden
-        self.client.login(username='admin_alpha', password='password123')
+        # ADMIN da Loja 1 tenta acessar taxas da Loja 2 -> 404
+        entrar(self.client, username='admin_alpha', password='password123')
         res = self.client.get(url_loja2)
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.status_code, 404)
 
         # ADMIN da Loja 1 edita taxas da sua própria loja com sucesso
         res = self.client.post(url_loja1, {
@@ -438,7 +439,7 @@ class TaxasEParametrosViewsTestCase(TestCase):
         self.assertEqual(self.config_loja1.custo_embalagem_padrao, Decimal('3.50'))
 
         # DEV pode editar qualquer loja
-        self.client.login(username='dev_tester', password='password123')
+        entrar(self.client, username='dev_tester', password='password123')
         res_dev = self.client.post(url_loja2, {
             'aliquota_imposto': '0.0700',
             'custo_embalagem_padrao': '4.00',
@@ -453,12 +454,12 @@ class TaxasEParametrosViewsTestCase(TestCase):
     def test_parametro_canal_crud_and_tenant_security(self):
         """Valida listagem e edição de parâmetros de canais por UUIDv4."""
         # USUARIO é bloqueado
-        self.client.login(username='user_comum', password='password123')
+        entrar(self.client, username='user_comum', password='password123')
         res = self.client.get(reverse('parametro_canal_list'))
         self.assertEqual(res.status_code, 403)
 
         # ADMIN da Loja 1 acessa listagem e vê apenas sua loja
-        self.client.login(username='admin_alpha', password='password123')
+        entrar(self.client, username='admin_alpha', password='password123')
         res = self.client.get(reverse('parametro_canal_list'))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(len(res.context['parametros']), 1)
@@ -466,10 +467,10 @@ class TaxasEParametrosViewsTestCase(TestCase):
         self.assertContains(res, "Loja Alpha")
         self.assertNotContains(res, "Loja Beta")
 
-        # ADMIN da Loja 1 tenta editar parâmetro da Loja 2 -> 403 Forbidden
+        # ADMIN da Loja 1 tenta editar parâmetro da Loja 2 -> 404
         url_edit_loja2 = reverse('parametro_canal_update', kwargs={'public_id': self.param_loja2.public_id})
         res = self.client.get(url_edit_loja2)
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.status_code, 404)
 
         # ADMIN da Loja 1 edita parâmetro de sua loja com sucesso
         url_edit_loja1 = reverse('parametro_canal_update', kwargs={'public_id': self.param_loja1.public_id})

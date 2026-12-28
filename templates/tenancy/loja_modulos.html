@@ -29,6 +29,7 @@
 
                 <form method="post">
                     {% csrf_token %}
+                    {% for erro in form.non_field_errors %}<div class="alert alert-danger">{{ erro }}</div>{% endfor %}
 
                     <div class="list-group mb-4">
                         {% for field in form %}

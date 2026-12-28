@@ -7,9 +7,11 @@
 {% block page_subtitle %}Histórico de chamadas, respostas HTTP e auditoria técnica de marketplaces{% endblock %}
 
 {% block toolbar_actions %}
+    {% if rbac.marketplaces_conector_ver %}
     <a href="{% url 'canal_list' %}" class="btn btn-outline-secondary">
         <i class="bi bi-arrow-left"></i> Voltar aos Canais
     </a>
+    {% endif %}
 {% endblock %}
 
 {% block content %}
@@ -36,7 +38,7 @@
             <div class="col-md-5">
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                    <input type="text" name="q" value="{{ termo_busca }}" class="form-control" placeholder="Buscar por recurso (/orders/...), seller ID, tópico ou erro...">
+                    <input type="text" name="q" value="{{ termo_busca }}" class="form-control" placeholder="Buscar por recurso (/orders/...), seller ID, tópico ou erro..." maxlength="100">
                 </div>
             </div>
             {% if is_dev %}
@@ -44,7 +46,7 @@
                     <select name="loja" class="form-select">
                         <option value="">Todas as Lojas</option>
                         {% for l in lojas_disponiveis %}
-                            <option value="{{ l.id }}" {% if loja_filtro == l.id|stringformat:"s" %}selected{% endif %}>{{ l.nome }}</option>
+                            <option value="{{ l.public_id }}" {% if loja_filtro == l.public_id|stringformat:"s" %}selected{% endif %}>{{ l.nome }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -70,7 +72,7 @@
 <!-- TABELA DE EVENTOS DE WEBHOOK -->
 <div class="card shadow-sm">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size: 0.875rem;">
+        <table class="e-font-size-0p875rem table table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
                     <th>Data / Hora</th>
@@ -86,7 +88,7 @@
             <tbody>
                 {% for log in logs %}
                     <tr>
-                        <td class="text-nowrap text-muted">{{ log.received_at|date:"d/m/Y H:i:s" }}</td>
+                        <td class="text-nowrap text-muted">{{ log.received_at|date:"d/m/Y H:i:s" }}{% include 'includes/codigo.html' with de=log %}</td>
                         <td>
                             <span class="badge {% if log.marketplace == 'mercadolivre' %}bg-warning text-dark{% elif log.marketplace == 'shopee' %}bg-danger{% elif log.marketplace == 'magalu' %}bg-primary{% else %}bg-dark{% endif %}">
                                 {{ log.marketplace|title }}
@@ -110,7 +112,7 @@
                         </td>
                         <td>
                             {% if log.error_log %}
-                                <span class="text-danger small font-monospace d-inline-block text-truncate" style="max-width: 380px;" title="{{ log.error_log }}">{{ log.error_log }}</span>
+                                <span class="e-max-width-380px text-danger small font-monospace d-inline-block text-truncate" title="{{ log.error_log }}">{{ log.error_log }}</span>
                             {% elif log.status == 'PROCESSADO' %}
                                 <span class="text-success small">Notificação processada com êxito</span>
                             {% else %}
@@ -118,12 +120,14 @@
                             {% endif %}
                         </td>
                         <td class="text-center text-nowrap">
-                            <form method="post" action="{% url 'webhook_event_replay' log.id %}" class="d-inline" onsubmit="return confirm('Deseja reexecutar o processamento deste webhook?');">
+                            {% if rbac.marketplaces_conector_configurar %}
+                            <form method="post" action="{% url 'webhook_event_replay' log.public_id %}" class="d-inline" data-confirmar="Deseja reexecutar o processamento deste webhook?">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-sm btn-outline-primary" title="Reexecutar / Replay">
                                     <i class="bi bi-arrow-repeat"></i> Replay
                                 </button>
                             </form>
+                            {% endif %}
                         </td>
                     </tr>
                 {% empty %}
@@ -149,7 +153,7 @@
             <div class="col-md-4">
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                    <input type="text" name="q" value="{{ termo_busca }}" class="form-control" placeholder="Buscar por ID externo, mensagem de erro ou evento...">
+                    <input type="text" name="q" value="{{ termo_busca }}" class="form-control" placeholder="Buscar por ID externo, mensagem de erro ou evento..." maxlength="100">
                 </div>
             </div>
             {% if is_dev %}
@@ -157,7 +161,7 @@
                     <select name="loja" class="form-select">
                         <option value="">Todas as Lojas</option>
                         {% for l in lojas_disponiveis %}
-                            <option value="{{ l.id }}" {% if loja_filtro == l.id|stringformat:"s" %}selected{% endif %}>{{ l.nome }}</option>
+                            <option value="{{ l.public_id }}" {% if loja_filtro == l.public_id|stringformat:"s" %}selected{% endif %}>{{ l.nome }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -190,7 +194,7 @@
 <!-- TABELA DE LOGS DE TELEMETRIA -->
 <div class="card shadow-sm">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size: 0.875rem;">
+        <table class="e-font-size-0p875rem table table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
                     <th>Data / Hora</th>
@@ -207,7 +211,7 @@
             <tbody>
                 {% for log in logs %}
                     <tr>
-                        <td class="text-nowrap text-muted">{{ log.criado_em|date:"d/m/Y H:i:s" }}</td>
+                        <td class="text-nowrap text-muted">{{ log.criado_em|date:"d/m/Y H:i:s" }}{% include 'includes/codigo.html' with de=log %}</td>
                         <td>
                             <span class="badge {% if log.canal == 'mercadolivre' %}bg-warning text-dark{% elif log.canal == 'shopee' %}bg-danger{% elif log.canal == 'magalu' %}bg-primary{% else %}bg-dark{% endif %}">
                                 {{ log.get_canal_display }}

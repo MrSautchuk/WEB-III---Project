@@ -1,0 +1,6 @@
+/* Os códigos foram gerados com auxilio de I.A. */
+    .composicao-row.marked-for-delete {
+        opacity: 0.35;
+        background-color: rgba(220, 53, 69, 0.08);
+        text-decoration: line-through;
+    }

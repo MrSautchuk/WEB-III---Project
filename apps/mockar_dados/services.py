@@ -22,6 +22,7 @@ from django.db import transaction
 from django.contrib.auth.models import User
 
 # Importa os modelos Loja e PerfilUsuario do aplicativo de governança multi-tenant
+from apps.accounts.servicos import marcar_senha_de_terceiro
 from apps.tenancy.models import Loja, PerfilUsuario
 
 # Importa as enumerações de papéis de usuários (RBAC) e módulos estruturais do sistema
@@ -440,6 +441,7 @@ class MockDataService:
                     first_name=nome_completo.split()[0],
                     last_name=' '.join(nome_completo.split()[1:]) if len(nome_completo.split()) > 1 else ''
                 )
+                marcar_senha_de_terceiro(user_obj)
                 # Vincula o usuário criado ao perfil da loja atual
                 PerfilUsuario.objects.create(
                     usuario=user_obj,

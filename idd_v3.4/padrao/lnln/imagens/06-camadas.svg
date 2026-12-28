@@ -1,0 +1,58 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 960 452' width='960' height='452' role='img' aria-labelledby='t'>
+<title id='t'>Duas barreiras: a posição e depois o verificador</title>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<text x='40.0' y='38.0' font-size='20' fill='#191919' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Duas barreiras: a posição e depois o verificador</text>
+<text x='40.0' y='62.0' font-size='13' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Quanto cada uma barra, por tipo de erro. O caractere errado pode ser qualquer outra letra ou número, inclusive o zero.</text>
+<rect x='270.0' y='80.0' width='12.0' height='12.0' rx='3' fill='#257de0' stroke='none' stroke-width='1' />
+<text x='289.0' y='91.0' font-size='12' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Barrado pela posição (sem cálculo)</text>
+<rect x='502.0' y='80.0' width='12.0' height='12.0' rx='3' fill='#f47230' stroke='none' stroke-width='1' />
+<text x='521.0' y='91.0' font-size='12' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Barrado pelo verificador</text>
+<text x='920.0' y='91.0' font-size='12' fill='#666666' font-weight='600' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Aceito no fim</text>
+<text x='256.0' y='136.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Dois vizinhos trocados</text>
+<rect x='270.0' y='122.0' width='520.0' height='20.0' rx='4' fill='#257de0' stroke='none' stroke-width='1' />
+<text x='280.0' y='136.5' font-size='12' fill='#ffffff' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>100%</text>
+<text x='920.0' y='136.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0%</text>
+<text x='256.0' y='168.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Pulou um e digitou outro a mais</text>
+<rect x='270.0' y='154.0' width='520.0' height='20.0' rx='4' fill='#257de0' stroke='none' stroke-width='1' />
+<text x='280.0' y='168.5' font-size='12' fill='#ffffff' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>100%</text>
+<text x='920.0' y='168.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0%</text>
+<text x='256.0' y='200.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Texto qualquer de 16 caracteres</text>
+<rect x='270.0' y='186.0' width='520.0' height='20.0' rx='4' fill='#257de0' stroke='none' stroke-width='1' />
+<text x='280.0' y='200.5' font-size='12' fill='#ffffff' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>99,9999%</text>
+<text x='920.0' y='200.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1 em 207 milhões</text>
+<text x='256.0' y='232.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>3 caracteres errados</text>
+<rect x='270.0' y='218.0' width='467.4' height='20.0' rx='4' fill='#257de0' stroke='none' stroke-width='1' />
+<text x='280.0' y='232.5' font-size='12' fill='#ffffff' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>90,1%</text>
+<rect x='739.4' y='218.0' width='50.6' height='20.0' rx='4' fill='#f47230' stroke='none' stroke-width='1' />
+<text x='920.0' y='232.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0,04%</text>
+<text x='256.0' y='264.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>2 caracteres errados</text>
+<rect x='270.0' y='250.0' width='405.5' height='20.0' rx='4' fill='#257de0' stroke='none' stroke-width='1' />
+<text x='280.0' y='264.5' font-size='12' fill='#ffffff' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>78,2%</text>
+<rect x='677.5' y='250.0' width='112.5' height='20.0' rx='4' fill='#f47230' stroke='none' stroke-width='1' />
+<text x='687.5' y='264.5' font-size='12' fill='#0b0b0b' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>21,8%</text>
+<text x='920.0' y='264.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0,08%</text>
+<text x='256.0' y='296.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Dois caracteres quaisquer trocados</text>
+<rect x='270.0' y='282.0' width='286.4' height='20.0' rx='4' fill='#257de0' stroke='none' stroke-width='1' />
+<text x='280.0' y='296.5' font-size='12' fill='#ffffff' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>55,3%</text>
+<rect x='558.4' y='282.0' width='231.6' height='20.0' rx='4' fill='#f47230' stroke='none' stroke-width='1' />
+<text x='568.4' y='296.5' font-size='12' fill='#0b0b0b' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>44,7%</text>
+<text x='920.0' y='296.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0%</text>
+<text x='256.0' y='328.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1 caractere errado</text>
+<rect x='270.0' y='314.0' width='273.9' height='20.0' rx='4' fill='#257de0' stroke='none' stroke-width='1' />
+<text x='280.0' y='328.5' font-size='12' fill='#ffffff' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>52,9%</text>
+<rect x='545.9' y='314.0' width='244.1' height='20.0' rx='4' fill='#f47230' stroke='none' stroke-width='1' />
+<text x='555.9' y='328.5' font-size='12' fill='#0b0b0b' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>47,1%</text>
+<text x='920.0' y='328.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0%</text>
+<text x='256.0' y='360.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Dois pares LN trocados</text>
+<rect x='270.0' y='346.0' width='520.0' height='20.0' rx='4' fill='#f47230' stroke='none' stroke-width='1' />
+<text x='280.0' y='360.5' font-size='12' fill='#0b0b0b' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>99,8%</text>
+<text x='920.0' y='360.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0,18%</text>
+<text x='256.0' y='392.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Dois grupos trocados</text>
+<rect x='270.0' y='378.0' width='520.0' height='20.0' rx='4' fill='#f47230' stroke='none' stroke-width='1' />
+<text x='280.0' y='392.5' font-size='12' fill='#0b0b0b' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>99,6%</text>
+<text x='920.0' y='392.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0,43%</text>
+<text x='256.0' y='424.0' font-size='13' fill='#191919' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Inventado, no formato certo</text>
+<rect x='270.0' y='410.0' width='520.0' height='20.0' rx='4' fill='#f47230' stroke='none' stroke-width='1' />
+<text x='280.0' y='424.5' font-size='12' fill='#0b0b0b' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>99,6%</text>
+<text x='920.0' y='424.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0,43%</text>
+</svg>

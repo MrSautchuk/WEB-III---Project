@@ -11,6 +11,7 @@ REGRAS DE SEGURANÇA E AMBIENTE:
 # Fim do bloco de docstring descritivo da suíte
 
 # Importa as classes TestCase para testes transacionais de banco, Client para simular requisições HTTP e o decorador override_settings
+from apps.core.testes_apoio import entrar
 from django.test import TestCase, Client, override_settings
 
 # Importa o modelo User nativo do Django para criação e validação de autenticação
@@ -166,14 +167,14 @@ class MockarDadosTestCase(TestCase):
         """Valida que usuários não-DEV recebem 403 Forbidden e DEV recebe 200 OK."""
         # 1. Usuário ADMIN -> 403 Forbidden
         # Autentica o usuário administrador da loja real
-        self.client.login(username='admin_real', password='password123')
+        entrar(self.client, username='admin_real', password='password123')
         # Tenta acessar o painel de mockar dados e valida a negação com HTTP 403
         res_admin = self.client.get(reverse('mockar_dados_dashboard'))
         self.assertEqual(res_admin.status_code, 403)
 
         # 2. Usuário DEV -> 200 OK
         # Autentica o superusuário de desenvolvimento
-        self.client.login(username=self.dev_user, password=self.dev_pass)
+        entrar(self.client, username=self.dev_user, password=self.dev_pass)
         # Acessa o painel e valida o sucesso HTTP 200
         res_dev = self.client.get(reverse('mockar_dados_dashboard'))
         self.assertEqual(res_dev.status_code, 200)
@@ -184,7 +185,7 @@ class MockarDadosTestCase(TestCase):
     def test_view_post_actions_gerar_and_excluir(self):
         """Valida o fluxo completo de POST na view para gerar e depois excluir dados mockados."""
         # Efetua login com o usuário DEV
-        self.client.login(username=self.dev_user, password=self.dev_pass)
+        entrar(self.client, username=self.dev_user, password=self.dev_pass)
 
         # POST acao=gerar
         # Submete requisição POST com a ação 'gerar'

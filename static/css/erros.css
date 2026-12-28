@@ -1,0 +1,15 @@
+/* Os códigos foram gerados com auxilio de I.A. */
+/* Páginas 400 e 500: não dependem do tema, do banco nem de outro arquivo */
+:root { color-scheme: light dark; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f1f5f9; color: #0f172a;
+       font: 1rem/1.6 system-ui, sans-serif; }
+main { max-width: 32rem; padding: 2rem; text-align: center; }
+.codigo { margin: 0; font-size: 4rem; font-weight: 700; line-height: 1; color: #475569; }
+h1 { font-size: 1.5rem; }
+a { display: inline-block; margin-top: 1rem; padding: .6rem 1.4rem; border-radius: .5rem; background: #0b5ed7;
+    color: #fff; text-decoration: none; }
+a:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+    body { background: #030916; color: #f8fafc; }
+    .codigo { color: #94a3b8; }
+}

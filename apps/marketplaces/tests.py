@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.db import IntegrityError
 
 # Importa os modelos Loja e PerfilUsuario do módulo de tenancy
+from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado, entrar
 from apps.tenancy.models import Loja, PerfilUsuario
 
 # Importa o enum de papéis de usuários (RBAC)
@@ -187,6 +188,12 @@ class MarketplacesHubTestCase(TestCase):
             loja=self.loja, canal=CanalMarketplaceEnum.MAGALU, apelido_conta="Magalu Loja", access_token="MAG_TOKEN"
         )
         conn_mag = get_connector_for_conta(conta_magalu)
+        # Conta real sem integração de estoque: não pode fingir sucesso (ADR-028)
+        suc_mag, msg_mag, log_mag = conn_mag.atualizar_estoque("SKU_MAG_1", 10)
+        self.assertFalse(suc_mag)
+        self.assertIsNone(log_mag)
+        self.assertIn("Ajuste direto no canal", msg_mag)
+        conta_magalu.is_mock = True
         suc_mag, _, log_mag = conn_mag.atualizar_estoque("SKU_MAG_1", 10)
         self.assertTrue(suc_mag)
         self.assertEqual(log_mag.canal, CanalMarketplaceEnum.MAGALU)
@@ -204,7 +211,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_conta_marketplace_views_and_test_connection(self):
         """Valida a criação e teste de conexão de contas de marketplace via views."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         # Teste de conexão via view
         res_test = client.post(reverse('conta_marketplace_testar', kwargs={'public_id': self.conta_shopee.public_id}))
@@ -296,9 +303,11 @@ class MarketplacesHubTestCase(TestCase):
     def test_mercadolivre_callback_view_success_and_logging(self):
         """Valida a view de callback do OAuth 2.0 salvando tokens e renderizando template de sucesso."""
         client = Client()
+        entrar(client, username='admin_loja', password='password123')
+        client.get(reverse('mercadolivre_autorizar', kwargs={'public_id': self.conta_meli.public_id}))
         res = client.get(reverse('mercadolivre_callback'), {
             'code': 'TEST_MOCK_CODE_123',
-            'state': f'conta_{self.conta_meli.pk}'
+            'state': client.session['oauth_state']
         })
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Mercado Livre Conectado com Sucesso!")
@@ -321,7 +330,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_conta_marketplace_desconectar_view(self):
         """Valida a ação de desconectar e limpar tokens de uma conta com segurança."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         res = client.post(reverse('conta_marketplace_desconectar', kwargs={'public_id': self.conta_meli.public_id}))
         self.assertEqual(res.status_code, 302)
@@ -428,7 +437,7 @@ class MarketplacesHubTestCase(TestCase):
         PerfilUsuario.objects.create(usuario=user_recon, papel=PapelUsuarioEnum.ADMIN, loja=loja_recon)
 
         client = Client()
-        client.login(username='admin_recon', password='password123')
+        entrar(client, username='admin_recon', password='password123')
 
         # 1. Conta ML sem sincronização prévia
         conta_nova_ml = ContaMarketplace.objects.create(
@@ -570,7 +579,7 @@ class MarketplacesHubTestCase(TestCase):
 
         # Simula tentativa de envio POST com canal e loja modificados
         post_data = {
-            'loja': outra_loja.id,
+            'loja': outra_loja.public_id,
             'canal': CanalMarketplaceEnum.MAGALU,
             'apelido_conta': 'Novo Apelido Permitido',
             'ativo': True
@@ -813,7 +822,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_oauth_csrf_ephemeral_state_validation(self):
         """Valida a proteção contra CSRF usando state randômico em sessão na autorização e callback."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         # 1. Autorização gera state randômico na sessão
         res_auth = client.get(reverse('mercadolivre_autorizar', kwargs={'public_id': self.conta_meli.public_id}))
@@ -844,7 +853,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_reconexao_mesma_conta_sucesso_sem_conflito(self):
         """Valida a reconexão legítima da mesma conta sem disparar falsa colisão consigo mesma."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         # 1. Inicia fluxo de autorização/reconexão a partir do card existente
         res_auth = client.get(reverse('mercadolivre_autorizar', kwargs={'public_id': self.conta_meli.public_id}))
@@ -887,7 +896,7 @@ class MarketplacesHubTestCase(TestCase):
         old_refresh = self.conta_meli.refresh_token
 
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         # 1. Inicia reconexão no card 1
         client.get(reverse('mercadolivre_autorizar', kwargs={'public_id': self.conta_meli.public_id}))
@@ -920,7 +929,7 @@ class MarketplacesHubTestCase(TestCase):
     def test_conta_marketplace_create_view_clears_oauth_conta_id_session(self):
         """Valida que acessar a tela de 'Conectar Nova Conta' limpa oauth_conta_id remanescente na sessão."""
         client = Client()
-        client.login(username='admin_loja', password='password123')
+        entrar(client, username='admin_loja', password='password123')
 
         session = client.session
         session['oauth_conta_id'] = 999
@@ -942,6 +951,9 @@ class MercadoLivreWebhookTestCase(TestCase):
 
     # Prepara o cenário de testes para webhooks
     def setUp(self):
+        segredo = override_settings(MELI_GLOBAL_WEBHOOK_SECRET=SEGREDO_TESTE)
+        segredo.enable()
+        self.addCleanup(segredo.disable)
         self.client = Client()
         self.url = reverse('mercadolivre_webhook')
 
@@ -1055,7 +1067,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             'user_id': '777888999',
             'application_id': '12345'
         }
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ignored')
 
@@ -1089,7 +1101,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1110,7 +1122,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         ).first()
         self.assertIsNotNone(auditoria)
         self.assertIn('SKU-UNIT-01', auditoria.detalhes)
-        self.assertIn('Saldo anterior: 10 -> Novo saldo: 8', auditoria.detalhes)
+        self.assertIn('Estoque real: 10 -> 8', auditoria.detalhes)
 
         # HistoricoPreco registrado para o Produto
         historico = HistoricoPreco.objects.filter(produto=self.produto_unit).latest('criado_em')
@@ -1141,7 +1153,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1177,7 +1189,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         }
 
         # 1ª Requisição: Processamento legítimo
-        res1 = self.client.post(self.url, data=payload, content_type='application/json')
+        res1 = post_assinado(self.client, self.url, payload)
         self.assertEqual(res1.status_code, 200)
         self.assertEqual(res1.json().get('status'), 'ok')
 
@@ -1189,7 +1201,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         self.assertEqual(logs[0].status, WebhookStatusEnum.PROCESSADO)
 
         # 2ª Requisição: Reenvio da mesma notificação (duplicidade)
-        res2 = self.client.post(self.url, data=payload, content_type='application/json')
+        res2 = post_assinado(self.client, self.url, payload)
         self.assertEqual(res2.status_code, 200)
         self.assertEqual(res2.json().get('status'), 'ignored')
 
@@ -1216,7 +1228,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             'user_id': '777888999'
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'error')
 
@@ -1289,7 +1301,8 @@ class MercadoLivreWebhookTestCase(TestCase):
         }
 
         # Dispara o webhook
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        with self.captureOnCommitCallbacks(execute=True):    # o envio ao canal sai depois de gravar a venda
+            res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1326,7 +1339,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         self.assertTrue(item.estoque_baixado)
 
         # 4. Verificação de visibilidade na tela /pedidos/
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         res_pedidos = self.client.get(reverse('pedido_list'))
         self.assertEqual(res_pedidos.status_code, 200)
         self.assertContains(res_pedidos, '20000077770002')
@@ -1377,11 +1390,12 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        with self.captureOnCommitCallbacks(execute=True):    # o envio ao canal sai depois de gravar a venda
+            res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
 
         # Verifica produto_detail: anúncio NÃO deve constar como pendente no modal
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         res_prod = self.client.get(reverse('produto_detail', kwargs={'public_id': produto.public_id}))
         self.assertEqual(res_prod.status_code, 200)
         self.assertNotIn(anuncio, res_prod.context['anuncios_pendentes_sync'])
@@ -1504,7 +1518,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1529,7 +1543,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             'user_id': 'seller_inexistente_99999'
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'error')
         self.assertIn("ContaMarketplace não localizada para o seller_id seller_inexistente_99999", res.json().get('message'))
@@ -1568,7 +1582,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             'user_id': 'seller_inativo_123'
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'error')
         msg = res.json().get('message')
@@ -1613,7 +1627,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1647,7 +1661,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         }
 
         # 1ª execução
-        res1 = self.client.post(self.url, data=payload, content_type='application/json')
+        res1 = post_assinado(self.client, self.url, payload)
         self.assertEqual(res1.status_code, 200)
         self.assertEqual(res1.json().get('status'), 'ok')
 
@@ -1655,7 +1669,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         estoque_apos_1 = self.produto_unit.estoque
 
         # 2ª execução (Replay)
-        res2 = self.client.post(self.url, data=payload, content_type='application/json')
+        res2 = post_assinado(self.client, self.url, payload)
         self.assertEqual(res2.status_code, 200)
         self.assertEqual(res2.json().get('status'), 'ignored')
 
@@ -1688,7 +1702,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1732,10 +1746,10 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        with patch('apps.pedidos.models.PedidoVenda.objects.update_or_create') as mock_create:
+        with patch('apps.pedidos.models.PedidoVenda.objects.create') as mock_create:
             mock_create.side_effect = IntegrityError("UNIQUE constraint failed: pedidos_pedidovenda.canal_origem, pedidos_pedidovenda.pedido_id_externo")
 
-            status_code, resp = MercadoLivreWebhookService.processar_notificacao(payload)
+            status_code, resp = MercadoLivreWebhookService.processar_notificacao(payload, confiavel=True)
             self.assertEqual(status_code, 200)
             self.assertEqual(resp.get('status'), 'ignored')
 
@@ -1776,7 +1790,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             error_log="Erro simulado para teste de replay"
         )
 
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         url_replay = reverse('webhook_event_replay', kwargs={'public_id': event_log.public_id})
 
         res = self.client.post(url_replay)
@@ -1807,7 +1821,7 @@ class MercadoLivreWebhookTestCase(TestCase):
         url_replay = reverse('webhook_event_replay', kwargs={'public_id': event_log.public_id})
 
         # Usuário sem permissão
-        self.client.force_login(user_comum)
+        entrar(self.client, user_comum)
         res = self.client.post(url_replay)
         self.assertEqual(res.status_code, 403)
 
@@ -1882,7 +1896,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -1926,7 +1940,7 @@ class MercadoLivreWebhookTestCase(TestCase):
             }
         }
 
-        res = self.client.post(self.url, data=payload, content_type='application/json')
+        res = post_assinado(self.client, self.url, payload)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json().get('status'), 'ok')
 
@@ -2019,9 +2033,9 @@ class MarketplaceSecurityFernetAndWebhookUUIDTestCase(TestCase):
     # --------------------------------------------------------------------------
     # 1. TESTES DA CAMADA CRIPTOGRÁFICA FERNET (apps/core/security.py)
     # --------------------------------------------------------------------------
-    # Valida determinismo da derivação de chaves Fernet baseada no SECRET_KEY
-    def test_fernet_key_derivation_deterministic(self):
-        """Valida que get_fernet_instance deriva chave válida determinística a partir de SECRET_KEY."""
+    # Valida que duas instâncias usam a mesma chave do .env
+    def test_fernet_usa_a_chave_configurada(self):
+        """O que uma instância cifra, outra decifra: a chave vem só de FIELD_ENCRYPTION_KEY."""
         f1 = get_fernet_instance()
         f2 = get_fernet_instance()
         texto = "TokenUltraSecreto123"
@@ -2293,7 +2307,7 @@ class ProxyReverseAndNgrokHttpsUrlTestCase(TestCase):
     # Valida que o formulário de contas emite URLs com https:// sob túnel ngrok
     def test_conta_form_view_renders_https_under_ngrok(self):
         """Valida que a view do formulário de conta emite https:// para redirect_uri e webhook_url quando acessada via ngrok com HTTPS."""
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         url = reverse('conta_marketplace_update', kwargs={'public_id': self.conta.public_id})
 
         response = self.client.get(
@@ -2324,7 +2338,7 @@ class ProxyReverseAndNgrokHttpsUrlTestCase(TestCase):
     # Valida emissão de http:// quando o tráfego não contiver indicação de SSL
     def test_conta_form_view_renders_http_without_https(self):
         """Valida que quando a requisição não tem HTTPS, emite http:// independentemente do host."""
-        self.client.force_login(self.user)
+        entrar(self.client, self.user)
         url = reverse('conta_marketplace_update', kwargs={'public_id': self.conta.public_id})
 
         response = self.client.get(url, HTTP_HOST='127.0.0.1:8000')
@@ -2404,31 +2418,31 @@ class LogAuditoriaListViewTestCase(TestCase):
         self.assertEqual(res.status_code, 302)
 
         # USUARIO -> 403
-        self.client.login(username='auditor_comum', password='password123')
+        entrar(self.client, username='auditor_comum', password='password123')
         res = self.client.get(reverse('log_auditoria_list'))
         self.assertEqual(res.status_code, 403)
 
         # ADMIN -> 200
-        self.client.login(username='auditor_admin1', password='password123')
+        entrar(self.client, username='auditor_admin1', password='password123')
         res = self.client.get(reverse('log_auditoria_list'))
         self.assertEqual(res.status_code, 200)
 
         # DEV -> 200
-        self.client.login(username='auditor_dev', password='password123')
+        entrar(self.client, username='auditor_dev', password='password123')
         res = self.client.get(reverse('log_auditoria_list'))
         self.assertEqual(res.status_code, 200)
 
     def test_log_auditoria_list_tenant_isolation(self):
         """Valida que ADMIN só vê os logs da sua própria loja e DEV tem visão global."""
         # ADMIN Loja 1 vê log1 mas NÃO log2
-        self.client.login(username='auditor_admin1', password='password123')
+        entrar(self.client, username='auditor_admin1', password='password123')
         res = self.client.get(reverse('log_auditoria_list'))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Permissão site.tema_editar alternada")
         self.assertNotContains(res, "Taxas fiscais da Loja Beta")
 
         # DEV vê ambos os logs
-        self.client.login(username='auditor_dev', password='password123')
+        entrar(self.client, username='auditor_dev', password='password123')
         res = self.client.get(reverse('log_auditoria_list'))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Permissão site.tema_editar alternada")

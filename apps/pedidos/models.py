@@ -6,6 +6,8 @@ import uuid
 from decimal import Decimal
 
 # Importa o módulo models do Django para declaração de modelos e campos ORM
+from apps.core.limites import JSON_PEDIDO, JSONLimitado
+from apps.core.codigos import LNLNModel, restricao_lnln
 from django.db import models
 
 # Importa o modelo Loja para estabelecer a chave estrangeira obrigatória de isolamento multi-tenant
@@ -25,7 +27,7 @@ from .enums import StatusPedidoEnum
 
 
 # Declaração da classe do modelo PedidoVenda que registra os pedidos consolidados no Hub
-class PedidoVenda(models.Model):
+class PedidoVenda(LNLNModel):
     # Início do bloco de docstring documentando objetivos, regras de negócio (RF-06/RN-05), RBAC e multi-tenancy
     """
     O QUE FAZ: Representa o registro consolidado de uma Venda recebida via Webhook ou conciliação de marketplaces (RF-06).
@@ -33,6 +35,9 @@ class PedidoVenda(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO (leitura na própria loja).
     MULTI-TENANCY: FK obrigatória para Loja com unicidade composta ('loja', 'canal_origem', 'pedido_id_externo').
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'pedido'
     # Fim do bloco de docstring explicativa
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
@@ -114,7 +119,7 @@ class PedidoVenda(models.Model):
     )
 
     # Armazena na íntegra o JSON bruto recebido do webhook ou consulta de conciliação para auditoria técnica
-    payload_original = models.JSONField(
+    payload_original = JSONLimitado(max_bytes=JSON_PEDIDO,
         default=dict, blank=True, verbose_name="Payload Original do Webhook"
     )
 
@@ -141,6 +146,7 @@ class PedidoVenda(models.Model):
 
         # Constraint a nível de tabela assegurando que um ID externo não se repita no mesmo canal
         constraints = [
+            restricao_lnln('pedido'),
             models.UniqueConstraint(
                 fields=['canal_origem', 'pedido_id_externo'],
                 name='unique_pedido_canal_id_externo'
@@ -171,7 +177,7 @@ class PedidoVenda(models.Model):
 
 
 # Declaração do modelo dos itens de linha que compõem o pedido de venda
-class ItemPedidoVenda(models.Model):
+class ItemPedidoVenda(LNLNModel):
     # Início do bloco de docstring que detalha o rastreamento atômico de saldos e controle de ruptura
     """
     O QUE FAZ: Itens e produtos associados a um Pedido de Venda.
@@ -179,6 +185,9 @@ class ItemPedidoVenda(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Herda o tenant do pedido pai.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'item_pedido'
     # Fim da docstring explicativa
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
@@ -266,6 +275,7 @@ class ItemPedidoVenda(models.Model):
     class Meta:
         verbose_name = "Item do Pedido de Venda"
         verbose_name_plural = "Itens dos Pedidos de Venda"
+        constraints = [restricao_lnln('item_pedido')]
 
     # Representação textual do item vendido exibindo quantidade, título/ID e preço unitário
     def __str__(self):
@@ -278,5 +288,31 @@ class ItemPedidoVenda(models.Model):
 
 
 # Aliases de compatibilidade para evitar quebras em módulos e códigos legados
+class BaixaItemPedido(LNLNModel):
+    """
+    O QUE FAZ: De onde saiu cada unidade do item vendido: estoque real, estoque virtual ou ainda retida (RN-05).
+    POR QUE FAZ: Um kit baixa vários SKUs; sem esta linha não há como cobrir, aceitar ou devolver a quantidade certa.
+    PERMISSÕES RBAC: As mesmas do pedido.
+    MULTI-TENANCY: Herda o tenant do pedido pai.
+    """
+    LNLN_CLASSE = 'baixa_item_pedido'
+    item = models.ForeignKey(ItemPedidoVenda, on_delete=models.CASCADE, related_name='baixas', verbose_name="Item do Pedido")
+    produto = models.ForeignKey(
+        Produto, on_delete=models.SET_NULL, null=True, related_name='baixas_pedido', verbose_name="Produto (SKU)"
+    )
+    quantidade_real = models.PositiveIntegerField(default=0, verbose_name="Do Estoque Real")
+    quantidade_virtual = models.PositiveIntegerField(default=0, verbose_name="No Estoque Virtual")
+    quantidade_retida = models.PositiveIntegerField(default=0, verbose_name="Retida")
+
+    class Meta:
+        verbose_name = "Baixa do Item do Pedido"
+        verbose_name_plural = "Baixas dos Itens dos Pedidos"
+        ordering = ['pk']
+        constraints = [restricao_lnln('baixa_item_pedido')]
+
+    def __str__(self):
+        return f"{self.produto} — real {self.quantidade_real}, virtual {self.quantidade_virtual}, retida {self.quantidade_retida}"
+
+
 Pedido = PedidoVenda
 ItemPedido = ItemPedidoVenda

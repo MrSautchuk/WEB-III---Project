@@ -13,6 +13,7 @@ Valida:
 # Fim do bloco de documentação da suíte de testes
 
 # Importa o módulo nativo json para serialização e desserialização de payloads de requisições AJAX
+from apps.core.testes_apoio import entrar
 import json
 
 # Importa o módulo nativo re para validação de padrões textuais através de expressões regulares
@@ -166,7 +167,7 @@ class ConcorrenciaLaboratorioTestesCase(TransactionTestCase):
     def test_usuario_nao_dev_recebe_403_forbidden(self):
         """Usuário com papel ADMIN (não-DEV) deve receber 403 Forbidden ao tentar acessar os testes."""
         # Autentica o cliente com o perfil ADMIN
-        self.client.login(username="admin_loja", password="testpassword123")
+        entrar(self.client, username="admin_loja", password="testpassword123")
         # Itera pelas três rotas administrativas do laboratório
         for url in [self.url_dashboard, self.url_estoque, self.url_oauth]:
             # Requisita a página protegida
@@ -178,7 +179,7 @@ class ConcorrenciaLaboratorioTestesCase(TransactionTestCase):
     def test_usuario_dev_acessa_com_sucesso(self):
         """Usuário com papel DEV deve acessar o dashboard e ambas as views com status 200."""
         # Autentica com o usuário DEV
-        self.client.login(username="dev_concorrencia", password="testpassword123")
+        entrar(self.client, username="dev_concorrencia", password="testpassword123")
 
         # Hub intermediário
         # Requisita a tela inicial de dashboard dos testes
@@ -363,10 +364,10 @@ class ConcorrenciaLaboratorioTestesCase(TransactionTestCase):
     def test_endpoint_post_estoque_json(self):
         """Valida POST em /testes/concorrencia/estoque/ retornando JSON completo."""
         # Autentica o cliente com usuário DEV
-        self.client.login(username="dev_concorrencia", password="testpassword123")
+        entrar(self.client, username="dev_concorrencia", password="testpassword123")
         # Monta o payload JSON com os parâmetros do teste
         payload = {
-            'produto_id': self.produto.id,
+            'produto_id': str(self.produto.public_id),
             'qtd1': 1,
             'qtd2': 2,
             'qtd3': 3,
@@ -396,10 +397,10 @@ class ConcorrenciaLaboratorioTestesCase(TransactionTestCase):
     def test_endpoint_post_oauth_json(self):
         """Valida POST em /testes/concorrencia/oauth/ retornando JSON completo."""
         # Autentica como DEV
-        self.client.login(username="dev_concorrencia", password="testpassword123")
+        entrar(self.client, username="dev_concorrencia", password="testpassword123")
         # Monta o payload JSON informando a conta alvo
         payload = {
-            'conta_id': self.conta.id,
+            'conta_id': str(self.conta.public_id),
             'tempo_trava_ms': 0
         }
         # Submete requisição POST enviando JSON

@@ -1,12 +1,14 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo nativo json para decodificação de payloads serializados recebidos via HTTP POST
-import json
 
 # Importa a classe Decimal para manipulação precisa de somatórios financeiros e valores monetários
 from decimal import Decimal
 
 # Importa atalhos fundamentais do Django para renderização de páginas, redirecionamento e busca de instâncias
+from apps.core.escolhas import filtrar_por_uuid
+from apps.core.limites import JSON_PEDIDO, ler_json
+from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render, redirect, get_object_or_404
 
 # Importa utilitários para resolução dinâmica e lazy de URLs nomeadas
@@ -22,19 +24,28 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 
 # Importa classes de resposta HTTP padrão e formatada em JSON
-from django.http import JsonResponse, HttpResponse
+from django.http import Http404, JsonResponse, HttpResponse
 
 # Importa o mixin de autenticação para restringir telas administrativas apenas a operadores com sessão ativa
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from apps.core.rede import ip_cliente
 
 # Importa Q para consultas lógicas complexas (OR) e Sum para agregação estatística de valores totais
 from django.db.models import Q, Sum
 
 # Importa o modelo Loja para contextualização e resolução da organização tenant
+from apps.marketplaces.security_webhook import webhook_assinado
+from apps.marketplaces.services import MercadoLivreWebhookService
 from apps.tenancy.models import Loja
 
 # Importa mixin de validação de módulo habilitado e a função de inspeção do papel de desenvolvimento (DEV)
 from apps.tenancy.permissions import ModuloRequeridoMixin, usuario_is_dev
+
+# Importa a verificação da matriz RBAC exigida em cada tela
+from apps.accounts.rbac import (
+    RBACFuncionalidadeRequiredMixin, FUNC_PEDIDOS_DECIDIR_RETIDO, FUNC_PEDIDOS_VER
+)
 
 # Importa os modelos de Conta integrada e Log de telemetria técnica de sincronização
 from apps.marketplaces.models import ContaMarketplace, LogSincronizacao
@@ -49,15 +60,42 @@ from .models import PedidoVenda, ItemPedidoVenda
 from .enums import StatusPedidoEnum
 
 # Importa o serviço especialista responsável pela ingestão, baixa concorrente de estoque e broadcast
+from . import retencao
 from .services import ProcessamentoPedidoService
 
+FILTROS_FALTA = {
+    '1': Q(teve_ruptura_estoque=True),
+    'retido': Q(status=StatusPedidoEnum.RETIDO),
+    'virtual': Q(itens__baixas__quantidade_virtual__gt=0),
+}
 
-# ==============================================================================
-# WEBHOOKS DE MARKETPLACES (RECEBIMENTO ASSÍNCRONO DE VENDAS — RF-06)
-# ==============================================================================
+
+def _receber_pedido_assinado(request, canal, canal_enum, campos_pedido, campos_vendedor):
+    """
+    O QUE FAZ: Recebe a venda de canais que ainda não têm consulta de pedido na API (Shopee e Magalu).
+    POR QUE FAZ: Sem ter como confirmar o pedido no canal, só aceita aviso com assinatura válida.
+    MULTI-TENANCY: A loja vem da conta do vendedor informado, nunca de uma loja padrão.
+    """
+    payload = ler_json(request, JSON_PEDIDO)
+    if payload is None:
+        return JsonResponse({'status': 'error', 'reason': 'Payload JSON inválido.'}, status=400)
+    vendedor = next((str(payload[c]) for c in campos_vendedor if payload.get(c)), '')
+    conta = ContaMarketplace.objects.filter(
+        canal=canal_enum, seller_id_externo=vendedor, ativo=True, loja__ativo=True
+    ).select_related('loja').first() if vendedor else None
+    if not webhook_assinado(request, canal, conta):
+        return JsonResponse({'status': 'error', 'reason': 'Assinatura ausente ou inválida.'}, status=401)
+    pedido_id = next((str(payload[c]) for c in campos_pedido if payload.get(c)), '')
+    if not conta or not pedido_id:
+        return JsonResponse({'status': 'error', 'reason': 'Vendedor ou pedido não identificado.'}, status=404)
+    ProcessamentoPedidoService.processar_pedido_venda(
+        loja=conta.loja, canal=canal_enum, pedido_id_externo=pedido_id, dados_pedido=payload, conta=conta
+    )
+    return JsonResponse({'status': 'ok', 'canal': canal})
+
 
 # Aplica isenção de verificação de token CSRF ao despachador da view para recepção de requisições máquina-a-máquina
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator([csrf_exempt, login_not_required], name='dispatch')
 class WebhookMercadoLivreView(View):
     # Início do bloco de docstring estrutural documentando o endpoint de notificações, RBAC e multi-tenancy
     """
@@ -81,12 +119,9 @@ class WebhookMercadoLivreView(View):
                     'reason': f"Loja com slug '{slug}' não encontrada."
                 }, status=404)
 
-        # Tenta decodificar o corpo da requisição HTTP como objeto JSON
-        try:
-            payload = json.loads(request.body.decode('utf-8'))
-        # Em caso de falha de parser ou conteúdo malformado, assume payload como dicionário vazio
-        except Exception:
-            payload = {}
+        payload = ler_json(request, JSON_PEDIDO)
+        if payload is None:
+            return JsonResponse({'status': 'error', 'reason': 'Payload JSON inválido.'}, status=400)
 
         # Log do recebimento de webhook
         # Extrai o identificador do vendedor (user_id) enviado pelo Mercado Livre
@@ -109,6 +144,17 @@ class WebhookMercadoLivreView(View):
                 'status': 'error',
                 'reason': 'Inquilino não identificado. O slug da loja ou seller_id é estritamente obrigatório.'
             }, status=404)
+
+        # Uma loja só recebe aviso da própria conta
+        if conta and conta.loja_id != loja.pk:
+            conta = None
+
+        # Sem assinatura válida, o conteúdo é descartado e o pedido é confirmado na API do Mercado Livre
+        if not webhook_assinado(request, 'mercadolivre', conta):
+            if not conta:
+                return JsonResponse({'status': 'error', 'reason': 'Assinatura ausente ou inválida.'}, status=401)
+            status_code, resposta = MercadoLivreWebhookService.processar_notificacao(payload, conta=conta)
+            return JsonResponse(resposta, status=status_code)
 
         # Grava registro de telemetria técnica auditando a recepção da notificação bruta
         LogSincronizacao.objects.create(
@@ -160,7 +206,7 @@ class WebhookMercadoLivreView(View):
 
 
 # Desabilita proteção CSRF para recepção dos webhooks da plataforma Shopee
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator([csrf_exempt, login_not_required], name='dispatch')
 class WebhookShopeeView(View):
     # Início do bloco de docstring
     """
@@ -169,31 +215,12 @@ class WebhookShopeeView(View):
     # Fim da docstring explicativa
 
     # Trata requisição POST contendo notificações de pedidos originados na Shopee
-    def post(self, request, slug=None, *args, **kwargs):
-        # Resolve a loja via slug ou recorre à primeira loja ativa cadastrada
-        loja = Loja.objects.filter(slug=slug).first() if slug else Loja.objects.filter(ativo=True).first()
-        # Decodifica o payload JSON recebido
-        try:
-            payload = json.loads(request.body.decode('utf-8'))
-        except Exception:
-            payload = {}
-
-        # Se a loja existir, extrai o número de série da ordem (order_sn) e encaminha para processamento
-        if loja:
-            pedido_id = str(payload.get('order_sn', payload.get('order_id', 'SHOPEE_ORDER_1')))
-            ProcessamentoPedidoService.processar_pedido_venda(
-                loja=loja,
-                canal=CanalMarketplaceEnum.SHOPEE,
-                pedido_id_externo=pedido_id,
-                dados_pedido=payload
-            )
-
-        # Retorna confirmação de sucesso à API da Shopee
-        return JsonResponse({'status': 'ok', 'canal': 'shopee'})
+    def post(self, request, *args, **kwargs):
+        return _receber_pedido_assinado(request, 'shopee', CanalMarketplaceEnum.SHOPEE, ('order_sn', 'order_id'), ('shop_id', 'seller_id'))
 
 
 # Desabilita proteção CSRF para recepção dos webhooks do Magazine Luiza
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator([csrf_exempt, login_not_required], name='dispatch')
 class WebhookMagaluView(View):
     # Início do bloco de docstring
     """
@@ -202,27 +229,8 @@ class WebhookMagaluView(View):
     # Fim da docstring explicativa
 
     # Trata requisição POST contendo notificações de pedidos originados no Magalu
-    def post(self, request, slug=None, *args, **kwargs):
-        # Resolve a loja via slug ou adota a primeira loja ativa
-        loja = Loja.objects.filter(slug=slug).first() if slug else Loja.objects.filter(ativo=True).first()
-        # Decodifica o corpo da requisição JSON
-        try:
-            payload = json.loads(request.body.decode('utf-8'))
-        except Exception:
-            payload = {}
-
-        # Se a loja for localizada, extrai o código do pedido ('code') e encaminha para processamento atômico
-        if loja:
-            pedido_id = str(payload.get('code', payload.get('order_id', 'MAGALU_ORDER_1')))
-            ProcessamentoPedidoService.processar_pedido_venda(
-                loja=loja,
-                canal=CanalMarketplaceEnum.MAGALU,
-                pedido_id_externo=pedido_id,
-                dados_pedido=payload
-            )
-
-        # Retorna resposta JSON confirmando o processamento
-        return JsonResponse({'status': 'ok', 'canal': 'magalu'})
+    def post(self, request, *args, **kwargs):
+        return _receber_pedido_assinado(request, 'magalu', CanalMarketplaceEnum.MAGALU, ('code', 'order_id'), ('seller_id', 'tenant_id'))
 
 
 # ==============================================================================
@@ -230,7 +238,7 @@ class WebhookMagaluView(View):
 # ==============================================================================
 
 # View baseada em classe para exibição e filtragem da lista consolidada de pedidos de venda
-class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
+class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, ListView):
     # Início do bloco de docstring documentando objetivos operacionais, RBAC e isolamento multi-tenant
     """
     O QUE FAZ: Listagem de Pedidos de Venda consolidados de todos os canais integrados da Loja.
@@ -238,6 +246,8 @@ class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO (com módulo 'pedidos' ativo).
     MULTI-TENANCY: Filtro obrigatório por loja.
     """
+
+    funcionalidade_requerida = FUNC_PEDIDOS_VER
     # Fim da docstring explicativa
 
     # Define o módulo do sistema exigido pelo ModuloRequeridoMixin
@@ -266,7 +276,7 @@ class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
         if usuario_is_dev(user):
             loja_id = self.request.GET.get('loja', '').strip()
             if loja_id:
-                queryset = queryset.filter(loja_id=loja_id)
+                queryset = filtrar_por_uuid(queryset, loja_id, 'loja')
         # Se for usuário padrão do tenant, isola rigorosamente os pedidos pertencentes à sua própria loja
         else:
             perfil = getattr(user, 'perfil', None)
@@ -281,8 +291,8 @@ class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
 
         # Filtro específico para pedidos que sofreram ruptura de estoque (saldo negativo)
         ruptura_filtro = self.request.GET.get('ruptura', '').strip()
-        if ruptura_filtro == '1':
-            queryset = queryset.filter(teve_ruptura_estoque=True)
+        if ruptura_filtro in FILTROS_FALTA:
+            queryset = queryset.filter(pk__in=PedidoVenda.objects.filter(FILTROS_FALTA[ruptura_filtro]).values('pk'))
 
         # Filtro de busca textual abrangendo ID externo do pedido, nome do comprador e ID do item vendido
         busca = self.request.GET.get('q', '').strip()
@@ -290,7 +300,8 @@ class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
             queryset = queryset.filter(
                 Q(pedido_id_externo__icontains=busca) |
                 Q(comprador_nome__icontains=busca) |
-                Q(itens__item_id_externo__icontains=busca)
+                Q(itens__item_id_externo__icontains=busca) |
+                Q(itens__baixas__produto__sku__icontains=busca)
             ).distinct()
 
         # Retorna o queryset devidamente filtrado
@@ -328,7 +339,7 @@ class PedidoVendaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
 
 
 # View baseada em classe para detalhamento e auditoria aprofundada de um pedido de venda individual
-class PedidoVendaDetailView(LoginRequiredMixin, ModuloRequeridoMixin, DetailView):
+class PedidoVendaDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, DetailView):
     # Início do bloco de docstring estrutural documentando os objetivos e a validação de ownership
     """
     O QUE FAZ: Visualização detalhada de um Pedido de Venda e seus itens com histórico de saldo.
@@ -336,6 +347,8 @@ class PedidoVendaDetailView(LoginRequiredMixin, ModuloRequeridoMixin, DetailView
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR e USUARIO.
     MULTI-TENANCY: Ownership check por loja.
     """
+
+    funcionalidade_requerida = FUNC_PEDIDOS_VER
     # Fim da docstring explicativa
 
     # Exige que a loja possua o módulo 'pedidos' ativo
@@ -363,8 +376,7 @@ class PedidoVendaDetailView(LoginRequiredMixin, ModuloRequeridoMixin, DetailView
             perfil = getattr(user, 'perfil', None)
             # Levanta exceção de permissão caso o pedido pertença a outro tenant
             if not perfil or not perfil.loja or obj.loja_id != perfil.loja_id:
-                from django.core.exceptions import PermissionDenied
-                raise PermissionDenied("Acesso negado: este pedido pertence a outra loja.")
+                raise Http404
         # Retorna o pedido autorizado
         return obj
 
@@ -372,5 +384,33 @@ class PedidoVendaDetailView(LoginRequiredMixin, ModuloRequeridoMixin, DetailView
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         # Otimiza a consulta dos itens do pedido evitando queries repetidas no template
-        context['itens'] = self.object.itens.select_related('produto', 'anuncio_marketplace').all()
+        context['itens'] = self.object.itens.select_related('produto', 'anuncio_marketplace').prefetch_related('baixas__produto')
+        context['falta'] = retencao.situacao(self.object)
         return context
+
+
+class PedidoDecidirView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionalidadeRequiredMixin, View):
+    """
+    O QUE FAZ: Registra a decisão do seller sobre a venda sem estoque (RN-05).
+    PERMISSÕES RBAC: pedidos.retido_decidir.
+    MULTI-TENANCY: Pedido de outra loja responde 404.
+    """
+    funcionalidade_requerida = FUNC_PEDIDOS_DECIDIR_RETIDO
+    modulo_requerido = 'pedidos'
+    http_method_names = ['post']
+
+    def post(self, request, public_id):
+        pedidos = PedidoVenda.objects.all()
+        if not usuario_is_dev(request.user):
+            pedidos = pedidos.filter(loja=request.user.perfil.loja_id)
+        pedido = get_object_or_404(pedidos, public_id=public_id)
+        acao = request.POST.get('acao', '')
+        try:
+            retencao.decidir(pedido.pk, acao, request.user, ip_cliente(request))
+        except retencao.DecisaoRecusada as erro:
+            messages.error(request, str(erro))
+        else:
+            messages.success(request, f'Pedido #{pedido.pedido_id_externo} {retencao.ACOES[acao]}.')
+            if acao == retencao.CANCELAR:
+                messages.warning(request, 'O Hub não avisa o canal: cancele também no marketplace.')
+        return redirect('pedido_detail', public_id=pedido.public_id)

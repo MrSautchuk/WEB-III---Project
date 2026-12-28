@@ -14,10 +14,14 @@ from decimal import Decimal
 from django import forms
 
 # Importa o validador nativo que rejeita entradas numéricas inferiores ao patamar mínimo estipulado
+from apps.core.escolhas import EscolhaPorUUID, ler_uuid
+from apps.core.limites import QUANTIDADE_MAXIMA
+from apps.core.validacao import EntradaMixin, faixa
 from django.core.validators import MinValueValidator
 
 # Importa a função utilitária do app tenancy que verifica se o usuário possui papel/perfil de desenvolvedor (DEV)
 from apps.tenancy.permissions import usuario_is_dev
+from apps.accounts.rbac import tem_funcionalidade, FUNC_ANUNCIOS_PRECO_AJUSTAR
 
 # Importa o modelo de Contas de Integração vinculadas aos canais de marketplace
 from apps.marketplaces.models import ContaMarketplace
@@ -33,7 +37,7 @@ from apps.anuncios.models import Anuncio, AnuncioComposicao
 
 
 # Declaração do formulário baseado em modelo para cadastro e alteração de instâncias de Anuncio
-class AnuncioForm(forms.ModelForm):
+class AnuncioForm(EntradaMixin, forms.ModelForm):
     # Início do bloco de docstring detalhando o propósito do form e o isolamento de tenant
     """
     Formulário para cadastro e edição manual direta de Anúncios nos Marketplaces.
@@ -60,6 +64,7 @@ class AnuncioForm(forms.ModelForm):
             # Estado atual do anúncio (Ativo, Pausado, etc.)
             'status'
         ]
+        field_classes = {'conta': EscolhaPorUUID}
         # Dicionário customizado de renderização visual e comportamental dos inputs HTML
         widgets = {
             # Renderiza o campo conta como menu suspenso (<select>) estilizado com Bootstrap e obrigatório
@@ -102,6 +107,7 @@ class AnuncioForm(forms.ModelForm):
     def __init__(self, *args, user=None, **kwargs):
         # Chama a inicialização da classe-mãe ModelForm passando os argumentos posicionais e nomeados
         super().__init__(*args, **kwargs)
+        faixa(self, Decimal('0.01'), None, 'preco_venda')
         # Armazena a referência do usuário autenticado na instância do formulário
         self.user = user
 
@@ -141,11 +147,15 @@ class AnuncioForm(forms.ModelForm):
                     self.fields['conta'].queryset = ContaMarketplace.objects.none()
 
         # Define a mensagem padrão de placeholder da primeira opção do menu seletor de contas
+        # Sem a permissão da matriz, o preço de um anúncio existente fica bloqueado (valor enviado é ignorado)
+        if self.instance.pk and user and not tem_funcionalidade(user, FUNC_ANUNCIOS_PRECO_AJUSTAR):
+            self.fields['preco_venda'].disabled = True
+
         self.fields['conta'].empty_label = "Selecione a conta de integração..."
 
 
 # Formulário que representa um item individual na lista de componentes físicos de uma oferta (kit ou produto único)
-class AnuncioComposicaoItemForm(forms.ModelForm):
+class AnuncioComposicaoItemForm(EntradaMixin, forms.ModelForm):
     # Início da docstring que documenta o papel da ficha técnica do anúncio e a política multi-tenant
     """
     Formulário individual para cada componente físico vinculado ao Anúncio na Composição (Ficha Técnica).
@@ -157,6 +167,7 @@ class AnuncioComposicaoItemForm(forms.ModelForm):
     quantidade = forms.IntegerField(
         # Validação a nível de formulário que impede números menores que 1
         min_value=1,
+        max_value=QUANTIDADE_MAXIMA,
         # Validador de modelo redundante garantindo que a quantidade nunca seja zero ou negativa
         validators=[MinValueValidator(1)],
         # Define 1 como valor pré-preenchido por padrão
@@ -176,11 +187,11 @@ class AnuncioComposicaoItemForm(forms.ModelForm):
         model = AnuncioComposicao
         # Expõe os campos de seleção do produto do catálogo e sua respectiva quantidade física
         fields = ['produto', 'quantidade']
+        field_classes = {'produto': EscolhaPorUUID}
         # Customização do widget para seleção de produto com classes de estilização
         widgets = {
             'produto': forms.Select(attrs={
                 'class': 'form-select select-item-produto',
-                'required': True
             }),
         }
 
@@ -255,6 +266,22 @@ class BaseAnuncioComposicaoFormSet(forms.BaseInlineFormSet):
             self.loja = self.instance.conta.loja
         # Invoca o construtor base de BaseInlineFormSet
         super().__init__(*args, **kwargs)
+
+    # Localiza a linha gravada pelo UUID: o número interno da composição não sai para a tela (Doc ① §10.4)
+    def _construct_form(self, i, **kwargs):
+        if self.is_bound and i < self.initial_form_count():
+            codigo = ler_uuid(self.data.get(f'{self.add_prefix(i)}-id', ''))
+            kwargs['instance'] = next((o for o in self.get_queryset() if o.public_id == codigo), None)
+        return super()._construct_form(i, **kwargs)
+
+    # Troca os campos ocultos que o Django cria com o número interno da linha e do anúncio
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        original = form.fields['id']
+        form.fields['id'] = EscolhaPorUUID(
+            original.queryset, initial=original.initial, required=False, widget=forms.HiddenInput
+        )
+        form.fields[self.fk.name].prepare_value = lambda valor: ''
 
     # Método interceptor responsável por repassar argumentos customizados para cada linha (sub-formulário) gerada
     def get_form_kwargs(self, index):
@@ -346,7 +373,7 @@ AnuncioComposicaoInlineFormSet = forms.inlineformset_factory(
 
 
 # Formulário isolado para operações modais ou rápidas de inclusão de componente na composição
-class AnuncioComposicaoForm(forms.ModelForm):
+class AnuncioComposicaoForm(EntradaMixin, forms.ModelForm):
     # Início da docstring explicativa da finalidade do formulário pontual
     """
     Formulário para vincular pontualmente um produto físico a um anúncio existente (via modal/detail).
@@ -359,6 +386,7 @@ class AnuncioComposicaoForm(forms.ModelForm):
         model = AnuncioComposicao
         # Campos exibidos na janela modal
         fields = ['produto', 'quantidade']
+        field_classes = {'produto': EscolhaPorUUID}
         # Widgets com suporte a plugin select2 e campo de quantidade configurado
         widgets = {
             'produto': forms.Select(attrs={'class': 'form-select select2'}),
@@ -369,6 +397,7 @@ class AnuncioComposicaoForm(forms.ModelForm):
     def __init__(self, *args, anuncio=None, **kwargs):
         # Executa a inicialização padrão do formulário
         super().__init__(*args, **kwargs)
+        faixa(self, 1, QUANTIDADE_MAXIMA, 'quantidade')
         # Se a referência do anúncio for fornecida na chamada
         if anuncio:
             # Extrai a loja dona do anúncio através do relacionamento com a conta

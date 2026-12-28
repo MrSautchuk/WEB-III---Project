@@ -4,7 +4,7 @@
 from django.urls import path
 
 # Importa o módulo de views do aplicativo apps.catalogo contendo os controladores baseados em classe
-from . import views
+from . import views, views_estoque_virtual
 
 # Lista de padrões de URL do módulo de catálogo (geralmente prefixados na raiz do projeto)
 urlpatterns = [
@@ -69,4 +69,8 @@ urlpatterns = [
 
     # Rota para exclusão de categoria (bloqueada caso existam produtos vinculados a ela via PROTECT)
     path('categorias/<uuid:public_id>/excluir/', views.CategoriaDeleteView.as_view(), name='categoria_delete'),
+
+    # Estoque virtual: venda sem saldo real, por SKU (RN-05)
+    path('estoque-virtual/', views_estoque_virtual.EstoqueVirtualListView.as_view(), name='estoque_virtual_list'),
+    path('estoque-virtual/<uuid:public_id>/', views_estoque_virtual.EstoqueVirtualSalvarView.as_view(), name='estoque_virtual_salvar'),
 ]

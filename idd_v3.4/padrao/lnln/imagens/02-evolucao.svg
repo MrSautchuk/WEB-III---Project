@@ -1,0 +1,104 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 960 438' width='960' height='438' role='img' aria-labelledby='t'>
+<title id='t'>Da construção à 1.0.2: um desenho só para os quatro grupos</title>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<text x='40.0' y='38.0' font-size='20' fill='#191919' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Da construção à 1.0.2: um desenho só para os quatro grupos</text>
+<text x='40.0' y='62.0' font-size='13' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Tipo e verificador passam a ocupar o primeiro grupo; o resto do código fica inteiramente sorteado.</text>
+<text x='40.0' y='100.0' font-size='14' fill='#191919' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1.0.0 e 1.0.1</text>
+<text x='40.0' y='118.0' font-size='12' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>14 caracteres</text>
+<rect x='170.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='189.0' y='113.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='212.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='231.0' y='113.5' font-size='19' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='254.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='273.0' y='113.5' font-size='19' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='296.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='315.0' y='113.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<line x1='340.0' y1='107.0' x2='352.0' y2='107.0' stroke='#666666' stroke-width='2' />
+<rect x='358.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='377.0' y='113.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='400.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#fde0d0' stroke='#b9460f' stroke-width='1.5' />
+<text x='419.0' y='113.5' font-size='19' fill='#8f3409' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='442.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#fde0d0' stroke='#b9460f' stroke-width='1.5' />
+<text x='461.0' y='113.5' font-size='19' fill='#8f3409' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='484.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='503.0' y='113.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<line x1='528.0' y1='107.0' x2='540.0' y2='107.0' stroke='#666666' stroke-width='2' />
+<rect x='546.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='565.0' y='113.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='588.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='607.0' y='113.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='630.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='649.0' y='113.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<line x1='674.0' y1='107.0' x2='686.0' y2='107.0' stroke='#666666' stroke-width='2' />
+<rect x='692.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='711.0' y='113.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='734.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='753.0' y='113.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='776.0' y='88.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='795.0' y='113.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<text x='40.0' y='172.0' font-size='14' fill='#191919' font-weight='700' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1.0.2</text>
+<text x='40.0' y='190.0' font-size='12' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>16 caracteres</text>
+<rect x='170.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='189.0' y='185.5' font-size='19' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='212.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#cce3fd' stroke='#1757ac' stroke-width='1.5' />
+<text x='231.0' y='185.5' font-size='19' fill='#0f4a96' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='254.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#fde0d0' stroke='#b9460f' stroke-width='1.5' />
+<text x='273.0' y='185.5' font-size='19' fill='#8f3409' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='296.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#fde0d0' stroke='#b9460f' stroke-width='1.5' />
+<text x='315.0' y='185.5' font-size='19' fill='#8f3409' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<line x1='340.0' y1='179.0' x2='352.0' y2='179.0' stroke='#666666' stroke-width='2' />
+<rect x='358.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='377.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='400.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='419.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='442.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='461.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='484.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='503.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<line x1='528.0' y1='179.0' x2='540.0' y2='179.0' stroke='#666666' stroke-width='2' />
+<rect x='546.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='565.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='588.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='607.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='630.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='649.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='672.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='691.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<line x1='716.0' y1='179.0' x2='728.0' y2='179.0' stroke='#666666' stroke-width='2' />
+<rect x='734.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='753.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='776.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='795.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='818.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='837.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>L</text>
+<rect x='860.0' y='160.0' width='38.0' height='38.0' rx='6' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='879.0' y='185.5' font-size='19' fill='#191919' font-weight='700' text-anchor='middle' font-family='Consolas, Menlo, DejaVu Sans Mono, monospace'>N</text>
+<rect x='170.0' y='216.0' width='15.0' height='15.0' rx='4' fill='#cce3fd' stroke='#1757ac' stroke-width='1' />
+<text x='192.0' y='228.0' font-size='12' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Tipo</text>
+<rect x='290.0' y='216.0' width='15.0' height='15.0' rx='4' fill='#fde0d0' stroke='#b9460f' stroke-width='1' />
+<text x='312.0' y='228.0' font-size='12' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Verificador</text>
+<rect x='410.0' y='216.0' width='15.0' height='15.0' rx='4' fill='#f5f5f5' stroke='#c2c2c2' stroke-width='1' />
+<text x='432.0' y='228.0' font-size='12' fill='#666666' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Sorteado</text>
+<text x='600.0' y='274.0' font-size='12' fill='#666666' font-weight='600' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1.0.0 e 1.0.1</text>
+<text x='780.0' y='274.0' font-size='12' fill='#666666' font-weight='600' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1.0.2</text>
+<line x1='40.0' y1='285.0' x2='780.0' y2='285.0' stroke='#e7e7e7' stroke-width='1' />
+<text x='40.0' y='304.0' font-size='13' fill='#191919' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Tipos: sorteáveis + reservados</text>
+<text x='600.0' y='304.0' font-size='13' fill='#666666' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>80 + 1</text>
+<text x='780.0' y='304.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>230 + 4</text>
+<line x1='40.0' y1='313.0' x2='780.0' y2='313.0' stroke='#e7e7e7' stroke-width='1' />
+<text x='40.0' y='332.0' font-size='13' fill='#191919' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Códigos por tipo</text>
+<text x='600.0' y='332.0' font-size='13' fill='#666666' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>16,9 trilhões</text>
+<text x='780.0' y='332.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>164,2 trilhões</text>
+<line x1='40.0' y1='341.0' x2='780.0' y2='341.0' stroke='#e7e7e7' stroke-width='1' />
+<text x='40.0' y='360.0' font-size='13' fill='#191919' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Vizinhos trocados barrados só pela posição</text>
+<text x='600.0' y='360.0' font-size='13' fill='#666666' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>63%</text>
+<text x='780.0' y='360.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>100%</text>
+<line x1='40.0' y1='369.0' x2='780.0' y2='369.0' stroke='#e7e7e7' stroke-width='1' />
+<text x='40.0' y='388.0' font-size='13' fill='#191919' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Dois caracteres errados aceitos no fim</text>
+<text x='600.0' y='388.0' font-size='13' fill='#666666' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0,31%</text>
+<text x='780.0' y='388.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>0,08%</text>
+<line x1='40.0' y1='397.0' x2='780.0' y2='397.0' stroke='#e7e7e7' stroke-width='1' />
+<text x='40.0' y='416.0' font-size='13' fill='#191919' font-weight='400' text-anchor='start' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>Código inventado aceito, no formato certo</text>
+<text x='600.0' y='416.0' font-size='13' fill='#666666' font-weight='400' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1 em 81</text>
+<text x='780.0' y='416.0' font-size='13' fill='#191919' font-weight='700' text-anchor='end' font-family='system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif'>1 em 234</text>
+</svg>

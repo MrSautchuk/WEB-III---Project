@@ -17,11 +17,11 @@ Atualmente, apenas as seguintes versões da aplicação e da stack recebem atual
 
 Este repositório adota múltiplos mecanismos automáticos de prevenção e conformidade com o padrão institucional FATEC:
 
-- **Dependabot** — monitora dependências vulneráveis no `requirements.txt` e abre Pull Requests semanais de correção automática (ver `.github/dependabot.yml`).
+- **Dependabot** — monitora dependências vulneráveis no `requirements.txt` e no `requirements.dev.txt` e abre Pull Requests semanais de correção automática (ver `.github/dependabot.yml`).
 - **GitHub Secret Scanning** — nativo para repositórios públicos, detecta chaves de API, credenciais e tokens vazados.
 - **Gitleaks CI** — camada extra de varredura estática de segredos que executa a cada push ou PR (ver `.github/workflows/secret-scan.yml`).
 - **pip-audit** — auditoria de segurança das dependências Python contra a base de dados do PyPA/OSV a cada commit na pipeline de CI (ver `.github/workflows/ci.yml`).
-- **Criptografia Fernet em Repouso** — tokens OAuth e credenciais sensíveis gravadas em banco são criptografados com chave AES de 32 bytes (`FIELD_ENCRYPTION_KEY`).
+- **Criptografia Fernet em Repouso** — tokens OAuth e credenciais sensíveis gravadas em banco são criptografados com chave AES de 32 bytes (`FIELD_ENCRYPTION_KEY`). Sem chave válida, o sistema não inicia.
 
 ---
 

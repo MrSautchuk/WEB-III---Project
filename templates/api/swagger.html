@@ -1,0 +1,18 @@
+{% load static %}<!DOCTYPE html>
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+<html lang="pt-br">
+  <head>
+    <title>{{ title|default:"Swagger" }}</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% if favicon_href %}<link rel="icon" href="{{ favicon_href }}">{% endif %}
+    <link rel="stylesheet" href="{{ swagger_ui_css }}">
+    <link rel="stylesheet" href="{% static 'css/api-docs.css' %}">
+  </head>
+  <body class="swagger">
+    <div id="swagger-ui"></div>
+    <script nonce="{{ csp_nonce }}" src="{{ swagger_ui_bundle }}"></script>
+    <script nonce="{{ csp_nonce }}" src="{{ swagger_ui_standalone }}"></script>
+    <script nonce="{{ csp_nonce }}" src="{{ script_url }}"></script>
+  </body>
+</html>

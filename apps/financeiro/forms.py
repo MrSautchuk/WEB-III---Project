@@ -10,12 +10,14 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 
+from apps.core.escolhas import EscolhaPorUUID
+from apps.core.validacao import EntradaMixin, faixa
 from apps.tenancy.models import Loja
 from apps.tenancy.permissions import usuario_is_dev
 from .models import ConfiguracaoTaxasLoja, ParametroCanalMarketplace, MARKETPLACE_CHOICES
 
 
-class ConfiguracaoTaxasLojaForm(forms.ModelForm):
+class ConfiguracaoTaxasLojaForm(EntradaMixin, forms.ModelForm):
     """
     Formulário para parametrização fiscal, custos fixos e margens de segurança de uma Loja (Tenant).
     Permite configurar alíquota de imposto, custo padrão de embalagem, margem mínima e custos fixos.
@@ -69,24 +71,43 @@ class ConfiguracaoTaxasLojaForm(forms.ModelForm):
             'custos_fixos_mensais': 'Soma mensal de aluguel, salários, softwares e despesas operacionais fixas.',
         }
 
-    def clean_aliquota_imposto(self):
-        val = self.cleaned_data.get('aliquota_imposto')
-        if val is not None and (val < 0 or val > 1):
-            raise ValidationError("A alíquota de imposto deve estar entre 0.0000 (0%) e 1.0000 (100%).")
-        return val
-
-    def clean_margem_minima_seguranca(self):
-        val = self.cleaned_data.get('margem_minima_seguranca')
-        if val is not None and (val < 0 or val > 1):
-            raise ValidationError("A margem mínima de segurança deve estar entre 0.0000 (0%) e 1.0000 (100%).")
-        return val
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        faixa(self, 0, 1, 'aliquota_imposto', 'margem_minima_seguranca')
+        faixa(self, 0, None, 'custo_embalagem_padrao', 'custos_fixos_mensais')
 
 
-class ParametroCanalMarketplaceForm(forms.ModelForm):
+class TaxasDoCanalForm(EntradaMixin, forms.Form):
+    """Taxas de um canal na tela de configurações, que mostra todos os canais no mesmo formulário."""
+    CAMPOS = {'comissao': 'comissao_padrao', 'frete_piso': 'frete_gratis_piso',
+              'frete_acima': 'taxa_frete_acima_limite', 'taxa_fixa': 'taxa_fixa_abaixo_limite'}
+
+    comissao = forms.DecimalField(label='Comissão (ex: 0.16 = 16%)', max_digits=5, decimal_places=4, min_value=0, max_value=1)
+    frete_piso = forms.DecimalField(label='Piso Frete Grátis (R$)', max_digits=10, decimal_places=2, min_value=0)
+    frete_acima = forms.DecimalField(label='Frete Acima do Piso (R$)', max_digits=10, decimal_places=2, min_value=0)
+    taxa_fixa = forms.DecimalField(label='Taxa Fixa Abaixo Piso (R$)', max_digits=10, decimal_places=2, min_value=0)
+
+    def __init__(self, *args, parametro, **kwargs):
+        self.parametro = parametro
+        super().__init__(*args, prefix=f'canal_{parametro.marketplace}',
+                         initial={campo: getattr(parametro, destino) for campo, destino in self.CAMPOS.items()}, **kwargs)
+        for campo in self.fields.values():
+            campo.widget.attrs['class'] = 'form-control form-control-sm font-monospace'
+
+    def add_prefix(self, field_name):
+        return f'{self.prefix}_{field_name}'
+
+    def save(self):
+        for campo, destino in self.CAMPOS.items():
+            setattr(self.parametro, destino, self.cleaned_data[campo])
+        self.parametro.save()
+
+
+class ParametroCanalMarketplaceForm(EntradaMixin, forms.ModelForm):
     """
     Formulário para definição e edição de tarifas e comissões por canal de marketplace.
     """
-    loja = forms.ModelChoiceField(
+    loja = EscolhaPorUUID(
         label="Loja (Tenant)",
         queryset=Loja.objects.none(),
         required=False,
@@ -135,6 +156,8 @@ class ParametroCanalMarketplaceForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
+        faixa(self, 0, 1, 'comissao_padrao')
+        faixa(self, 0, None, 'frete_gratis_piso', 'taxa_frete_acima_limite', 'taxa_fixa_abaixo_limite')
 
         is_dev = usuario_is_dev(self.user)
         if is_dev:

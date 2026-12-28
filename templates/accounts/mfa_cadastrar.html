@@ -1,0 +1,21 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "accounts/_cartao.html" %}
+{% block titulo %}Ativar a verificação em duas etapas{% endblock %}
+{% block cabecalho %}Ativar a verificação em duas etapas{% endblock %}
+{% block corpo %}
+<p>Além da senha, o sistema pede um código que muda a cada 30 segundos, gerado no seu celular.</p>
+<ol class="small">
+    <li>Instale um aplicativo autenticador, como Google Authenticator, Microsoft Authenticator ou FreeOTP.</li>
+    <li>No aplicativo, escolha adicionar conta e {% if qr %}aponte a câmera para o QR code. Se preferir, {% endif %}digite a chave (tipo: baseada em tempo).</li>
+    <li>Informe aqui o código de 6 dígitos que aparecer.</li>
+</ol>
+{% if qr %}<p class="text-center"><img src="{{ qr }}" width="220" height="220" class="rounded" alt="QR code para o aplicativo autenticador"></p>{% endif %}
+<p class="mb-1 small">Chave (não mostre a ninguém, nem o QR code)</p>
+<p><code class="fs-5 user-select-all">{{ chave }}</code></p>
+<p class="small">Está no celular? <a href="{{ uri }}">Abrir direto no aplicativo autenticador</a></p>
+<form method="post">
+    {% csrf_token %}
+    {% include "accounts/_campos.html" %}
+    <button type="submit" class="btn btn-primary w-100 justify-content-center">Ativar</button>
+</form>
+{% endblock %}

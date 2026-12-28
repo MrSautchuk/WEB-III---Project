@@ -18,6 +18,8 @@
     </a>
 {% endblock %}
 
+{% block codigo_registro %}{% include 'includes/codigo.html' with de=loja %}{% endblock %}
+
 {% block content %}
 <div class="row g-4">
     <!-- COLUNA PRINCIPAL: DADOS E MÓDULOS -->
@@ -38,6 +40,7 @@
                                 <div>
                                     <h6 class="fw-bold mb-1">{{ mod.get_modulo_display }}</h6>
                                     <small class="text-muted">Chave: <code>{{ mod.modulo }}</code></small>
+                                    {% include 'includes/codigo.html' with de=mod %}
                                 </div>
                                 <div>
                                     {% if mod.ativo %}
@@ -52,6 +55,8 @@
                 </div>
             </div>
         </div>
+
+        {% for tema in loja.config_temas.all %}<p class="small text-muted mb-3">Tema da loja: {{ tema.resumo }} {% include 'includes/codigo.html' with de=tema %}</p>{% endfor %}
 
         <!-- USUÁRIOS VINCULADOS -->
         <div class="card shadow-sm">

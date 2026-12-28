@@ -25,7 +25,8 @@ from apps.marketplaces.enums import CanalMarketplaceEnum, EventoAuditoriaEnum
 from apps.catalogo.models import Produto
 
 # Importa os modelos de Anúncio e da Composição/Ficha Técnica (kits e relações multiproduto)
-from apps.anuncios.models import Anuncio, AnuncioComposicao
+from apps.anuncios import envio_estoque
+from apps.anuncios.models import Anuncio, AnuncioComposicao, HistoricoSincronizacaoAnuncio
 
 # Inicializa o registrador de log atribuindo a ele o namespace do módulo atual (__name__)
 logger = logging.getLogger(__name__)
@@ -239,6 +240,9 @@ class AnuncioSincronizacaoService:
         POR QUE FAZ: Trava de Limite (Guardrail / ADR-007) para evitar prejuízos por precificação incorreta
                      (queda > 50% ou alta > 100%). Validação de pré-condição com fail-fast e override por operador.
         """
+        # Preço vazio significa "a definir" e nunca é enviado (RN-06)
+        if novo_preco is None:
+            return False, "Preço de venda não definido (RN-06)."
         # Converte a entrada para Decimal tipado de forma segura
         novo_preco = Decimal(str(novo_preco))
         # Rejeita imediatamente valores menores ou iguais a zero
@@ -342,6 +346,7 @@ class AnuncioSincronizacaoService:
         # 3. Disparo via conector do marketplace
         # Recupera o conector correspondente à conta integrada
         connector = anuncio.conta.get_connector()
+        antes = envio_estoque.pendencia(anuncio.conta_id, anuncio.item_id_externo)
         # Envia a instrução de atualização de estoque para o endpoint da API externa
         sucesso, msg, log = connector.atualizar_estoque(anuncio.item_id_externo, cota_calculada, usuario=usuario)
 
@@ -351,6 +356,7 @@ class AnuncioSincronizacaoService:
             anuncio.estoque_publicado = cota_calculada
             # Persiste os campos no banco atualizando também o timestamp de modificação
             anuncio.save(update_fields=['estoque_publicado', 'atualizado_em'])
+            envio_estoque.quitar(antes, cota_calculada)
 
         # Retorna o resultado final da sincronização de estoque
         return {
@@ -380,7 +386,7 @@ class AnuncioSincronizacaoService:
             return {"sucesso": False, "mensagem": "Anúncio inválido para sincronização.", "preco": Decimal('0.00')}
 
         # Converte o novo preço para instância de Decimal
-        novo_preco = Decimal(str(novo_preco))
+        novo_preco = Decimal(str(novo_preco)) if novo_preco is not None else None
 
         # 1. Validação de segurança via Trava de Limite (Guardrail / ADR-007)
         # Executa a validação de oscilação brusca de preço (fat-finger check)
@@ -487,6 +493,42 @@ class AnuncioSincronizacaoService:
             "resultados_estoque": resultados_estoque,
             "resultados_preco": resultados_preco,
         }
+
+
+class AnuncioCicloService:
+    """
+    O QUE FAZ: Cancela ou reativa a sincronização de um anúncio e registra a decisão no histórico (ADR-015).
+    POR QUE FAZ: A regra fica fora da tela, para ser testada sem HTTP e usada por comandos, lotes e API.
+    PERMISSÕES RBAC: Quem chama confere antes a permissão e a loja da pessoa.
+    MULTI-TENANCY: Atua só no anúncio recebido.
+    """
+
+    @classmethod
+    @transaction.atomic
+    def alternar_status_ignorar(cls, anuncio: Anuncio, usuario) -> Tuple[str, str, str]:
+        """Devolve (novo status, tipo da mensagem, texto da mensagem). O status e o histórico são gravados juntos."""
+        cota_atual = anuncio.calcular_cota_disponivel()
+
+        if anuncio.status_sincronizacao == 'CANCELADO':
+            # Reativa: se o estoque publicado difere da cota atual, ainda há o que enviar (ADR-011)
+            anuncio.status_sincronizacao = 'PENDENTE' if anuncio.estoque_publicado != cota_atual else 'ENVIADO'
+            tipo = 'success'
+            texto = f"Sincronização reativada para o anúncio [{anuncio.item_id_externo}] (Status: {anuncio.get_status_sincronizacao_display()})."
+            motivo = "Reativação da sincronização pelo operador"
+        else:
+            anuncio.status_sincronizacao = 'CANCELADO'
+            tipo = 'info'
+            texto = f"O anúncio [{anuncio.item_id_externo}] foi marcado como CANCELADO para sincronizações."
+            motivo = "Sincronização cancelada / descartada pelo operador"
+
+        anuncio.save(update_fields=['status_sincronizacao', 'atualizado_em'])
+        HistoricoSincronizacaoAnuncio.objects.create(
+            anuncio=anuncio, status_resultante=anuncio.status_sincronizacao,
+            preco_anterior=anuncio.preco_venda, preco_proposto=anuncio.preco_venda,
+            estoque_anterior=anuncio.estoque_publicado, estoque_proposto=cota_atual,
+            usuario=usuario, motivo=motivo,
+        )
+        return anuncio.status_sincronizacao, tipo, texto
 
 
 # Alias de compatibilidade

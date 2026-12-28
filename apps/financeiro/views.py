@@ -1,12 +1,13 @@
 # Os códigos foram gerados com auxilio de I.A.
 
 # Importa o módulo nativo json para decodificação de requisições AJAX com payload estruturado
-import json
 
 # Importa a classe Decimal para manipulação de porcentagens e valores monetários com precisão exata
 from decimal import Decimal
 
 # Importa atalhos do Django para renderização de páginas HTML e recuperação de instâncias com disparo de 404
+from apps.core.escolhas import filtrar_por_uuid, ler_uuid
+from apps.core.limites import QUANTIDADE_MAXIMA, ler_json, numero
 from django.shortcuts import render, get_object_or_404
 
 # Importa as classes genéricas de visualização baseadas em classe (CBVs)
@@ -18,10 +19,12 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 # Importa utilitários de mensagens, redirecionamento e permissões do Django
 from django.contrib import messages
 from django.urls import reverse_lazy
-from django.http import JsonResponse
+from django.db import transaction
+from django.http import Http404, JsonResponse
 from django.core.exceptions import PermissionDenied
 
 # Importa a entidade Loja representativa do tenant no particionamento de dados
+from apps.core.rede import ip_cliente as obter_ip_cliente
 from apps.tenancy.models import Loja
 
 # Importa os mixins e funções de controle de acesso (RBAC) e verificação contratual do módulo financeiro
@@ -85,7 +88,7 @@ class SimuladorPromocionalView(LoginRequiredMixin, ModuloRequeridoMixin, Financi
             loja_selecionada_id = request.GET.get('loja', '')
             # Se uma loja específica foi selecionada pelo desenvolvedor, filtra os produtos ativos dela
             if loja_selecionada_id:
-                produtos = Produto.objects.filter(loja_id=loja_selecionada_id, status='ATIVO').order_by('nome')
+                produtos = filtrar_por_uuid(Produto.objects.filter(status='ATIVO'), loja_selecionada_id, 'loja').order_by('nome')
             # Caso contrário, exibe os produtos ativos de todas as lojas
             else:
                 produtos = Produto.objects.filter(status='ATIVO').order_by('nome')
@@ -115,17 +118,7 @@ class SimuladorPromocionalView(LoginRequiredMixin, ModuloRequeridoMixin, Financi
         user = request.user
 
         # Bloco protegido para extração e decodificação dos dados enviados (JSON ou Form POST tradicional)
-        try:
-            # Se a requisição contiver cabeçalho indicando carga JSON (chamada AJAX moderna)
-            if request.content_type == 'application/json':
-                # Decodifica o corpo da requisição em UTF-8 e carrega no dicionário Python
-                data = json.loads(request.body.decode('utf-8'))
-            # Se for submissão via formulário convencional
-            else:
-                data = request.POST
-        # Em caso de falha na decodificação do corpo JSON, adota o request.POST como fallback
-        except Exception:
-            data = request.POST
+        data = (ler_json(request) or {}) if request.content_type == 'application/json' else request.POST
 
         # Extrai o identificador primário do produto selecionado
         produto_id = data.get('produto_id')
@@ -133,18 +126,20 @@ class SimuladorPromocionalView(LoginRequiredMixin, ModuloRequeridoMixin, Financi
         # Extrai o canal de marketplace selecionado, adotando 'mercadolivre_classico' como padrão
         canal_nome = data.get('canal', 'mercadolivre_classico')
 
-        # Converte o percentual de desconto informado para o tipo Decimal de alta precisão (padrão 10.0%)
-        desconto_pct = Decimal(str(data.get('desconto_pct', '10.0')))
-
-        # Converte o volume mensal base informado em número inteiro (padrão 100 unidades)
-        volume_mensal = int(data.get('volume_mensal', 100))
-
         # Validação defensiva: se nenhum produto foi informado no payload, rejeita com HTTP 400 Bad Request
         if not produto_id:
             return JsonResponse({'erro': 'Selecione um produto para simular.'}, status=400)
 
+        try:
+            if (produto_id := ler_uuid(produto_id)) is None:
+                raise ValueError
+            desconto_pct = numero(data.get('desconto_pct', '10.0'), 0, 100)
+            volume_mensal = int(numero(data.get('volume_mensal', 100), 0, QUANTIDADE_MAXIMA))
+        except ValueError:
+            return JsonResponse({'erro': 'Produto, desconto ou volume inválido.'}, status=400)
+
         # Recupera o produto no catálogo pela chave primária ou interrompe com HTTP 404
-        produto = get_object_or_404(Produto, pk=produto_id)
+        produto = get_object_or_404(Produto, public_id=produto_id)
 
         # Ownership Check multi-tenant
         # Se não for usuário DEV global, valida se o produto selecionado pertence estritamente à mesma loja do usuário
@@ -153,7 +148,11 @@ class SimuladorPromocionalView(LoginRequiredMixin, ModuloRequeridoMixin, Financi
             # Se o usuário não tiver loja ou se o ID da loja do produto diferir da loja do perfil
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
                 # Bloqueia a execução disparando HTTP 403 Forbidden para impedir espionagem de custos entre concorrentes
-                raise PermissionDenied("Acesso negado: o produto selecionado pertence a outra loja.")
+                raise Http404
+
+        # Sem preço definido não há margem a simular (RN-06)
+        if produto.preco is None:
+            return JsonResponse({'erro': 'Defina o preço de venda do produto antes de simular.'}, status=400)
 
         # Dispara o motor de inteligência financeira através da camada de serviço
         resultado = SimuladorPromocionalService.simular_impacto_promocional(
@@ -201,7 +200,7 @@ class TaxasLojaListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView):
             qs = ConfiguracaoTaxasLoja.objects.select_related('loja').all()
             loja_uuid = self.request.GET.get('loja')
             if loja_uuid:
-                qs = qs.filter(loja__public_id=loja_uuid)
+                qs = filtrar_por_uuid(qs, loja_uuid, 'loja')
             return qs.order_by('loja__nome')
         else:
             perfil = getattr(user, 'perfil', None)
@@ -244,13 +243,13 @@ class TaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
         if not usuario_is_dev(user):
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja or obj.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: você não tem permissão para editar taxas de outra loja.")
+                raise Http404
         return obj
 
     def form_valid(self, form):
         response = super().form_valid(form)
         # Registra auditoria da alteração
-        ip_cliente = self.request.META.get('HTTP_X_FORWARDED_FOR', self.request.META.get('REMOTE_ADDR'))
+        ip_cliente = obter_ip_cliente(self.request)
         if ip_cliente and ',' in ip_cliente:
             ip_cliente = ip_cliente.split(',')[0].strip()
 
@@ -303,7 +302,7 @@ class ParametroCanalListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView)
             qs = ParametroCanalMarketplace.objects.select_related('loja').all()
             loja_uuid = self.request.GET.get('loja')
             if loja_uuid:
-                qs = qs.filter(loja__public_id=loja_uuid)
+                qs = filtrar_por_uuid(qs, loja_uuid, 'loja')
         else:
             perfil = getattr(user, 'perfil', None)
             if perfil and perfil.loja:
@@ -324,8 +323,7 @@ class ParametroCanalListView(LoginRequiredMixin, ModuloRequeridoMixin, ListView)
         context['is_dev'] = is_dev
         context['pode_editar'] = (
             is_dev or
-            tem_funcionalidade(user, FUNC_FINANCEIRO_PARAMETROS_CANAIS) or
-            tem_funcionalidade(user, FUNC_FINANCEIRO_TAXAS_EDITAR)
+            tem_funcionalidade(user, FUNC_FINANCEIRO_PARAMETROS_CANAIS)
         )
         context['canais'] = MARKETPLACE_CHOICES
         context['canal_selecionado'] = self.request.GET.get('canal', '')
@@ -351,8 +349,7 @@ class ParametroCanalCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateV
         if not request.user.is_authenticated:
             return self.handle_no_permission()
         if not (usuario_is_dev(request.user) or
-                tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS) or
-                tem_funcionalidade(request.user, FUNC_FINANCEIRO_TAXAS_EDITAR)):
+                tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS)):
             raise PermissionDenied("Acesso negado: seu perfil não possui permissão para cadastrar parâmetros de marketplaces.")
         return super().dispatch(request, *args, **kwargs)
 
@@ -363,7 +360,7 @@ class ParametroCanalCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateV
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        ip_cliente = self.request.META.get('HTTP_X_FORWARDED_FOR', self.request.META.get('REMOTE_ADDR'))
+        ip_cliente = obter_ip_cliente(self.request)
         if ip_cliente and ',' in ip_cliente:
             ip_cliente = ip_cliente.split(',')[0].strip()
 
@@ -403,8 +400,7 @@ class ParametroCanalUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateV
         if not request.user.is_authenticated:
             return self.handle_no_permission()
         if not (usuario_is_dev(request.user) or
-                tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS) or
-                tem_funcionalidade(request.user, FUNC_FINANCEIRO_TAXAS_EDITAR)):
+                tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS)):
             raise PermissionDenied("Acesso negado: seu perfil não possui permissão para editar parâmetros de marketplaces.")
         return super().dispatch(request, *args, **kwargs)
 
@@ -419,12 +415,12 @@ class ParametroCanalUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateV
         if not usuario_is_dev(user):
             perfil = getattr(user, 'perfil', None)
             if not perfil or not perfil.loja or obj.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: você não tem permissão para editar parâmetros de outra loja.")
+                raise Http404
         return obj
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        ip_cliente = self.request.META.get('HTTP_X_FORWARDED_FOR', self.request.META.get('REMOTE_ADDR'))
+        ip_cliente = obter_ip_cliente(self.request)
         if ip_cliente and ',' in ip_cliente:
             ip_cliente = ip_cliente.split(',')[0].strip()
 
@@ -460,7 +456,7 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
         if usuario_is_dev(request.user):
             loja_id = request.GET.get('loja')
             if loja_id:
-                return get_object_or_404(Loja, pk=loja_id, ativo=True)
+                return get_object_or_404(filtrar_por_uuid(Loja.objects.filter(ativo=True), loja_id))
             perfil = getattr(request.user, 'perfil', None)
             if perfil and perfil.loja:
                 return perfil.loja
@@ -471,7 +467,7 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
         return perfil.loja
 
     def get(self, request, *args, **kwargs):
-        from .forms import ConfiguracaoTaxasLojaForm
+        from .forms import ConfiguracaoTaxasLojaForm, TaxasDoCanalForm
         loja = self.get_loja(request)
         config, _ = ConfiguracaoTaxasLoja.objects.get_or_create(
             loja=loja,
@@ -489,7 +485,7 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
         canais_loja = []
         for c_val, c_lbl in MARKETPLACE_CHOICES:
             p_canal = SimuladorPromocionalService.obter_parametros_canal(loja, c_val)
-            canais_loja.append(p_canal)
+            canais_loja.append(TaxasDoCanalForm(parametro=p_canal))
 
         todas_lojas = Loja.objects.filter(ativo=True).order_by('nome') if usuario_is_dev(request.user) else []
 
@@ -506,44 +502,35 @@ class ConfiguracaoTaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, 
     def post(self, request, *args, **kwargs):
         from django.contrib import messages
         from django.shortcuts import redirect
-        from .forms import ConfiguracaoTaxasLojaForm
+        from .forms import ConfiguracaoTaxasLojaForm, TaxasDoCanalForm
         from .models import ParametroCanalMarketplace
 
         loja = self.get_loja(request)
         perfil = getattr(request.user, 'perfil', None)
         # Se for usuário com perfil SUPERVISOR ou sem permissão de escrita, bloqueia mutações
-        if not usuario_is_dev(request.user):
-            if perfil and perfil.papel == 'SUPERVISOR':
-                raise PermissionDenied("Acesso negado: seu perfil possui apenas permissão de leitura.")
+        # Salvar as taxas exige a permissão da matriz; quem só acessa o simulador apenas consulta
+        if not tem_funcionalidade(request.user, FUNC_FINANCEIRO_TAXAS_EDITAR):
+            raise PermissionDenied("Acesso negado: seu perfil possui apenas permissão de leitura.")
 
         config, _ = ConfiguracaoTaxasLoja.objects.get_or_create(loja=loja)
         form = ConfiguracaoTaxasLojaForm(request.POST, instance=config)
-        if form.is_valid():
-            form.save()
-
-            # Processa eventuais atualizações de taxas dos canais
-            for c_val, _ in MARKETPLACE_CHOICES:
-                comissao_key = f"canal_{c_val}_comissao"
-                frete_piso_key = f"canal_{c_val}_frete_piso"
-                frete_acima_key = f"canal_{c_val}_frete_acima"
-                taxa_fixa_key = f"canal_{c_val}_taxa_fixa"
-
-                if comissao_key in request.POST:
-                    param = SimuladorPromocionalService.obter_parametros_canal(loja, c_val)
-                    try:
-                        param.comissao_padrao = Decimal(str(request.POST[comissao_key]))
-                        param.frete_gratis_piso = Decimal(str(request.POST[frete_piso_key]))
-                        param.taxa_frete_acima_limite = Decimal(str(request.POST[frete_acima_key]))
-                        param.taxa_fixa_abaixo_limite = Decimal(str(request.POST[taxa_fixa_key]))
-                        param.save()
-                    except (ValueError, TypeError):
-                        pass
-
+        # Só os canais enviados, e só para quem pode alterar os parâmetros
+        pode_parametros = tem_funcionalidade(request.user, FUNC_FINANCEIRO_PARAMETROS_CANAIS)
+        parametros = [SimuladorPromocionalService.obter_parametros_canal(loja, c[0]) for c in MARKETPLACE_CHOICES]
+        canais_loja = [TaxasDoCanalForm(
+            request.POST if pode_parametros and f'canal_{p.marketplace}_comissao' in request.POST else None, parametro=p,
+        ) for p in parametros]
+        enviados = [f for f in canais_loja if f.is_bound]
+        # Valida tudo antes, para gravar tudo ou nada
+        if all([form.is_valid(), *(f.is_valid() for f in enviados)]):
+            with transaction.atomic():
+                form.save()
+                for f in enviados:
+                    f.save()
             messages.success(request, f"Parâmetros financeiros da loja '{loja.nome}' atualizados com sucesso!")
             return redirect('configuracao_taxas')
         else:
             messages.error(request, "Por favor, corrija os erros no formulário.")
-            canais_loja = [SimuladorPromocionalService.obter_parametros_canal(loja, c[0]) for c in MARKETPLACE_CHOICES]
             todas_lojas = Loja.objects.filter(ativo=True).order_by('nome') if usuario_is_dev(request.user) else []
             return render(request, self.template_name, {
                 'form': form,
@@ -564,30 +551,35 @@ class CalcularMargemView(LoginRequiredMixin, ModuloRequeridoMixin, FinancialAcce
     modulo_requerido = 'financeiro'
 
     def post(self, request, *args, **kwargs):
-        try:
-            if request.content_type == 'application/json':
-                data = json.loads(request.body.decode('utf-8'))
-            else:
-                data = request.POST
-        except Exception:
-            data = request.POST
+        data = (ler_json(request) or {}) if request.content_type == 'application/json' else request.POST
 
         produto_id = data.get('produto_id')
         if not produto_id:
             return JsonResponse({'erro': 'Informe o produto_id'}, status=400)
 
-        produto = get_object_or_404(Produto, pk=produto_id)
+        try:
+            if (produto_id := ler_uuid(produto_id)) is None:
+                raise ValueError
+            desconto_pct = numero(data.get('desconto_pct', '0.0'), 0, 100)
+            volume_mensal = int(numero(data.get('volume_mensal', 100), 0, QUANTIDADE_MAXIMA))
+        except ValueError:
+            return JsonResponse({'erro': 'Produto, desconto ou volume inválido.'}, status=400)
+
+        produto = get_object_or_404(Produto, public_id=produto_id)
         if not usuario_is_dev(request.user):
             perfil = getattr(request.user, 'perfil', None)
             if not perfil or not perfil.loja or produto.loja_id != perfil.loja_id:
-                raise PermissionDenied("Acesso negado: produto pertence a outra loja.")
+                raise Http404
+
+        # Sem preço definido não há margem a simular (RN-06)
+        if produto.preco is None:
+            return JsonResponse({'erro': 'Defina o preço de venda do produto antes de simular.'}, status=400)
 
         canal_nome = data.get('canal', 'mercadolivre_classico')
-        desconto = Decimal(str(data.get('desconto_pct', '0.0')))
         resultado = SimuladorPromocionalService.simular_impacto_promocional(
             produto=produto,
             canal_nome=canal_nome,
-            percentual_desconto=desconto,
-            volume_estimado_mensal=int(data.get('volume_mensal', 100))
+            percentual_desconto=desconto_pct,
+            volume_estimado_mensal=volume_mensal
         )
         return JsonResponse(resultado)

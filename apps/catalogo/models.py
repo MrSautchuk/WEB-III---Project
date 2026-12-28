@@ -7,6 +7,8 @@ import uuid
 from decimal import Decimal
 
 # Importa o módulo central de modelos ORM do framework Django
+from apps.core.limites import texto_longo
+from apps.core.codigos import LNLNModel, restricao_lnln
 from django.db import models
 
 # Importa a entidade padrão User do Django para atrelar a autoria de mutações de cadastro e auditoria
@@ -33,7 +35,7 @@ from .enums import StatusProdutoEnum, TipoAjusteEstoqueEnum
 
 
 # Modelo representativo da classificação taxonômica dos produtos por organização
-class Categoria(models.Model):
+class Categoria(LNLNModel):
     # Bloco descritivo documentando o escopo funcional, isolamento multi-tenant (RN-01) e permissões de perfil
     """
     O QUE FAZ: Categorização de produtos organizada por Loja (Tenant).
@@ -41,6 +43,9 @@ class Categoria(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR (CRUD completo); USUARIO (criação e edição descritiva; exclusão bloqueada por RN-09).
     MULTI-TENANCY: FK obrigatória para Loja com unicidade composta ('loja', 'slug').
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'categoria'
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
     public_id = models.UUIDField(
@@ -64,7 +69,7 @@ class Categoria(models.Model):
     slug = models.SlugField(max_length=120, verbose_name="Identificador (Slug)")
 
     # Descrição opcional para contexto interno de catálogo
-    descricao = models.TextField(blank=True, null=True, verbose_name="Descrição da Categoria")
+    descricao = texto_longo(blank=True, null=True, verbose_name="Descrição da Categoria")
 
     # Flag lógica para ativação ou desativação de categorias em menus e selects
     ativo = models.BooleanField(default=True, verbose_name="Categoria Ativa")
@@ -83,6 +88,7 @@ class Categoria(models.Model):
         unique_together = [['loja', 'slug']]
         # Ordenação alfabética padrão por nome
         ordering = ['nome']
+        constraints = [restricao_lnln('categoria')]
 
     # Representação em string exibindo o nome da categoria seguido do nome da loja dona
     def __str__(self):
@@ -108,7 +114,7 @@ class Categoria(models.Model):
 
 
 # Entidade central que consolida os dados mestres do catálogo e fonte física de inventário
-class Produto(models.Model):
+class Produto(LNLNModel):
     # Docstring detalhando o conceito de Single Source of Truth, desacoplamento de marketplaces e governança RBAC
     """
     O QUE FAZ: Entidade central do catálogo e Fonte Única da Verdade (Single Source of Truth) para inventário e preços no Hub.
@@ -116,6 +122,9 @@ class Produto(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN, SUPERVISOR (acesso total); USUARIO (descritivos e baixa de avaria apenas; alteração de preço e estoque geral bloqueadas por RN-09).
     MULTI-TENANCY: FK para Loja e unicidade composta ('loja', 'sku') (RN-01 / RN-02).
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'produto'
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
     public_id = models.UUIDField(
@@ -146,22 +155,31 @@ class Produto(models.Model):
     nome = models.CharField(max_length=200, verbose_name="Nome do Produto")
 
     # Descrição completa de ficha técnica e especificações
-    descricao = models.TextField(
+    descricao = texto_longo(
         blank=True, null=True, verbose_name="Descrição Detalhada do Produto"
     )
 
-    # Preço base de venda do produto físico cadastrado no ERP/Hub
+    # Preço base de venda. Vazio (NULL) significa "a definir"; zero nunca é aceito (RN-06)
     preco = models.DecimalField(
         max_digits=10,
         decimal_places=2,
-        default=Decimal('0.00'),
-        validators=[MinValueValidator(Decimal('0.00'), message="O preço de venda não pode ser negativo (RN-06).")],
-        verbose_name="Preço de Venda (R$)"
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal('0.01'), message="O preço de venda deve ser maior que zero (RN-06).")],
+        verbose_name="Preço de Venda (R$)",
+        help_text="Deixe vazio enquanto o preço não estiver definido. Obrigatório para ativar o produto."
     )
 
     # Saldo físico real apurado em armazém
     estoque = models.IntegerField(
         default=0, verbose_name="Saldo de Estoque Físico"
+    )
+
+    # Estoque virtual (RN-05 / ADR-027): regra de decisão da venda sem saldo; nunca é publicado nem soma ao real
+    virtual_ativo = models.BooleanField(default=False, verbose_name="Estoque Virtual Ativo")
+    virtual_devido = models.PositiveIntegerField(
+        default=0, editable=False, verbose_name="Unidades Vendidas sem Saldo",
+        help_text="Aparece como negativo no estoque virtual. A entrada de estoque abate primeiro daqui."
     )
 
     # Status operacional de disponibilidade do item perante o hub
@@ -212,10 +230,42 @@ class Produto(models.Model):
         unique_together = [['loja', 'sku']]
         # Ordenação alfabética padrão por nome
         ordering = ['nome']
+        # RN-06 garantida também no banco, inclusive contra gravações que não passam pelo formulário
+        constraints = [
+            restricao_lnln('produto'),
+            models.CheckConstraint(
+                condition=models.Q(preco__isnull=True) | models.Q(preco__gt=0),
+                name='produto_preco_maior_que_zero',
+                violation_error_message="O preço de venda deve ser maior que zero (RN-06).",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status=StatusProdutoEnum.ATIVO) | models.Q(preco__isnull=False),
+                name='produto_ativo_exige_preco',
+                violation_error_message="Defina o preço de venda antes de ativar o produto (RN-06).",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(estoque__gte=0), name='produto_estoque_real_nao_negativo',
+                violation_error_message="O estoque real não pode ficar negativo (RN-05).",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(virtual_devido=0) | models.Q(estoque=0), name='produto_virtual_devido_so_sem_saldo_real',
+                violation_error_message="A entrada de estoque abate primeiro o negativo do estoque virtual (RN-05).",
+            ),
+        ]
 
     # Representação em texto exibindo SKU, nome, preço e estoque físico
     def __str__(self):
-        return f"[{self.sku}] {self.nome} — R$ {self.preco} (Estoque: {self.estoque})"
+        return f"[{self.sku}] {self.nome} — {self.preco_formatado} (Estoque: {self.estoque})"
+
+    # Texto do preço para mensagens, trocando o vazio por "a definir"
+    @property
+    def preco_formatado(self) -> str:
+        return f"R$ {self.preco:.2f}" if self.preco is not None else "Preço a definir"
+
+    # Proteção de margem: preço de venda menor que o custo de aquisição (sem comparação se faltar um dos dois)
+    @property
+    def preco_abaixo_do_custo(self) -> bool:
+        return self.preco is not None and bool(self.custo_aquisicao) and self.preco < self.custo_aquisicao
 
     # Validação de integridade de regras de negócio antes de persistir o modelo
     def clean(self):
@@ -224,6 +274,9 @@ class Produto(models.Model):
         if self.categoria_id and self.loja_id:
             if self.categoria.loja_id != self.loja_id:
                 raise ValidationError({'categoria': 'A categoria selecionada deve pertencer à mesma loja do produto.'})
+        # Produto sem preço definido não pode ser ativado (RN-06)
+        if self.status == StatusProdutoEnum.ATIVO and self.preco is None:
+            raise ValidationError({'status': 'Defina o preço de venda antes de ativar o produto (RN-06).'})
 
     # Sobrescreve save para sanitizar e forçar o SKU em caixa alta sem espaços laterais
     def save(self, *args, **kwargs):
@@ -348,7 +401,7 @@ class Produto(models.Model):
 
 
 # Modelo associativo direto para mapeamento 1:1 entre produto físico e canal de venda (legado/suporte direto)
-class AnuncioMarketplace(models.Model):
+class AnuncioMarketplace(LNLNModel):
     # Docstring documentando o desacoplamento de identificadores externos por marketplace
     """
     O QUE FAZ: Mapeia o vínculo de um Produto local a um anúncio publicado em uma ContaMarketplace externa.
@@ -356,6 +409,9 @@ class AnuncioMarketplace(models.Model):
     PERMISSÕES RBAC: DEV, ADMIN e SUPERVISOR.
     MULTI-TENANCY: Vinculado ao Produto e à ContaMarketplace da mesma Loja.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'anuncio_marketplace'
 
     # Identificador público universal para exposição externa e rotas (mitigação de IDOR/BOLA)
     public_id = models.UUIDField(
@@ -423,6 +479,7 @@ class AnuncioMarketplace(models.Model):
         # Garante que um mesmo produto só tenha um registro direto por conta de marketplace
         unique_together = ('produto', 'conta_marketplace')
         ordering = ['-criado_em']
+        constraints = [restricao_lnln('anuncio_marketplace')]
 
     # Representação em string exibindo o SKU, o canal e o ID externo
     def __str__(self):
@@ -437,7 +494,7 @@ class AnuncioMarketplace(models.Model):
 
 
 # Entidade de persistência dedicada à auditoria e conformidade fiscal de alterações de preço e estoque (RN-04)
-class HistoricoPreco(models.Model):
+class HistoricoPreco(LNLNModel):
     # Docstring documentando a conformidade com as regras de auditoria conjunta
     """
     O QUE FAZ: Registro histórico unificado de mutações de preços e estoque (RN-04 / RF-05).
@@ -445,6 +502,12 @@ class HistoricoPreco(models.Model):
     PERMISSÕES RBAC: Consulta por DEV, ADMIN e SUPERVISOR; gravação automática em alterações de preço e estoque.
     MULTI-TENANCY: FK para Loja e Produto da loja.
     """
+
+    # Tipo do código LNLN desta entidade no tipos.json
+    LNLN_CLASSE = 'historico_preco'
+
+    # Identificador usado nos endereços; a busca por código abre o registro por ele
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name='ID Público (UUIDv4)')
 
     # Referência ao produto físico alvo da alteração
     produto = models.ForeignKey(
@@ -497,6 +560,7 @@ class HistoricoPreco(models.Model):
         verbose_name = "Histórico de Alteração de Preço e Estoque"
         verbose_name_plural = "Históricos de Alterações de Preço e Estoque"
         ordering = ['-criado_em']
+        constraints = [restricao_lnln('historico_preco')]
 
     # Representação em texto detalhando a evolução numérica de preço e saldo com o responsável
     def __str__(self):

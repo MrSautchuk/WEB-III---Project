@@ -50,3 +50,6 @@ class ModuloSistemaEnum(models.TextChoices):
 
     # Módulo de precificação dinâmica, parâmetros fiscais por canal, custos e margem de segurança
     FINANCEIRO = 'financeiro', 'Motor de Inteligência Financeira'
+
+    # Venda sem saldo real (RN-05). É o único que nasce desligado: cada loja decide se aceita vender sem saldo
+    ESTOQUE_VIRTUAL = 'estoque_virtual', 'Estoque Virtual (venda sem saldo real)'

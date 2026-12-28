@@ -5,18 +5,6 @@
 {% block title %}Catálogo de Anúncios — Hub de Marketplaces{% endblock %}
 
 {% block content %}
-<style>
-    .btn-hub-solid {
-        background-color: #0f2b48 !important;
-        color: #ffffff !important;
-        border: 1px solid #0f2b48 !important;
-    }
-    .btn-hub-solid:hover, .btn-hub-solid:focus {
-        background-color: #18426d !important;
-        color: #ffffff !important;
-        border-color: #18426d !important;
-    }
-</style>
 <div class="container-fluid py-4">
     <!-- CABEÇALHO -->
     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -36,7 +24,7 @@
         </div>
 
         <div class="d-flex gap-2">
-            {% if pode_sincronizar %}
+            {% if rbac.anuncios_anuncio_publicar %}
                 <a href="{% url 'anuncio_create' %}" class="btn btn-hub-solid fw-bold shadow-sm">
                     <i class="bi bi-plus-circle me-1"></i> Novo Anúncio
                 </a>
@@ -79,7 +67,7 @@
                     <label class="form-label small fw-bold">Buscar Anúncio</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-search"></i></span>
-                        <input type="text" name="q" class="form-control" placeholder="Título, MLB ou SKU..." value="{{ termo_busca }}">
+                        <input type="text" name="q" class="form-control" placeholder="Título, MLB ou SKU..." value="{{ termo_busca }}" maxlength="100">
                     </div>
                 </div>
 
@@ -88,7 +76,7 @@
                     <select name="conta" class="form-select">
                         <option value="">Todas as Contas</option>
                         {% for c in contas_disponiveis %}
-                            <option value="{{ c.pk }}" {% if conta_filtro == c.pk|stringformat:"s" %}selected{% endif %}>
+                            <option value="{{ c.public_id }}" {% if conta_filtro == c.public_id|stringformat:"s" %}selected{% endif %}>
                                 {{ c.apelido_conta }} ({{ c.get_canal_display }})
                             </option>
                         {% endfor %}
@@ -111,7 +99,7 @@
                         <select name="loja" class="form-select">
                             <option value="">Todas as Lojas</option>
                             {% for l in lojas_disponiveis %}
-                                <option value="{{ l.pk }}" {% if loja_filtro == l.pk|stringformat:"s" %}selected{% endif %}>
+                                <option value="{{ l.public_id }}" {% if loja_filtro == l.public_id|stringformat:"s" %}selected{% endif %}>
                                     {{ l.nome }}
                                 </option>
                             {% endfor %}
@@ -137,10 +125,10 @@
     <div class="card shadow-sm border-0">
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0 tabela-acoes">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 70px;">Imagem</th>
+                            <th class="e-width-70px">Imagem</th>
                             <th>Identificador & Título</th>
                             <th>Conta / Canal</th>
                             <th>SKU Lojista</th>
@@ -149,7 +137,7 @@
                             <th class="text-center">Cota Real (Física)</th>
                             <th>Composição</th>
                             <th class="text-center">Status</th>
-                            <th class="text-center" style="width: 120px;">Ações</th>
+                            <th class="e-width-120px text-center">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -157,9 +145,9 @@
                             <tr>
                                 <td>
                                     {% if a.thumbnail %}
-                                        <img src="{{ a.thumbnail }}" alt="{{ a.titulo }}" class="rounded border" style="width: 50px; height: 50px; object-fit: cover;">
+                                        <img src="{{ a.miniatura }}" alt="{{ a.titulo }}" class="e-width-50px-height-50px-object-fit-cover rounded border">
                                     {% else %}
-                                        <div class="bg-light rounded border d-flex align-items-center justify-content-center text-muted" style="width: 50px; height: 50px;">
+                                        <div class="e-width-50px-height-50px bg-light rounded border d-flex align-items-center justify-content-center text-muted">
                                             <i class="bi bi-image"></i>
                                         </div>
                                     {% endif %}
@@ -178,6 +166,7 @@
                                             </a>
                                         {% endif %}
                                     </small>
+                                    {% include 'includes/codigo.html' with de=a %}
                                 </td>
                                 <td>
                                     <span class="badge {% if a.conta.canal == 'mercadolivre' %}bg-warning text-dark{% elif a.conta.canal == 'shopee' %}bg-danger{% elif a.conta.canal == 'magalu' %}bg-primary{% else %}bg-dark{% endif %}">
@@ -228,7 +217,7 @@
                                         <a href="{% url 'anuncio_detail' public_id=a.public_id %}" class="btn btn-outline-primary" title="Ficha Técnica">
                                             <i class="bi bi-sliders"></i>
                                         </a>
-                                        {% if pode_sincronizar %}
+                                        {% if rbac.anuncios_anuncio_publicar %}
                                             <a href="{% url 'anuncio_update' public_id=a.public_id %}" class="btn btn-outline-secondary" title="Editar Anúncio e Composição">
                                                 <i class="bi bi-pencil-square"></i>
                                             </a>

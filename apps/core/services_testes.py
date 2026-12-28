@@ -192,6 +192,8 @@ class ConcorrenciaEstoqueTestService:
 
                         # Calcula o novo saldo físico após a dedução solicitada
                         novo_saldo = saldo_ant - qtd_deduzir
+                        if novo_saldo < 0:                   # o estoque real nunca fica negativo (RN-05)
+                            raise ValueError(f'Saldo insuficiente: {saldo_ant} un. para uma baixa de {qtd_deduzir}.')
 
                         # Atualiza o atributo estoque da instância
                         prod.estoque = novo_saldo
@@ -390,7 +392,7 @@ class ConcorrenciaEstoqueTestService:
         return {
             'sucesso': True,
             'produto': {
-                'id': produto.id,
+                'id': str(produto.public_id),
                 'nome': produto.nome,
                 'sku': produto.sku,
             },
@@ -667,7 +669,7 @@ class ConcorrenciaOAuthTestService:
         return {
             'sucesso': True,
             'conta': {
-                'id': conta.id,
+                'id': str(conta.public_id),
                 'apelido': conta.apelido_conta,
                 'canal': conta.get_canal_display() if hasattr(conta, 'get_canal_display') else conta.canal,
                 'seller_id': conta.seller_id_externo,

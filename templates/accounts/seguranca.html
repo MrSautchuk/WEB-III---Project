@@ -1,0 +1,33 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "base.html" %}
+{% block title %}Segurança da conta — Hub Marketplaces{% endblock %}
+{% block page_title %}Segurança da conta{% endblock %}
+{% block page_subtitle %}Senha, verificação em duas etapas e sessões{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-8">
+<div class="card shadow-sm mb-3"><div class="card-body">
+    <h2 class="h6">Senha</h2>
+    <p class="small text-muted">{% if conta.senha_alterada_em %}Alterada em {{ conta.senha_alterada_em|date:"d/m/Y H:i" }}.{% else %}Você ainda não trocou a senha por aqui.{% endif %}</p>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'accounts:senha_trocar' %}">Trocar minha senha</a>
+</div></div>
+<div class="card shadow-sm mb-3"><div class="card-body">
+    <h2 class="h6">Verificação em duas etapas</h2>
+    {% if conta.mfa_ativa %}
+    <p class="small text-muted">Ativa. Restam {{ codigos_restantes }} códigos de recuperação.</p>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'accounts:mfa_trocar' %}">Trocar de celular</a>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'accounts:mfa_codigos_novos' %}">Gerar novos códigos</a>
+    {% else %}
+    <p class="small text-muted">Desligada neste ambiente de desenvolvimento.</p>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'accounts:mfa_cadastrar' %}">Cadastrar celular</a>
+    {% endif %}
+</div></div>
+<div class="card shadow-sm mb-3"><div class="card-body">
+    <h2 class="h6">Sessões</h2>
+    <p class="small text-muted">Encerra o acesso em todos os outros navegadores e aparelhos.</p>
+    <form method="post" action="{% url 'accounts:sessoes_encerrar' %}">{% csrf_token %}
+        <button class="btn btn-outline-danger btn-sm" type="submit">Encerrar as outras sessões</button></form>
+</div></div>
+{% include 'includes/codigo.html' with de=conta %}
+{% if rbac.accounts_politica_acesso %}<a class="small" href="{% url 'accounts:politica_acesso' %}">Segurança do acesso (todas as lojas)</a>{% endif %}
+</div></div>
+{% endblock %}

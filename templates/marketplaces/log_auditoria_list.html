@@ -61,7 +61,7 @@
                     <span class="input-group-text"><i class="bi bi-search"></i></span>
                     <input type="text" name="q" id="filtroBusca" value="{{ q }}"
                            class="form-control form-control-sm"
-                           placeholder="Buscar por detalhes, autor, usuário ou IP...">
+                           placeholder="Buscar por detalhes, autor, usuário ou IP..." maxlength="100">
                 </div>
             </div>
 
@@ -93,7 +93,7 @@
         <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
-                    <th style="min-width: 140px;">Data / Hora</th>
+                    <th class="e-min-width-140px">Data / Hora</th>
                     <th>Evento</th>
                     <th>Autor</th>
                     <th>Usuário Afetado</th>
@@ -107,6 +107,7 @@
                     <tr>
                         <td class="font-monospace small text-muted text-nowrap">
                             <i class="bi bi-clock me-1"></i>{{ log.criado_em|date:"d/m/Y H:i:s" }}
+                            {% include 'includes/codigo.html' with de=log %}
                         </td>
                         <td>
                             {% if 'RBAC' in log.evento or 'PERFIL' in log.evento %}

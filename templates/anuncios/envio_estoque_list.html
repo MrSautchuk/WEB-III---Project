@@ -1,0 +1,82 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends "base.html" %}
+
+{% block title %}Estoque a confirmar — Hub Marketplaces{% endblock %}
+{% block page_title %}Estoque a confirmar{% endblock %}
+{% block page_subtitle %}O canal ainda não aceitou o saldo novo após a venda e pode continuar vendendo.{% endblock %}
+
+{% block toolbar_actions %}
+    <a href="{% url 'anuncio_list' %}" class="btn btn-outline-secondary"><i class="bi bi-megaphone"></i> Anúncios</a>
+{% endblock %}
+
+{% block content %}
+<div class="card mb-4 shadow-sm">
+    <div class="card-body py-3">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-lg-5 col-md-6">
+                <label for="f-q" class="form-label small mb-1">SKU, produto ou anúncio</label>
+                <input type="search" id="f-q" name="q" value="{{ q }}" class="form-control" maxlength="100">
+            </div>
+            <div class="col-lg-3 col-md-3 col-6">
+                <label for="f-canal" class="form-label small mb-1">Canal</label>
+                <select id="f-canal" name="canal" class="form-select">
+                    <option value="">Todos</option>
+                    {% for valor, nome in canais %}<option value="{{ valor }}" {% if canal == valor %}selected{% endif %}>{{ nome }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-secondary"><i class="bi bi-funnel"></i> Filtrar</button>
+                {% if parametros %}<a href="{% url 'anuncio_envio_list' %}" class="btn btn-outline-secondary">Limpar</a>{% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Produto</th><th>Canal</th><th class="text-center">Saldo a publicar</th><th>Situação</th><th>O que fazer</th></tr>
+            </thead>
+            <tbody>
+                {% for e in envios %}
+                <tr>
+                    <td>
+                        <a href="{% url 'produto_detail' public_id=e.produto.public_id %}" class="fw-bold text-decoration-none">{{ e.produto.nome }}</a>
+                        <div><code class="small">{{ e.produto.sku }}</code> {% include 'includes/codigo.html' with de=e %}</div>
+                    </td>
+                    <td>{{ e.conta.get_canal_display }}<div class="small text-muted">{{ e.item_id_externo }} · {{ e.conta.apelido_conta }}{% if is_dev %} · {{ e.conta.loja.nome }}{% endif %}</div></td>
+                    <td class="text-center font-monospace {% if e.saldo == 0 %}text-danger fw-bold{% endif %}">{{ e.saldo }}</td>
+                    <td class="small">
+                        <strong>{{ e.get_situacao_display }}</strong> desde {{ e.pendente_desde|date:"d/m H:i" }}
+                        {% if e.ultimo_erro %}<div class="text-muted text-break">{{ e.ultimo_erro }}</div>{% endif %}
+                        {% if e.situacao == 'PENDENTE' %}<div class="text-muted">{{ e.tentativas }} tentativa{{ e.tentativas|pluralize }}; próxima a partir de {{ e.proxima_tentativa|date:"d/m H:i" }}</div>{% endif %}
+                    </td>
+                    <td>
+                        {% if e.situacao != 'CONFIRMADO' %}
+                        <form method="post" action="{% url 'anuncio_envio_resolver' public_id=e.public_id %}" class="d-flex flex-wrap gap-2">
+                            {% csrf_token %}
+                            <input type="hidden" name="versao" value="{{ e.versao }}">
+                            {% if e.situacao == 'PENDENTE' %}<button type="submit" name="acao" value="tentar" class="btn btn-sm btn-primary">Tentar agora</button>{% endif %}
+                            <button type="submit" name="acao" value="ajustei" class="btn btn-sm btn-outline-secondary">Já ajustei no canal</button>
+                        </form>
+                        {% else %}<span class="text-muted">Nada a fazer</span>{% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center py-4 text-muted">Nenhum saldo aguardando confirmação.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if is_paginated %}
+    <div class="card-footer d-flex justify-content-between align-items-center py-2">
+        <small class="text-muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</small>
+        <ul class="pagination pagination-sm mb-0">
+            {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?{% if parametros %}{{ parametros }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Anterior</a></li>{% endif %}
+            {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?{% if parametros %}{{ parametros }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Próxima</a></li>{% endif %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

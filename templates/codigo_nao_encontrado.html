@@ -1,0 +1,13 @@
+<!-- Os códigos foram gerados com auxilio de I.A. -->
+{% extends 'base.html' %}
+{% block title %}Código não encontrado — Hub{% endblock %}
+{% block page_title %}Buscar por código{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-6">
+<div class="card shadow-sm"><div class="card-body">
+    <div class="alert alert-secondary" role="alert"><i class="bi bi-search me-2"></i>Não encontrado.</div>
+    {% include 'includes/codigo_form.html' with campo='codigo-pagina' %}
+    <a href="{{ acao_url }}" class="btn btn-link px-0 mt-3">Voltar ao Início</a>
+</div></div>
+</div></div>
+{% endblock %}
