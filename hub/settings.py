@@ -67,7 +67,10 @@ DEBUG = env.bool('DEBUG', default=False)
 MESSAGE_TAGS = {messages.ERROR: 'danger'}
 
 # Contrato neutro de Tenancy (Doc ① §10.6 e Anexo A.5)
-TENANCY_MODE = env('TENANCY_MODE', default='single')
+# 'row': um banco só, com cada registro ligado à sua loja. O código só atende este modo (check core.E010)
+TENANCY_MODE = env('TENANCY_MODE', default='row')
+# ADR que registra a decisão, em idd_v3.4/projeto/design/
+TENANCY_ADR = 'ADR-003'
 
 # Lê LOGIN_DEBUG do .env estritamente condicionado a DEBUG=True (US #16 / CWE-200)
 LOGIN_DEBUG = env.bool('LOGIN_DEBUG', default=False) and DEBUG

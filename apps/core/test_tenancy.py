@@ -5,11 +5,12 @@ POR QUE FAZ: Garante que a resolução do tenant funcione com segurança nos mod
 """
 
 from apps.core.testes_apoio import entrar
+from django.conf import settings
 from django.test import TestCase, RequestFactory, override_settings
 from django.contrib.auth.models import User
 from django.contrib.auth.models import AnonymousUser
 
-from apps.core.tenancy import get_tenant, get_tenant_mode
+from apps.core.tenancy import checar_modo_de_tenancy, get_tenant, get_tenant_mode
 from apps.tenancy.models import Loja, PerfilUsuario, PapelUsuarioEnum
 
 
@@ -43,17 +44,30 @@ class TenancyContratoNeutroTests(TestCase):
             papel=PapelUsuarioEnum.ADMIN
         )
 
-    @override_settings(TENANCY_MODE='single')
-    def test_modo_single_retorna_tenant_fixo_default(self):
-        """Em modo 'single', devolve sempre o mesmo tenant fixo independentemente do usuário (Doc ① §10.6)."""
-        request = self.factory.get('/')
-        request.user = self.user_beta
+    def test_quem_nao_tem_loja_nao_recebe_a_primeira(self):
+        """DEV, ADMIN sem loja, conta sem perfil e visitante: nenhuma loja, em vez da primeira do banco."""
+        dev = User.objects.create_user('dev_sem_loja')
+        PerfilUsuario.objects.create(usuario=dev, papel=PapelUsuarioEnum.DEV)
+        admin = User.objects.create_user('admin_sem_loja')
+        PerfilUsuario.objects.create(usuario=admin, papel=PapelUsuarioEnum.ADMIN)
+        for user in (dev, admin, User.objects.create_user('sem_perfil'), AnonymousUser()):
+            with self.subTest(user=str(user)):
+                request = self.factory.get('/')
+                request.user = user
+                self.assertIsNone(get_tenant(request))
+        self.assertIsNone(get_tenant())
 
-        tenant_resolvido = get_tenant(request)
-        # Deve retornar a loja default (alpha)
-        self.assertEqual(tenant_resolvido, self.loja_alpha)
+    def test_modo_declarado_e_o_unico_aceito(self):
+        """O sistema é multi-loja no mesmo banco: outro modo, ou a falta do ADR, impede a inicialização."""
+        self.assertEqual(get_tenant_mode(), 'row')
+        self.assertEqual(checar_modo_de_tenancy(None), [])
+        with override_settings(TENANCY_MODE='single'):
+            self.assertEqual([e.id for e in checar_modo_de_tenancy(None)], ['core.E010'])
+        with override_settings(TENANCY_ADR=''):
+            self.assertEqual([e.id for e in checar_modo_de_tenancy(None)], ['core.E011'])
+        pasta = settings.BASE_DIR / 'idd_v3.4' / 'projeto' / 'design'
+        self.assertEqual(len(list(pasta.glob(f'{settings.TENANCY_ADR.lower()}-*.md'))), 1)
 
-    @override_settings(TENANCY_MODE='row')
     def test_modo_row_resolve_tenant_pelo_perfil_do_usuario(self):
         """Em modo 'row', resolve o tenant pelo vínculo request.user.perfil.loja."""
         # Requisição do usuário Alpha

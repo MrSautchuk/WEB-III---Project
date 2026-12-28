@@ -22,7 +22,6 @@ from django.conf import settings
 from .models import ConfigTema, ConfigSite
 from .forms import TemaForm
 from .utils_tema import dados_da_escolha
-from apps.core.tenancy import get_tenant
 from apps.tenancy.permissions import usuario_is_dev
 from apps.accounts.rbac import RBACFuncionalidadeRequiredMixin, FUNC_SITE_TEMA_EDITAR
 from apps.accounts.servicos import auditar

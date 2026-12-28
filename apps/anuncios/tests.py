@@ -1416,7 +1416,11 @@ class AnuncioCriacaoManualEComposicaoTestCase(TestCase):
         # Valida a presença do SKU do produto legítimo no HTML
         self.assertContains(resp, "PROD-A")
         # Confirma que o SKU de produto de outra loja não é renderizado
-        self.assertNotContains(resp, "PROD-OUTRA-LOJA")
+        # O sino do DEV mostra avisos de todas as lojas: confere a página inteira, menos ele
+        antes, _, resto = resp.content.decode().partition('id="fokusNotifList"')
+        _, marca, depois = resto.partition('<!-- Perfil no Topo -->')
+        self.assertTrue(marca)
+        self.assertNotIn(self.produto_loja_b.sku, antes + depois)
 
         # 2. POST com produto da Loja B pelo DEV deve ser rejeitado
         # Tenta injetar manualmente o produto da Loja B na composição

@@ -7,7 +7,6 @@ RESILIÊNCIA: NUNCA levanta exceção. Em qualquer falha, retorna transparenteme
 
 from typing import Dict, Any, List
 from django.urls import reverse
-from apps.core.tenancy import get_tenant
 from apps.tenancy.permissions import usuario_is_dev
 from .utils_tema import EIXOS, NOMES
 from apps.accounts.rbac import (
@@ -72,12 +71,29 @@ def _avisos_de_falta(tenant) -> List[Dict[str, Any]]:
     return avisos
 
 
+def _avisos_de_todas_as_lojas() -> List[Dict[str, Any]]:
+    """Avisos de falta para o DEV sem loja, com o nome da loja em cada um. Só percorre lojas com algo pendente."""
+    from apps.anuncios.envio_estoque import SEM_CONFIRMACAO
+    from apps.anuncios.models import EnvioEstoque
+    from apps.catalogo.models import Produto
+    from apps.pedidos.models import PedidoVenda
+    from apps.tenancy.models import Loja
+    com_pendencia = {
+        *PedidoVenda.objects.filter(status='RETIDO').values_list('loja', flat=True),
+        *EnvioEstoque.objects.filter(SEM_CONFIRMACAO).values_list('conta__loja', flat=True),
+        *Produto.objects.filter(virtual_devido__gt=0).values_list('loja', flat=True),
+    }
+    return [{**aviso, 'titulo': f"{loja.nome}: {aviso['titulo']}"}
+            for loja in Loja.objects.filter(pk__in=com_pendencia, ativo=True).order_by('nome') for aviso in _avisos_de_falta(loja)]
+
+
 def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
     """
     Gera a lista de notificações operacionais do sistema (conexão de marketplace,
     atualização de preço, cadastro de loja e sincronização de estoque).
+    Sem loja, só o DEV recebe avisos: os de todas as lojas, cada um com o nome da sua.
     """
-    if not user or not user.is_authenticated:
+    if not user or not user.is_authenticated or not (tenant or usuario_is_dev(user)):
         return []
 
     notificacoes = []
@@ -96,7 +112,7 @@ def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
             canal_nome = conta.get_canal_display() if hasattr(conta, 'get_canal_display') else conta.canal
             notificacoes.append({
                 'titulo': f"Conectado com sucesso no {canal_nome}",
-                'descricao': f"Conta '{conta.apelido_conta}' vinculada e pronta para sincronizar.",
+                'descricao': f"{'Conta' if tenant else conta.loja.nome + ': conta'} '{conta.apelido_conta}' vinculada e pronta para sincronizar.",
                 'tempo': 'Agora mesmo',
                 'icone': 'bi-plug-fill',
                 'cor': 'success',
@@ -113,7 +129,7 @@ def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
             })
 
         # 2. Notificação de preço atualizado
-        qs_prod = Produto.objects.filter(preco__isnull=False).order_by('-id')
+        qs_prod = Produto.objects.select_related('loja').filter(preco__isnull=False).order_by('-id')
         if tenant:
             qs_prod = qs_prod.filter(loja=tenant)
         prod = qs_prod.first()
@@ -121,7 +137,7 @@ def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
             preco_fmt = f"R$ {prod.preco:.2f}".replace('.', ',')
             notificacoes.append({
                 'titulo': "Preço atualizado no catálogo",
-                'descricao': f"{prod.nome} atualizado para {preco_fmt} (SKU: {prod.sku}).",
+                'descricao': f"{'' if tenant else prod.loja.nome + ': '}{prod.nome} atualizado para {preco_fmt} (SKU: {prod.sku}).",
                 'tempo': 'Há 12 min',
                 'icone': 'bi-tag-fill',
                 'cor': 'info',
@@ -197,7 +213,7 @@ def _construir_notificacoes_sistema(user, tenant=None) -> List[Dict[str, Any]]:
         reverse('anuncio_envio_list'): 'marketplaces.sincronizar_manual',
         reverse('estoque_virtual_list'): 'catalogo.estoque_virtual',
     }
-    notificacoes = _avisos_de_falta(tenant) + notificacoes
+    notificacoes = (_avisos_de_falta(tenant) if tenant else _avisos_de_todas_as_lojas()) + notificacoes
     return [n for n in notificacoes if pode.get(exigida.get(n['url'].split('?')[0]), True)]
 
 
@@ -336,9 +352,7 @@ def tema(request) -> Dict[str, Any]:
         config_tema = ConfigTema.get_tema_ativo(loja)
         user = getattr(request, 'user', None)
         menus = _construir_menus_rbac(user)
-        # get_tenant devolve a primeira loja a quem não tem uma: só o DEV pode ver os avisos dela
-        loja_dos_avisos = loja or (get_tenant(request) if usuario_is_dev(user) else None)
-        notificacoes = _construir_notificacoes_sistema(user, tenant=loja_dos_avisos) if loja_dos_avisos else []
+        notificacoes = _construir_notificacoes_sistema(user, tenant=loja)
 
         iluminacao = request.session.get('hub_iluminacao') if hasattr(request, 'session') else None
         iluminacao = iluminacao or getattr(request, 'COOKIES', {}).get('hub_iluminacao')

@@ -9,6 +9,7 @@ MULTI-TENANCY: FK opcional para Loja; nulo indica configuração global padrão 
 import hashlib
 from django.db import models
 from django.core.exceptions import ValidationError
+from apps.core.tenancy import get_tenant
 from apps.core.codigos import LNLNModel, restricao_lnln
 from apps.tenancy.models import Loja
 from . import temas
@@ -162,9 +163,8 @@ class ConfigTema(LNLNModel):
 
     @staticmethod
     def loja_do_usuario(request):
-        """Loja do perfil da pessoa. Não usa get_tenant: ele devolve a primeira loja a quem não tem uma."""
-        perfil = getattr(getattr(request, 'user', None), 'perfil', None)
-        return getattr(perfil, 'loja', None)
+        """Loja do perfil da pessoa, ou None: quem não tem loja usa o tema geral."""
+        return get_tenant(request)
 
     @classmethod
     def get_tema_ativo(cls, loja=None):

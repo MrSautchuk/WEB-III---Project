@@ -4,9 +4,8 @@
 O módulo `core` centraliza utilitários transversais, serviços de integridade criptográfica, contrato neutro de resolução de tenancy (`get_tenant`), testes de carga/concorrência e classes base reutilizáveis por todo o ecossistema Django.
 
 ## 2. Modelos e Escopo de Tenancy
-- **Contrato Neutro de Tenancy:** Implementado em `apps/core/tenancy.py` via `get_tenant(request)`. Opera em conformidade com a configuração `TENANCY_MODE = env('TENANCY_MODE', default='single')`.
-  - Modo `single`: devolve o tenant padrão (primeira loja ativa).
-  - Modo `row`: resolve o tenant através do perfil do usuário autenticado (`request.user.perfil.loja`) ou contexto de sessão.
+- **Tenancy:** `get_tenant(request)`, em `apps/core/tenancy.py`, devolve a loja do perfil da pessoa, ou `None` para quem não tem loja.
+  - Modo `row` (`TENANCY_MODE`, ADR-003): um banco só, com cada registro ligado à sua loja. Outro modo impede a inicialização.
 - **Campos Criptografados:** `EncryptedTextField` em `apps/core/security.py`, utilizando criptografia simétrica Fernet (AES-128-CBC + HMAC-SHA256) em repouso.
 
 ## 3. Dependências

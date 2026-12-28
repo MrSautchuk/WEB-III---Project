@@ -303,6 +303,18 @@ class AparenciaTests(TestCase):
         entrar(self.client, self._pessoa('admin_sem_loja', 'ADMIN', None))
         self.assertEqual(self.client.get(self.url).context['notificacoes_sistema'], [])
 
+    def test_dev_sem_loja_ve_os_avisos_de_todas_com_o_nome(self):
+        for loja in (self.a, self.b):
+            categoria = Categoria.objects.create(loja=loja, nome='Geral', slug='geral')
+            Produto.objects.create(loja=loja, categoria=categoria, sku='SKU-1', nome='Produto', preco=10, virtual_devido=2, virtual_ativo=True)
+            loja.modulos.update_or_create(modulo='estoque_virtual', defaults={'ativo': True})
+        entrar(self.client, self._pessoa('dev_geral', 'DEV', None))
+        titulos = [n['titulo'] for n in self.client.get('/').context['notificacoes_sistema'] if 'virtual negativo' in n['titulo']]
+        self.assertEqual(titulos, [f'{loja.nome}: 1 SKU(s) com estoque virtual negativo' for loja in (self.a, self.b)])
+        entrar(self.client, self._pessoa('admin_a2', 'ADMIN', self.a))          # quem tem loja vê só a sua, sem o prefixo
+        titulos = [n['titulo'] for n in self.client.get('/').context['notificacoes_sistema'] if 'virtual negativo' in n['titulo']]
+        self.assertEqual(titulos, ['1 SKU(s) com estoque virtual negativo'])
+
     def test_claro_e_escuro_valem_so_para_a_pessoa(self):
         url = reverse('site:iluminacao')
         r = self.client.post(url, {'iluminacao': 'light'})

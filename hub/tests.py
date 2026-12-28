@@ -32,7 +32,7 @@ class HubConfiguracoesERotasTestCase(TestCase):
         self.assertTrue(bool(settings.SECRET_KEY))
         self.assertTrue(hasattr(settings, 'LOGIN_DEBUG'))
         self.assertTrue(hasattr(settings, 'TENANCY_MODE'))
-        self.assertIn(settings.TENANCY_MODE, ['single', 'row'])
+        self.assertEqual(settings.TENANCY_MODE, 'row')
 
     def test_resolucao_rotas_principais_sem_travar(self):
         """Valida se as URLs mestres da aplicação resolvem corretamente."""

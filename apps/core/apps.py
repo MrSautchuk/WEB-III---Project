@@ -17,4 +17,4 @@ class CoreConfig(AppConfig):
 
     # Registra os sinais do limite de login e o check de proxies
     def ready(self):
-        from . import ratelimit, rede  # noqa: F401
+        from . import ratelimit, rede, tenancy  # noqa: F401
