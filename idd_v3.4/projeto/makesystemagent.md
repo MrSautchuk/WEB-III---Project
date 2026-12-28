@@ -57,12 +57,12 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #025 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #026 |
 | Fase | Adoção do padrão v3.4 **concluída** em 27/12/2026 (#023); itens de publicação adiados |
-| Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
-| Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
+| Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `bdc0e04`, com o v3.4 mesclado nos três repositórios |
+| Branch atual / PR aberto | `branch/correcoes-revisao` / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 465 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 467 aprovados, com e sem `.env`. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Pendente de endereço público; cabeçalhos conferidos localmente com gunicorn (#019) |
 | Decisões pendentes do responsável | Seções 3 e 4 do ADR 014, a cargo da equipe; só na publicação: provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
 | Próximo passo recomendado | Receber o cancelamento feito no marketplace e devolver as unidades (RN-05) |
@@ -74,7 +74,7 @@
 | :-: | :--- | :--- |
 | Sprints 1 a 3 | Ver o `project_spec.md` §1.8 | Ver o `README.md` |
 | Padrão v3.4 | Documentação | Concluída, em revisão |
-| Padrão v3.4 | Código (§4) | Em andamento; ver o registro |
+| Padrão v3.4 | Código (§4) | Concluída em 27/12/2026 (#023); itens de publicação adiados |
 
 ### 2.2. Onde está o quê
 
@@ -256,6 +256,15 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #026 — Correções da revisão após o merge
+
+- **Endereços aceitos:** sem `ALLOWED_HOSTS` no `.env`, o sistema aceita só a própria máquina. O endereço de túnel saiu do código; quem usa ngrok o declara no `.env`.
+- **Simulação de canais:** sem `SIMULAR_ROTAS_MOCK`, fica desligada. O `.env.example` continua ligando no desenvolvimento. Ela só alcança conta fictícia ou token de teste.
+- **Quem é barrado pela sessão (401, 403 ou 302):** a resposta não fica em cache e leva os cabeçalhos de segurança. Os middlewares de cabeçalho vêm agora antes dos que respondem sozinhos.
+- **Limpeza:** saiu de `apps/financeiro/views.py` a leitura antiga de lista de IPs.
+- **Testes:** dois novos, que falham no código anterior. Os que dependiam do ngrok e da simulação agora declaram isso. Suíte completa, 467 aprovados, com e sem `.env`, **sem liberar endereço por fora**.
+- **Commit:** `f08b051`.
 
 ### [2026-12-27] #025 — Testes que dependiam do .env local
 
@@ -448,7 +457,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
   - navegação sem recarga (`app.js`) só executa script marcado com o nonce da resposta;
   - páginas com login não ficam em cache; sair limpa os dados do site no navegador.
 - **API:** CORS fechado por padrão e nunca aberto pelo `DEBUG`; Swagger, Redoc e schema só com login e em versão exata; JWT desligado, porque nenhuma rota emite token. O pacote `djangorestframework-simplejwt` ficou sem uso; retirá-lo depende do responsável.
-- **Configuração:** `ADMIN_URL`, `CORS_ALLOWED_ORIGINS` e `CSRF_TRUSTED_ORIGINS` no `.env`, todos opcionais. O endereço do ngrok saiu do código.
+- **Configuração:** `ADMIN_URL`, `CORS_ALLOWED_ORIGINS` e `CSRF_TRUSTED_ORIGINS` no `.env`, todos opcionais. O endereço do ngrok saiu do CORS e do CSRF; no `ALLOWED_HOSTS` e nos testes, só saiu na #026.
 - **Correção:** a entrada anterior tratava o login por token como existente. Ele nunca existiu, só estava configurado.
 - **Testes:** 298 aprovados, 10 deles novos (`apps/core/test_cabecalhos.py`); telas principais abertas no Chrome, sobre cópia do banco, sem bloqueio indevido. Pendente: HTTPS em servidor real e nota dos cabeçalhos.
 - **Commit:** `21e055a` (código).
