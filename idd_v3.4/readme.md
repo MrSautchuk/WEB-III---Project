@@ -11,11 +11,11 @@ Esta pasta reúne toda a documentação, separada do código. A versão está no
 
 ## Por onde começar
 
-1. [`padrao/agent_instructions_django.md`](padrao/agent_instructions_django.md): padrão global (Doc ①). As regras desta pasta estão na Seção 0.4.
-2. [`padrao/cabeçalho de segurança.md`](<padrao/cabeçalho de segurança.md>): cabeçalhos HTTP, CSP e CORS (Anexo ①-A).
-3. [`projeto/project_spec.md`](projeto/project_spec.md): o que este sistema faz (Doc ②).
-4. `projeto/regras_de_negocio.md`: requisitos e regras de negócio, criado em cada projeto.
-5. [`projeto/design/readme.md`](projeto/design/readme.md): índice das decisões (ADR).
-6. [`projeto/makesystemagent.md`](projeto/makesystemagent.md): registro de alterações e ponto de partida de cada sessão (Doc ④).
+1. [`projeto/makesystemagent.md`](projeto/makesystemagent.md): **primeira leitura de todo agente, sempre**. Ponto de partida da sessão e registro obrigatório de cada alteração (Doc ④).
+2. [`padrao/agent_instructions_django.md`](padrao/agent_instructions_django.md): padrão global (Doc ①). As regras desta pasta estão na Seção 0.4.
+3. [`padrao/cabeçalho de segurança.md`](<padrao/cabeçalho de segurança.md>): cabeçalhos HTTP, CSP e CORS (Anexo ①-A).
+4. [`projeto/project_spec.md`](projeto/project_spec.md): o que este sistema faz (Doc ②).
+5. `projeto/regras_de_negocio.md`: requisitos e regras de negócio, criado em cada projeto.
+6. [`projeto/design/readme.md`](projeto/design/readme.md): índice das decisões (ADR).
 
-Para consulta: [`padrao/dev_environment_guidelines.txt`](padrao/dev_environment_guidelines.txt) (ambiente, Doc ③), [`padrao/lnln/`](padrao/lnln/readme.md) (código que as pessoas leem) e [`padrao/temas/`](padrao/temas/) (referências visuais).
+Para consulta: [`padrao/dev_environment_guidelines.txt`](padrao/dev_environment_guidelines.txt) (ambiente, Doc ③), [`padrao/lnln/`](padrao/lnln/readme.md) (código que as pessoas leem), [`padrao/totp_2fa/`](padrao/totp_2fa/readme.md) (verificação em duas etapas, RFC 6238) e [`padrao/temas/`](padrao/temas/) (referências visuais).

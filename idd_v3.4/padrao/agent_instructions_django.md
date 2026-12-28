@@ -10,7 +10,7 @@
 | ①-A | `cabeçalho de segurança.md` | **Anexo normativo do Doc ①**: cabeçalhos de segurança HTTP, CSP com nonce e CORS (meta A+ no securityheaders.com). Mesma autoridade do Doc ①. |
 | ② | `project_spec.md` | **Mínimo geral do projeto/produto** — modelo a preencher; ponto de partida para as especificidades de cada aplicativo. |
 | ③ | `dev_environment_guidelines.txt` | Registro narrativo do ambiente (referência humana; não normativo). |
-| ④ | `makesystemagent.md` | **Registro consolidado de alterações por agentes** (regra RA-001) — fica em `projeto/`; ponto de partida de cada sessão de agente (Seção 7.8). |
+| ④ | `makesystemagent.md` | **Registro consolidado de alterações por agentes** (regra RA-001) — fica em `projeto/`; **primeira leitura de todo agente**, em toda sessão e em projeto novo (Seção 7.8). |
 | — | `projeto/design/` (`readme.md` + `modelo-adr.md`) | **Caderno de decisões (ADR)** — índice e modelo: o que se decidiu, o que foi ajustado e como foi programado (Seção 7.9). |
 
 ---
@@ -89,6 +89,7 @@ Permanecem em documentação específica de cada projeto ou ambiente:
 │   │   │   │   ├── dev_environment_guidelines.txt    ③ Referência narrativa de ambiente (não normativa)
 │   │   │   │   ├── modelo-agents.md                  Modelo do AGENTS.md da raiz
 │   │   │   │   ├── lnln/                             Especificação e motor do LNLN (§10.4)
+│   │   │   │   ├── totp_2fa/                         2FA própria: TOTP (RFC 6238) e QR code (§16.5)
 │   │   │   │   └── temas/                            Referências visuais dos temas
 │   │   │   └── projeto/                       <-- DOCUMENTAÇÃO DE PROJETO: só deste sistema
 │   │   │       ├── project_spec.md                   ② PRD + TRD mínimo do projeto/produto
@@ -1112,12 +1113,15 @@ As dependências marcadas como **Sempre** na Seção 22.2 já são decisão do e
 
 Todo projeto mantém em `projeto/` o `makesystemagent.md` (Doc ④), que nasce do modelo da pasta IDD (Seção 0.4).
 
-1. **Ao iniciar a sessão:** ler o §2 (Ponto de Partida Atual) e a entrada mais recente; conferir com o repositório (`git status`, `git log --oneline -5`, branch atual). Havendo divergência, **prevalece o repositório**, e a divergência vira uma entrada nova antes de qualquer outra alteração.
-2. **Ao terminar qualquer alteração** (código, documentação, configuração, dependências, migrações, estáticos, templates, testes): nova entrada no registro (modelo do próprio Doc ④) e §2 atualizado, **no mesmo commit/PR** da alteração.
-3. Passo não executado (commit, push, PR, merge, teste): registrar `N/A — motivo` ou `Pendente — motivo`.
-4. **O registro só cresce:** correção é uma entrada nova que cita a anterior.
-5. Nunca registrar segredos, senhas (inclusive temporárias), tokens, chaves, dados pessoais ou dados reais de cliente.
-6. O registro não substitui a Seção 7: commit, push, PR e merge continuam dependendo de pedido e de autorização humana.
+1. **É a primeira leitura do agente, antes deste documento, em toda sessão e também em projeto novo.** O `AGENTS.md` da raiz abre com essa ordem.
+2. **Projeto novo:** a entrada **#001** é a primeira alteração do agente, antes de criar app, configuração ou código. Começar sem ela é descumprimento da RA-001; se acontecer, o agente para, registra o que já fez e só então continua.
+3. **Ao iniciar a sessão:** ler o §2 (Ponto de Partida Atual) e a entrada mais recente; conferir com o repositório (`git status`, `git log --oneline -5`, branch atual). Havendo divergência, **prevalece o repositório**, e a divergência vira uma entrada nova antes de qualquer outra alteração.
+4. **Ao terminar qualquer alteração** (código, documentação, configuração, dependências, migrações, estáticos, templates, testes): nova entrada no registro (modelo do próprio Doc ④) e §2 atualizado, **no mesmo commit/PR** da alteração.
+5. **Alteração sem entrada não está concluída:** o agente confere o registro antes de dizer que terminou.
+6. Passo não executado (commit, push, PR, merge, teste): registrar `N/A — motivo` ou `Pendente — motivo`.
+7. **O registro só cresce:** correção é uma entrada nova que cita a anterior.
+8. Nunca registrar segredos, senhas (inclusive temporárias), tokens, chaves, dados pessoais ou dados reais de cliente.
+9. O registro não substitui a Seção 7: commit, push, PR e merge continuam dependendo de pedido e de autorização humana.
 
 ---
 
@@ -2840,7 +2844,7 @@ O Modo B sempre existe: é o caminho para contas sem e-mail, para produtos sem p
 6. **Trocar de dispositivo** (pelo titular): exige a senha atual e um código válido do dispositivo atual (ou um código de recuperação). O novo segredo só substitui o anterior depois de confirmado por um código. O titular **não** desativa a 2FA, porque ela é obrigatória para todos (item 2).
 7. **Revogar** (perda do dispositivo): ação de quem tem `accounts.redefinir_senha` (Seção 16.7, item 7). Apaga o segredo e os códigos, incrementa `sessao_versao`, audita e avisa o titular. O cadastro de um novo dispositivo é exigido no próximo login.
 8. **Sessão:** depois da verificação, `mfa_ok=True` na sessão do servidor. Enquanto `mfa_exigida()` for verdadeira, nenhuma rota protegida (nem o Admin) abre sem `mfa_ok`.
-9. **Implementação.** Padrão do ecossistema: módulo próprio `apps/accounts/totp.py`, **só biblioteca padrão** (`hmac`, `hashlib`, `base64`, `struct`, `secrets`), testado com os vetores do RFC 6238. Outra implementação **só por ADR** (Seção 7.9), e só se cumprir os itens 1 a 8, comprovado pelo teste 24 com a varredura do banco. O `django-two-factor-auth` (sobre o `django-otp`) **não é aceito como vem**: grava o segredo TOTP e os códigos de recuperação legíveis no banco (contraria os itens 3 e 5), seus templates carregam scripts de CDN (contraria o Anexo ①-A) e a versão 1.18 não declara suporte ao Django 6. O `allauth.mfa`, quando o projeto já usa o `django-allauth` no login, segue a mesma regra. O QR code PODE ser gerado com `segno` (Python puro, SVG entregue como `data:` em `<img>`, compatível com a CSP); a chave em texto é sempre exibida.
+9. **Implementação.** Padrão do ecossistema: módulo próprio `apps/accounts/totp.py`, **só biblioteca padrão** (`hmac`, `hashlib`, `base64`, `struct`, `secrets`), baseado na **RFC 6238** (TOTP) e testado com os vetores oficiais dela. Outra implementação **só por ADR** (Seção 7.9), e só se cumprir os itens 1 a 8, comprovado pelo teste 24 com a varredura do banco. O `django-two-factor-auth` (sobre o `django-otp`) **não é aceito como vem**: grava o segredo TOTP e os códigos de recuperação legíveis no banco (contraria os itens 3 e 5), seus templates carregam scripts de CDN (contraria o Anexo ①-A) e a versão 1.18 não declara suporte ao Django 6. O `allauth.mfa`, quando o projeto já usa o `django-allauth` no login, segue a mesma regra. O QR code também é **próprio**: `apps/accounts/qr.py` desenha o SVG no servidor, entregue como `data:` em `<img>`, compatível com a CSP. Biblioteca de terceiro para o TOTP ou para o QR (`pyotp`, `segno`, `qrcode`) só por ADR, e gerar o QR em serviço externo é proibido, porque entregaria o segredo. Copie os dois módulos e o teste de `padrao/totp_2fa/`, sem alterar; a chave em texto é sempre exibida.
 
 Implementação de referência da obrigatoriedade (item 2) e dos helpers de teste (teste 24 e demais testes com login):
 
@@ -4261,7 +4265,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | `django-ratelimit` | **Sempre** | Rate limit e lockout (Seção 19.2). `django-axes` ou implementação própria só por plano. |
 | `django-anymail` | **Sempre** | E-mails de conta e recuperação de senha do Modo A (Seção 16.9). Sem provedor configurado, o Modo A fica desabilitado. |
 | `redis` (cliente Python) | **Sempre** | Cache compartilhado do rate limit (`django.core.cache.backends.redis.RedisCache`, Seção 19.3). É só o cliente; o servidor é à parte (abaixo). |
-| `segno` | QR code da 2FA (PODE) | Python puro; SVG como `data:` (Seção 16.5). |
+| `pyotp`, `segno`, `qrcode` | 2FA | **Não usar**: TOTP e QR code são próprios, em `padrao/totp_2fa/` (Seção 16.5, item 9). Só por ADR. |
 | `django-two-factor-auth` + `django-otp` | 2FA | **Não aceito como vem** (Seção 16.5, item 9): segredo e códigos legíveis no banco, templates com CDN, sem suporte declarado ao Django 6. Só por ADR, com o teste 24 passando. |
 | `django-cors-headers` | API consumida por outra origem | Allowlist exata, só em `/api/` (Anexo ①-A §5). |
 | `django-allauth` | OAuth/login social | Seção 16.4. `allauth.mfa` só por ADR, com o teste 24 passando (Seção 16.5, item 9). |
@@ -4310,6 +4314,10 @@ Toda dependência nova segue a Seção 7.7. Recomenda-se verificar vulnerabilida
 
 ### 23.1. Projeto novo
 
+Antes de qualquer alteração:
+
+- [ ] `projeto/makesystemagent.md` lido primeiro e entrada **#001** registrada (Seção 7.8).
+
 Antes do primeiro commit:
 
 - [ ] Projeto localizado em `~/projetos/django/<nome_do_projeto>/`.
@@ -4333,7 +4341,7 @@ Antes do primeiro commit:
 - [ ] Git configurado com identidade `noreply`.
 - [ ] Dependências **Sempre** da Seção 22.2 instaladas (`django-environ`, `argon2-cffi`, `cryptography`, `django-ratelimit`, `django-anymail`, `redis`) e servidor Redis no ar (Seção 22.2).
 - [ ] Pasta IDD copiada de `~/projetos/django/` para a raiz do projeto, `AGENTS.md` criado a partir do `padrao/modelo-agents.md` e `IDD_DIR` no `settings.py` (Seção 0.4).
-- [ ] Em `projeto/`: `project_spec.md` (Doc ②) e `makesystemagent.md` (Doc ④) com os `<placeholders>` trocados, entrada #001 registrada e `regras_de_negocio.md` criado.
+- [ ] Em `projeto/`: `project_spec.md` (Doc ②) e `makesystemagent.md` (Doc ④) com os `<placeholders>` trocados, cada alteração feita até aqui registrada e `regras_de_negocio.md` criado.
 - [ ] Caderno `projeto/design/` com `readme.md` (índice) e `modelo-adr.md` (Seção 7.9).
 - [ ] `git status` revisado.
 - [ ] `git diff` revisado.
@@ -4583,6 +4591,8 @@ O documento `dev_environment_guidelines.txt` permanece como registro de análise
 
 Revisão de 27/12/2026, com base na decisão do responsável.
 
+- **`makesystemagent.md` é a primeira leitura do agente** (7.8 e 23.1), em toda sessão e em projeto novo; a entrada #001 vem antes de qualquer outra alteração.
+- **2FA sem biblioteca de terceiro** (16.5 e 22.2): módulo próprio em `padrao/totp_2fa/`, com o TOTP da RFC 6238 e o desenho do QR code; `segno`, `pyotp` e `qrcode` só por ADR.
 - **Temas** (Seções 11.5 a 11.12): quarta cor **Barras**, **tela de escolha com visualização ao vivo obrigatória** (`temas/exemplo-dinamico.html`), T10 com escolha de Fundos e Destaques e o restante calculado, 6 tons por modelo com Tom 3 como padrão, **Profissional passa a T01** (padrão) e Alegre a T05, T10 com paleta inicial própria (azul vivo, no Escuro), derivados com contraste medido e novas paletas de T01 a T09. Imagem única em `temas/temas.md` e cálculo em `temas/temas.py`.
 - **Dependências separadas por ambiente** (3.2): `requirements.txt` só com o que a produção usa; `requirements.dev.txt` com o que é exclusivo de desenvolvimento. `pip freeze > requirements.txt` fica restrito à criação do projeto.
 - **Decisão do usuário** (7.7): a cada ferramenta nova, o agente inspeciona, sugere o arquivo, pergunta e aguarda. Não inclui, remove nem move pacote por conta própria.
@@ -4637,7 +4647,7 @@ Revisão de 25 e 26/12/2026, com base na decisão do responsável.
 - **Páginas de erro no início do projeto** (Seção 20): kit 400/401/403/404/429/500, **destino configurável de cada erro** (`ERROS_DESTINO`, página ou rota interna, por público), *system check*, `LoginObrigatorioMiddleware` (nega por padrão) e implementação de referência.
 - **Cookies** (Seção 13.1): tokens e chaves sensíveis sempre `HttpOnly`; `CSRF_COOKIE_HTTPONLY = True`; prefixo `__Host-`; helper único para gravar cookie; inventário no Doc ②; teste em todo `Set-Cookie`.
 - **RBAC:** novas funcionalidades reservadas `accounts.redefinir_senha`, `accounts.politica_acesso` e `site.paginas_erro` (Seção 17.5).
-- Dependências **Sempre**: `cryptography`, `django-ratelimit` e `django-anymail`; novas opcionais `redis`, `segno`, `django-cors-headers` e alternativas de 2FA só por ADR (Seção 22.2).
+- Dependências **Sempre**: `cryptography`, `django-ratelimit` e `django-anymail`; novas opcionais `redis`, `django-cors-headers` e alternativas de 2FA só por ADR (Seção 22.2).
 - **Caderno de decisões (ADR)** em `docs/design/` (nova Seção 7.9). A seção "Alternativa Descartada" deixa de ser obrigatória. No lugar dela entra **"Implementação: o que foi ajustado e como foi programado"**, com ajustes, programação e comprovação. Cinco seções obrigatórias (Contexto, Decisão, Implementação, Consequência, Commit) e Histórico de Evolução quando houver revisão. Também: numeração única, índice com links relativos, gatilhos obrigatórios (`TENANCY_ADR`, `ENTRADA_LIMITES_ADR`) e teste do caderno. O Doc ② §13 passa a apontar para a pasta.
 - **Padrões de projeto: onde aplicar** (nova Seção 10.7), pelo método: problema → padrão (com "quando não usar" conferido) → peças → tripé de cada peça. Inclui a tabela de sinais dos 28 padrões (5 fundamentos e 23 GoF) com o lugar de cada um num projeto Django, a regra do nome certo (requisitos estruturais conferidos) e o teste que prova o ganho.
 - **Limites de entrada e de gravação** (Seção 15.4, reescrita):

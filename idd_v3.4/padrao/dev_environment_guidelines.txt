@@ -8,7 +8,7 @@ automatizados; serve apenas como referência narrativa para humanos.
 Versão deste documento: 3.4 (alinhada à versão 3.4 do agent_instructions_django.md)
 
 Posição no padrão de projeto (4 documentos + anexo + caderno de decisões):
-  Tudo fica na pasta IDD, com a versão no nome: padrao/ (①, ①-A, ③, lnln/ e temas/) e projeto/ (②, ④, regras de
+  Tudo fica na pasta IDD, com a versão no nome: padrao/ (①, ①-A, ③, lnln/, totp_2fa/ e temas/) e projeto/ (②, ④, regras de
   negócio e design/). Caminhos que começam com padrao/ ou projeto/ partem dela (Doc ① §0.4).
 
   ①   agent_instructions_django.md ...... padrão global normativo
@@ -208,7 +208,7 @@ pip install "django>=6.1.4" django-environ argon2-cffi cryptography django-ratel
 # django-ratelimit → rate limit e lockout (Doc ① §19.2)
 # django-anymail   → e-mails de conta e recuperação de senha por e-mail, Modo A (Doc ① §16.9)
 # redis            → cliente do servidor Redis instalado no Ubuntu; o pip NÃO instala o servidor (Doc ① §22.2)
-# As sete são dependências "Sempre" do ecossistema (§22.2). As demais (segno, django-allauth,
+# As sete são dependências "Sempre" do ecossistema (§22.2). As demais (django-allauth,
 # django-cors-headers, defusedxml etc.) só entram quando o projeto precisar, com justificativa (§7.7).
 
 ---
@@ -657,7 +657,7 @@ source .venv/bin/activate
                                ├── 📂 libs/lnln/ (Motor do LNLN, copiado sem alteração)
                                ├── 📄 AGENTS.md (Aponta para a pasta IDD)
                                ├── 📂 idd_vX.Y/ (Documentação, separada do código)
-                               │    ├── 📂 padrao/ (① ①-A ③, lnln/ e temas/: iguais em todo projeto)
+                               │    ├── 📂 padrao/ (① ①-A ③, lnln/, totp_2fa/ e temas/: iguais em todo projeto)
                                │    └── 📂 projeto/ (② ④, regras_de_negocio.md e design/: só deste sistema)
                                ├── 📂 meu_site/ (Pasta de configurações do seu código)
                                │    ├── 📄 settings.py (Lê o .env com django-environ; baseline de segurança)
