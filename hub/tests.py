@@ -6,6 +6,7 @@ POR QUE FAZ: Garante cobertura de QA para o entrypoint do sistema, verificando r
 PERMISSÕES: DEV, ADMIN, SUPERVISOR, USUARIO e anônimos (conforme a rota raiz).
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -62,6 +63,24 @@ class HubConfiguracoesERotasTestCase(TestCase):
         from hub.asgi import application as asgi_app
         self.assertIsNotNone(wsgi_app)
         self.assertIsNotNone(asgi_app)
+
+
+class PadroesSemEnvTestCase(SimpleTestCase):
+    """O que vale quando a variável é esquecida: o lado seguro."""
+
+    def test_sem_declarar_hosts_nem_simulacao(self):
+        codigo = ('import environ, json; environ.Env.read_env = lambda *a, **k: None; import hub.settings as s; '
+                  'print(json.dumps([s.ALLOWED_HOSTS, s.SIMULAR_ROTAS_MOCK, s.DEBUG]))')
+        ambiente = {k: v for k, v in os.environ.items() if k in ('PATH', 'HOME', 'LANG', 'SYSTEMROOT')}
+        ambiente |= {'SECRET_KEY': 'x' * 50, 'HMAC_KEY': 'h' * 40, 'PASSWORD_PEPPERS': 'v1=' + 'p' * 40,
+                     'FIELD_ENCRYPTION_KEY': 'A' * 43 + '=', 'LNLN_CHAVE': '0' * 64}
+        r = subprocess.run([sys.executable, '-c', codigo], cwd=settings.BASE_DIR, env=ambiente,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        hosts, simular, debug = json.loads(r.stdout.splitlines()[-1])
+        self.assertEqual(set(hosts), {'127.0.0.1', 'localhost', 'testserver'})
+        self.assertFalse(simular)
+        self.assertFalse(debug)
 
 
 class TravaDebugTestCase(SimpleTestCase):

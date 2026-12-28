@@ -254,6 +254,37 @@ class SessaoTests(ContaBase):
             PoliticaAcesso.objects.update(tempo_login_minutos=9000)
 
 
+class RespostaDeQuemFoiBarradoTests(ContaBase):
+    """Quem é barrado antes da view também recebe no-store e os cabeçalhos de segurança."""
+
+    def _marcar(self, **marcas):
+        agora = int(time.time())
+        self.client.force_login(self.pessoa)
+        s = self.client.session
+        s.update({'sessao_versao': conta_de(self.pessoa).sessao_versao, 'login_em': agora, 'ultima_atividade': agora,
+                  'mfa_ok': True, **marcas})
+        s.save()
+
+    def test_nao_fica_em_cache_e_leva_os_cabecalhos(self):
+        politica = {'tempo_login_minutos': 60, 'inatividade_minutos': 10}
+        casos = (('expirada', {'login_em': 1}, 401, 'sessao_expirada'),
+                 ('bloqueada', {'ultima_atividade': 1}, 401, 'sessao_bloqueada'),
+                 ('etapa', {'mfa_ok': False}, 403, 'etapa_pendente'))
+        with patch('apps.accounts.middleware.politica_vigente', return_value=politica), \
+                patch('apps.accounts.middleware.mfa_exigida', return_value=True):
+            for nome, marcas, status, erro in casos:
+                for url, esperado in (('/api/v1/qualquer/', status), ('/', 302)):
+                    with self.subTest(caso=nome, url=url):
+                        self._marcar(**marcas)
+                        r = self.client.get(url)
+                        self.assertEqual(r.status_code, esperado)
+                        if esperado != 302:
+                            self.assertEqual(r.json(), {'erro': erro})
+                        self.assertIn('no-store', r['Cache-Control'])
+                        for cabecalho in ('Permissions-Policy', 'Content-Security-Policy', 'X-Frame-Options'):
+                            self.assertIn(cabecalho, r)
+
+
 class SenhaTemporariaTests(ContaBase):
     def test_gera_mostra_uma_vez_e_exige_troca(self):
         entrar(self.client, self.admin)
