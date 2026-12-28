@@ -36,6 +36,9 @@ from django.utils.csp import CSP
 # Resolve o caminho absoluto do diretório-pai da pasta atual (hub), apontando para a raiz do repositório
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Pasta da documentação, com a versão do padrão no nome (Doc ① §0.4)
+IDD_DIR = BASE_DIR / 'idd_v3.4'
+
 # Adiciona o diretório apps ao sys.path para resolução transparente de módulos
 # Constrói o caminho completo até o diretório interno 'apps' a partir da raiz do projeto
 APPS_DIR = BASE_DIR / 'apps'

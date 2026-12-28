@@ -65,7 +65,7 @@ class TenancyContratoNeutroTests(TestCase):
             self.assertEqual([e.id for e in checar_modo_de_tenancy(None)], ['core.E010'])
         with override_settings(TENANCY_ADR=''):
             self.assertEqual([e.id for e in checar_modo_de_tenancy(None)], ['core.E011'])
-        pasta = settings.BASE_DIR / 'idd_v3.4' / 'projeto' / 'design'
+        pasta = settings.IDD_DIR / 'projeto' / 'design'
         self.assertEqual(len(list(pasta.glob(f'{settings.TENANCY_ADR.lower()}-*.md'))), 1)
 
     def test_modo_row_resolve_tenant_pelo_perfil_do_usuario(self):
