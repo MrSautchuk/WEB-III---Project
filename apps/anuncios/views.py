@@ -52,7 +52,7 @@ from apps.catalogo.models import Produto
 from apps.anuncios.models import Anuncio, AnuncioComposicao, HistoricoSincronizacaoAnuncio
 
 # Importa o serviço encarregado da ingestão e conciliação de anúncios remotos
-from apps.anuncios.services import AnuncioImportacaoService
+from apps.anuncios.services import AnuncioCicloService, AnuncioImportacaoService
 
 # Importa os formulários e o formset inline para validação da ficha técnica do anúncio
 from apps.anuncios.forms import AnuncioForm, AnuncioComposicaoInlineFormSet, AnuncioComposicaoForm
@@ -775,42 +775,9 @@ class AnuncioToggleIgnorarView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFun
             if not perfil or not perfil.loja or anuncio.conta.loja_id != perfil.loja_id:
                 raise Http404
 
-        # Guarda valores correntes para auditoria
-        from apps.anuncios.models import HistoricoSincronizacaoAnuncio
-        preco_ant = anuncio.preco_venda
-        cota_ant = anuncio.estoque_publicado
-        cota_atual = anuncio.calcular_cota_disponivel()
-
-        # Se o anúncio já estiver como CANCELADO, reativa a sincronização (ciclo de sincronização - ADR-011)
-        if anuncio.status_sincronizacao == 'CANCELADO':
-            # Se houver divergência entre o estoque anunciado e a cota atual, define como PENDENTE (detecção dinâmica de divergência - ADR-011)
-            if anuncio.estoque_publicado != cota_atual:
-                anuncio.status_sincronizacao = 'PENDENTE'
-            # Se os números forem idênticos, define diretamente como ENVIADO
-            else:
-                anuncio.status_sincronizacao = 'ENVIADO'
-            messages.success(request, f"Sincronização reativada para o anúncio [{anuncio.item_id_externo}] (Status: {anuncio.get_status_sincronizacao_display()}).")
-            motivo = "Reativação da sincronização pelo operador"
-        # Se o anúncio estiver ativo/pendente, altera para CANCELADO
-        else:
-            anuncio.status_sincronizacao = 'CANCELADO'
-            messages.info(request, f"O anúncio [{anuncio.item_id_externo}] foi marcado como CANCELADO para sincronizações.")
-            motivo = "Sincronização cancelada / descartada pelo operador"
-
-        # Salva o novo status da sincronização
-        anuncio.save(update_fields=['status_sincronizacao', 'atualizado_em'])
-
-        # Registra a decisão do operador no histórico do ciclo (auditoria com snapshots antes/depois - ADR-011)
-        HistoricoSincronizacaoAnuncio.objects.create(
-            anuncio=anuncio,
-            status_resultante=anuncio.status_sincronizacao,
-            preco_anterior=preco_ant,
-            preco_proposto=preco_ant,
-            estoque_anterior=cota_ant,
-            estoque_proposto=cota_atual,
-            usuario=request.user,
-            motivo=motivo
-        )
+        # A regra e o histórico ficam no service (ADR-015)
+        _, tipo, texto = AnuncioCicloService.alternar_status_ignorar(anuncio, request.user)
+        getattr(messages, tipo)(request, texto)
 
         # Redireciona para o referer ou para os detalhes do anúncio
         referer = request.META.get('HTTP_REFERER')
