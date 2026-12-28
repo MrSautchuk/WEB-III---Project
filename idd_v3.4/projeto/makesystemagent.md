@@ -57,7 +57,7 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #024 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #025 |
 | Fase | Adoção do padrão v3.4 **concluída** em 27/12/2026 (#023); itens de publicação adiados |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
@@ -256,6 +256,13 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #025 — Testes que dependiam do .env local
+
+- **Problema:** três testes abrem o sistema em outro processo e usavam as chaves do `.env` de quem os rodava. Na CI não há `.env`, e eles falhavam.
+- **Correção:** os testes declaram as próprias chaves, sem valor real. O sistema não mudou.
+- **Testes:** os arquivos afetados passaram em uma cópia sem `.env`, com as variáveis da CI.
+- **Commit:** `126037b`.
 
 ### [2026-12-27] #024 — ADR 015 implementado e fatos dos ADRs corrigidos
 
