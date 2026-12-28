@@ -57,12 +57,12 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #021 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #022 |
 | Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 456 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 461 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Pendente de endereço público; cabeçalhos conferidos localmente com gunicorn (#019) |
 | Decisões pendentes do responsável | Aprovar a proposta DT-06; provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
 | Próximo passo recomendado | Receber o cancelamento feito no marketplace e devolver as unidades (RN-05) |
@@ -149,7 +149,7 @@ Resumo do estado de cada ADR. O texto completo (contexto, decisão, implementaç
 | [ADR-021 (antigo 014b)](design/adr-021-governanca-codigo-e-conformidade-ia.md) | Conformidade Acadêmica e Governança de Código (Uso Nível 2 de IA) | Diretrizes FATEC / Autoria Híbrida | `7aa267f` | Em vigor |
 | [ADR-022 (antigo 015b)](design/adr-022-ergonomia-operacional-temas-e-grid.md) | Arquitetura de Apresentação, Temas Visuais e Ergonomia Operacional | Client-Side Storage / Grid Responsivo | `5dedfaa`, `2a6a90a`, `a4b7c89` | Em vigor |
 
-**Numeração (27/12/2026):** cada número tem um só arquivo. As versões anteriores de 007, 009 e 011 estão em `design/substituidos/`, e os antigos 013b, 014b e 015b são os ADRs 020, 021 e 022 (DT-01). O teste do caderno (Doc ① §7.9) ainda não foi ativado: exige `IDD_DIR` no `settings.py` e a seção "3. Implementação", que os ADRs desta equipe não têm (usam "3. Alternativa Descartada", exigida pela disciplina).
+**Numeração (27/12/2026):** cada número tem um só arquivo. As versões anteriores de 007, 009 e 011 estão em `design/substituidos/`, e os antigos 013b, 014b e 015b são os ADRs 020, 021 e 022 (DT-01). O teste do caderno está em `apps/core/test_caderno_design.py` (entrada #022).
 
 #### Conferência dos ADRs com os commits (27/12/2026)
 
@@ -224,7 +224,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | 11 | Fixture de segregação A1/A2/A3/B1/S, sentinelas de rotas, de autorização e do LNLN | Doc ① §17.7 | ☑ | #010, #015 |
 | 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | ☑ Quatro cores, 6 tons e tela Aparência (ADR 024) | #012 |
 | 13 | `TENANCY_MODE` declarado; ADR se não for `single`; **nível da matriz RBAC** declarado (de sistema, só o Desenvolvedor altera) | Doc ① §10.6, §17.6, §7.9 | ☑ `row`, ADR-003; matriz de sistema | #021 |
-| 14 | `projeto/design/` criado; teste do caderno passando | Doc ① §7.9 | ☐ | |
+| 14 | `projeto/design/` criado; teste do caderno passando | Doc ① §7.9 | ☑ `apps/core/test_caderno_design.py` | #022 |
 | 15 | Antes do primeiro deploy público: CSP imposta, e-mail real (ou Modo A desabilitado), **A+** registrado no §2 | Anexo ①-A §8 | ☐ | |
 | 16 | LNLN: motor em `libs/lnln/`, `LNLN_CHAVE` própria, `tipos.json` versionado, `core/codigos.py` e `core/busca_codigo.py` | Doc ① §10.4, §19.4, §21.1 | ☑ | #015 |
 
@@ -256,6 +256,16 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #022 — Teste automático do caderno de ADRs
+
+- **Pedido:** ativar o teste do caderno (Doc ① §7.9).
+- **O que confere** (`apps/core/test_caderno_design.py`): numeração única e sem falhas, nome do arquivo, número no título, seções obrigatórias, índice igual à pasta e existência de todo ADR citado no código.
+- **Adaptação deste projeto:** "Alternativa Descartada" é obrigatória, por exigência da disciplina, e "Implementação" é opcional. Aceita os títulos já usados pela equipe; nenhum ADR foi reescrito.
+- **Configuração:** `IDD_DIR`, no `settings.py`, aponta para `idd_v3.4`. Ao mudar a versão da pasta, mudar também ali.
+- **Pendente:** o ADR 015 (extrair um *service* de `AnuncioToggleIgnorarView`) está como "Planejado", e o código ainda não foi alterado.
+- **Testes:** suíte completa, 461 aprovados. Em uma cópia do caderno, seis erros provocados foram acusados.
+- **Commit:** `bf0c1c8`.
 
 ### [2026-12-27] #021 — Modo multi-tenant declarado e loja nunca suposta
 
