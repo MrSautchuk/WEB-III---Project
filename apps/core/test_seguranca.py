@@ -16,7 +16,8 @@ from apps.core.rede import ip_cliente
 from apps.core.testes_apoio import SEGREDO_TESTE, post_assinado, entrar
 from apps.marketplaces.connectors.mercadolivre import MercadoLivreConnector
 from apps.marketplaces.enums import CanalMarketplaceEnum
-from apps.marketplaces.models import ContaMarketplace
+from apps.marketplaces.models import ContaMarketplace, WebhookEventLog
+from apps.marketplaces.services import MercadoLivreWebhookService
 from apps.pedidos.models import PedidoVenda
 from apps.tenancy.enums import PapelUsuarioEnum
 from apps.tenancy.models import Loja, PerfilUsuario
@@ -83,13 +84,41 @@ class WebhookSemAssinaturaTestCase(BaseSeguranca):
     def test_recurso_adulterado_e_recusado(self):
         with patch.object(MercadoLivreConnector, 'obter_detalhes_pedido') as api:
             res = self.postar(reverse('mercadolivre_webhook'), {**self.FORJADO, 'resource': '/orders/../users/me'})
-            self.assertEqual(res.status_code, 400)
+            self.assertEqual(res.json(), MercadoLivreWebhookService.RECEBIDO)
             api.assert_not_called()
+            self.assertFalse(WebhookEventLog.objects.exists())
 
     def test_conta_simulada_recusa_aviso_anonimo(self):
         ContaMarketplace.objects.filter(pk=self.conta.pk).update(is_mock=True)
-        self.assertEqual(self.postar(reverse('mercadolivre_webhook'), self.FORJADO).status_code, 401)
+        for url in self.rotas_ml():
+            with self.subTest(url=url), patch.object(MercadoLivreConnector, 'obter_detalhes_pedido') as api:
+                self.assertEqual(self.postar(url, self.FORJADO).json(), MercadoLivreWebhookService.RECEBIDO)
+                api.assert_not_called()
         self.assertEqual(self.estoque(), 10)
+        self.assertFalse(PedidoVenda.objects.exists())
+        self.assertFalse(WebhookEventLog.objects.exists())
+
+    def test_aviso_anonimo_recebe_sempre_a_mesma_resposta(self):
+        PedidoVenda.objects.create(loja=self.loja, canal_origem=CanalMarketplaceEnum.MERCADOLIVRE, pedido_id_externo='900')
+        inativa = self.criar_conta(Loja.objects.create(nome='B', slug='loja-b', cnpj='22'),
+                                   CanalMarketplaceEnum.MERCADOLIVRE, 'ml-2', ativo=False)
+        casos = {'pedido existente': {}, 'pedido inexistente': {'resource': '/orders/901'},
+                 'vendedor inexistente': {'user_id': 'ninguem'}, 'conta inativa': {'user_id': inativa.seller_id_externo},
+                 'outro assunto': {'topic': 'items', 'resource': '/items/MLB1'},
+                 'recurso adulterado': {'resource': '/orders/../users/me'}}
+        for url in self.rotas_ml()[:4]:
+            for caso, muda in casos.items():
+                WebhookEventLog.objects.all().delete()
+                with self.subTest(url=url, caso=caso), patch.object(
+                        MercadoLivreConnector, 'obter_detalhes_pedido', return_value=(False, 'não existe', {})):
+                    res = self.postar(url, {**self.FORJADO, **muda})
+                    self.assertEqual((res.status_code, res.json()), (200, MercadoLivreWebhookService.RECEBIDO))
+                    if not caso.startswith('pedido'):
+                        self.assertFalse(WebhookEventLog.objects.exists())
+            for vendedor in ('ml-1', 'ninguem'):
+                with self.subTest(url=url, sem_recurso=vendedor):
+                    res = self.postar(url, {'topic': 'orders_v2', 'user_id': vendedor})
+                    self.assertEqual(res.status_code, 400)
 
     def test_shopee_e_magalu_sem_assinatura(self):
         self.criar_conta(self.loja, CanalMarketplaceEnum.SHOPEE, 'shp-1')
