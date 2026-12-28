@@ -9,6 +9,7 @@ from django.contrib.auth import logout
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.cache import add_never_cache_headers
 
 from .mfa import mfa_exigida
 from .models import politica_vigente
@@ -28,6 +29,13 @@ def _api(request) -> bool:
 
 def _livre(request, nomes) -> bool:
     return request.path.startswith(settings.STATIC_URL) or request.path in {reverse(n) for n in nomes}
+
+
+def _barrar(request, codigo, status, destino):
+    """Resposta de quem foi barrado: JSON na API, redirecionamento na tela. Nunca fica em cache."""
+    resposta = JsonResponse({'erro': codigo}, status=status) if _api(request) else redirect(destino)
+    add_never_cache_headers(resposta)       # aqui a sessão já pode ter saído, e o cabeçalho geral não a veria
+    return resposta
 
 
 class SessaoSeguraMiddleware:
@@ -50,17 +58,16 @@ class SessaoSeguraMiddleware:
         )
         if expirou:                                    # falha fechada: sessão sem marcas também expira
             logout(request)
-            if _api(request):
-                return JsonResponse({'erro': 'sessao_expirada'}, status=401)
-            messages.info(request, 'Sua senha temporária venceu. Peça uma nova redefinição.' if vencida
-                          else 'Sua sessão expirou. Entre novamente.')
-            return redirect(f"{reverse('login')}?{urlencode({'next': request.get_full_path()})}")
+            if not _api(request):
+                messages.info(request, 'Sua senha temporária venceu. Peça uma nova redefinição.' if vencida
+                              else 'Sua sessão expirou. Entre novamente.')
+            return _barrar(request, 'sessao_expirada', 401,
+                           f"{reverse('login')}?{urlencode({'next': request.get_full_path()})}")
         if inativa:                                    # bloqueada: só a senha retoma
             if _livre(request, LIVRES_RETOMAR):
                 return self.get_response(request)
-            if _api(request):
-                return JsonResponse({'erro': 'sessao_bloqueada'}, status=401)
-            return redirect(f"{reverse('accounts:retomar')}?{urlencode({'next': request.get_full_path()})}")
+            return _barrar(request, 'sessao_bloqueada', 401,
+                           f"{reverse('accounts:retomar')}?{urlencode({'next': request.get_full_path()})}")
         automatica = request.headers.get('X-Consulta-Automatica') == '1'
         if not automatica and agora - s.get('ultima_atividade', 0) >= GRANULARIDADE:
             s['ultima_atividade'] = agora
@@ -74,9 +81,7 @@ class SessaoSeguraMiddleware:
         if etapa is None and conta.deve_trocar_senha:
             etapa = ('accounts:senha_trocar', LIVRES_TROCA)
         if etapa and not _livre(request, etapa[1]):    # nega por padrão enquanto houver etapa pendente
-            if _api(request):
-                return JsonResponse({'erro': 'etapa_pendente'}, status=403)
-            return redirect(etapa[0])
+            return _barrar(request, 'etapa_pendente', 403, etapa[0])
         return self.get_response(request)
 
     def process_exception(self, request, excecao):

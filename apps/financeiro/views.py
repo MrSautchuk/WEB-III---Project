@@ -250,8 +250,6 @@ class TaxasLojaUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFunciona
         response = super().form_valid(form)
         # Registra auditoria da alteração
         ip_cliente = obter_ip_cliente(self.request)
-        if ip_cliente and ',' in ip_cliente:
-            ip_cliente = ip_cliente.split(',')[0].strip()
 
         LogAuditoria.objects.create(
             loja=self.object.loja,
@@ -361,8 +359,6 @@ class ParametroCanalCreateView(LoginRequiredMixin, ModuloRequeridoMixin, CreateV
     def form_valid(self, form):
         response = super().form_valid(form)
         ip_cliente = obter_ip_cliente(self.request)
-        if ip_cliente and ',' in ip_cliente:
-            ip_cliente = ip_cliente.split(',')[0].strip()
 
         LogAuditoria.objects.create(
             loja=self.object.loja,
@@ -421,8 +417,6 @@ class ParametroCanalUpdateView(LoginRequiredMixin, ModuloRequeridoMixin, UpdateV
     def form_valid(self, form):
         response = super().form_valid(form)
         ip_cliente = obter_ip_cliente(self.request)
-        if ip_cliente and ',' in ip_cliente:
-            ip_cliente = ip_cliente.split(',')[0].strip()
 
         LogAuditoria.objects.create(
             loja=self.object.loja,
