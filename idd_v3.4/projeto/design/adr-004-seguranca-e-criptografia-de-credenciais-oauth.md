@@ -16,7 +16,7 @@ Se esses dados sensíveis fossem gravados em formato legível (texto puro) no ba
 A equipe decidiu implementar **criptografia simétrica autenticada em repouso** utilizando o algoritmo **Fernet** (especificação da biblioteca `cryptography.fernet`), complementada por **identificadores efêmeros UUID v4 e assinatura HMAC**:
 1. **Criptografia Simétrica Fernet**: O Fernet emprega criptografia AES-128 em modo CBC com derivação de chave segura e autenticação HMAC-SHA256 para garantia de integridade e timestamping contra adulterações.
 2. **Encapsulamento nos Modelos e Serviços**: Os campos sensíveis do modelo `ContaMarketplace` (`access_token`, `refresh_token`, `client_secret`) são encriptados imediatamente antes da persistência no banco e descriptografados estritamente na memória volátil (`RAM`) no exato instante em que o conector precisa montar o cabeçalho HTTP `Authorization: Bearer <token>` para despachar requisições aos marketplaces (`apps.core.security` e `apps.marketplaces.security`).
-3. **Gestão Segura de Chaves via Variáveis de Ambiente**: A chave mestra de criptografia (`FERNET_KEY`) nunca é commitada no repositório Git; ela é injetada em tempo de execução através do arquivo `.env`.
+3. **Gestão Segura de Chaves via Variáveis de Ambiente**: A chave mestra de criptografia (`FIELD_ENCRYPTION_KEY`) nunca é commitada no repositório Git; ela é injetada em tempo de execução através do arquivo `.env`.
 4. **Webhooks Segmentados por UUID com Validação HMAC**: Cada conta gera um identificador `webhook_secret_uuid` único e valida assinaturas digitais HMAC nas requisições recebidas de webhooks, mitigando ataques de personificação e replay.
 
 ## 3. Alternativa Descartada
@@ -41,7 +41,7 @@ A equipe analisou e **rejeitou formalmente duas alternativas**:
 - **Integridade Garantida**: Qualquer modificação manual maliciosa no banco de dados corrompe a assinatura HMAC do Fernet, fazendo com que o sistema rejeite a credencial adulterada imediatamente.
 
 ### Custos e Limitações Assumidas:
-- **Dependência Crítica da Chave Mestra**: A perda da variável de ambiente `FERNET_KEY` torna os dados cifrados irrecuperáveis permanentemente, exigindo que os lojistas refaçam a autorização OAuth de suas contas.
+- **Dependência Crítica da Chave Mestra**: A perda da variável de ambiente `FIELD_ENCRYPTION_KEY` torna os dados cifrados irrecuperáveis permanentemente, exigindo que os lojistas refaçam a autorização OAuth de suas contas.
 - **Overhead Computacional**: Custo adicional de CPU para encriptar e decriptar tokens a cada operação de sincronização (mitigado pelo baixo volume de bytes de strings de token).
 
 ## 5. Commit

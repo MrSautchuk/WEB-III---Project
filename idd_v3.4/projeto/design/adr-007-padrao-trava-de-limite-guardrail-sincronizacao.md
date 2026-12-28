@@ -47,7 +47,7 @@ A equipe avaliou e **rejeitou duas abordagens alternativas**:
 - **Hash Principal**: `8284bc8` — `feat(anuncios): implementa Fase 2 de sincronizacao segura de estoque e preco com circuit breaker e signals` (Implementação dos limites, métodos de validação e acionamento da trava; a mensagem do commit preserva a nomenclatura original da época).
 - **Hash de Consumo na UI**: `e792dbb` — `fix(catalogo): refina sincronizacao com confirmacao modal, controle de pendencias e historico unificado`.
 - **Branch**: `fix-docs-adr-007-padrao-trava-de-limite-guardrail-sincronizacao`.
-- **Hash de Revisão Terminológica (pós-arguição do Marco 1)**: `<hash>` — `docs(adr-007): renomeia padrao do ADR 007 de Circuit Breaker para Trava de Limite (Guardrail) nos comentarios e documentacao`. *(preencher após o commit)*
+- **Hash de Revisão Terminológica (pós-arguição do Marco 1)**: `ef0e726` — `docs(adr-007): renomeia padrao do ADR 007 de Circuit Breaker para Trava de Limite (Guardrail) nos comentarios e documentacao`.
 
 ## 6. Histórico de Evolução
 

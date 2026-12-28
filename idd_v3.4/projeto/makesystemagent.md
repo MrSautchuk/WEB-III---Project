@@ -57,14 +57,14 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #022 |
-| Fase | Adoção do padrão v3.4: documentação feita, código a seguir |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #024 |
+| Fase | Adoção do padrão v3.4 **concluída** em 27/12/2026 (#023); itens de publicação adiados |
 | Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `7d35b3a` |
 | Branch atual / PR aberto | `branch/idd_v3.4-implementada` (até 27/12/2026, `chore/padrao-django-v3-4-e-lnln`) / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 461 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 465 aprovados, com o host do ngrok liberado. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Pendente de endereço público; cabeçalhos conferidos localmente com gunicorn (#019) |
-| Decisões pendentes do responsável | Aprovar a proposta DT-06; provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
+| Decisões pendentes do responsável | Seções 3 e 4 do ADR 014, a cargo da equipe; só na publicação: provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
 | Próximo passo recomendado | Receber o cancelamento feito no marketplace e devolver as unidades (RN-05) |
 | Recomendação opcional, fora do v3.4 | CI reprovar também por linter, auditoria de pacotes e cobertura; decidir com a equipe |
 
@@ -127,24 +127,24 @@ Resumo do estado de cada ADR. O texto completo (contexto, decisão, implementaç
 | [ADR-002](design/adr-002-validacao-regras-de-negocio.md) | Localização e Estratégia de Validação de Invariantes de Domínio no Model (Preço e Estoque Físico) | Model Validation (`clean`) vs @property vs Forms | `4a4bbda`, `c2ae6bf` | Em vigor |
 | [ADR-003](design/adr-003-isolamento-multi-tenant-e-rbac.md) | Arquitetura de Isolamento Multi-tenant e Controle de Acesso Baseado em Funções (RBAC Granular) | Multi-tenancy Lógico e Controle de Acesso | `f49ce26`, `c2ae6bf` | Em vigor |
 | [ADR-004](design/adr-004-seguranca-e-criptografia-de-credenciais-oauth.md) | Proteção Criptográfica de Tokens OAuth 2.0 e Segredos em Repouso | Criptografia Simétrica Fernet vs Hashing | `ec569dc`, `476a938` | Em vigor |
-| [ADR-005](design/adr-005-padrao-strategy-para-conectores-de-marketplaces.md) | Adoção do Padrão de Projeto Strategy e Factory para Conectores de Marketplaces | Strategy Pattern + Factory Method | `2ec1349`, `8284bc8` | Em vigor |
-| [ADR-006](design/adr-006-padrao-observer-signals-sincronizacao-estoque.md) | Padrão Comportamental Observer via Django Signals para Propagação Reativa de Estoque | Observer Pattern (Publish-Subscribe) | `06d7a33`, `8284bc8`, `fe29593` | Em vigor |
+| [ADR-005](design/adr-005-padrao-strategy-para-conectores-de-marketplaces.md) | Adoção do Padrão de Projeto Strategy e Factory para Conectores de Marketplaces | Strategy Pattern + Factory Method | `f3d40a3`, `2ec1349`, `8284bc8` | Em vigor |
+| [ADR-006](design/adr-006-padrao-observer-signals-sincronizacao-estoque.md) | Padrão Comportamental Observer via Django Signals para Propagação Reativa de Estoque | Observer Pattern (Publish-Subscribe) | `8284bc8`, `06d7a33`, `fe29593` | Em vigor |
 | [ADR-007 (trava de limite)](design/adr-007-padrao-trava-de-limite-guardrail-sincronizacao.md) | Padrão de Trava de Limite (*Guardrail*) na Sincronização de Preços e Prevenção de Zeramento em Lote | — | `8284bc8`, `e792dbb` | Em vigor |
 | [ADR-007 (circuit breaker)](design/substituidos/adr-007-padrao-circuit-breaker-resiliencia-api.md) | Padrão de Resiliência Circuit Breaker na Sincronização de Preços e Prevenção de Zeramento em Lote | Circuit Breaker Pattern | `8284bc8`, `e792dbb` | Substituído pela revisão (Trava de Limite) |
 | [ADR-008](design/adr-008-idempotencia-transacoes-atomicas-webhooks.md) | Idempotência Estrita, Transações Atômicas (Unit of Work) e Lock Pessimista na Ingestão de Webhooks de Vendas | Idempotency Key + Pessimistic Locking | `2ec1349`, `63d516f`, `60179f5`, `9faf0ac` | Em vigor |
 | [ADR-009 (N:M)](design/adr-009-tabela-n-m-anuncio-composicao-nao-composite-gof-recursivo.md) | Modelagem de Kits e Anúncios Comerciais: Relacionamento N:M com Entidade Associativa (Lista de Componentes de um Nível), e não Composite GoF Recursivo | — | `56d4a7f`, `259a925`, `acb7f7f`, `c5981a0` | Em vigor |
 | [ADR-009 (composite)](design/substituidos/adr-009-padrao-composite-anuncios-e-kits-produtos.md) | Padrão Estrutural Composite e Modelagem de Kits de Produtos vs. Anúncios Comerciais Desacoplados | Composite Pattern (Composições N:M) | `56d4a7f`, `259a925`, `acb7f7f`, `c5981a0` | Substituído pela revisão (N:M) |
-| [ADR-010](design/adr-010-motor-inteligencia-financeira-precificacao.md) | Motor de Inteligência Financeira e Simulação de Margens Desacoplado do Catálogo Físico | Domain Service / Separação de Custos | `c2ae6bf`, `86a17d2` | Em vigor |
+| [ADR-010](design/adr-010-motor-inteligencia-financeira-precificacao.md) | Motor de Inteligência Financeira e Simulação de Margens Desacoplado do Catálogo Físico | Domain Service / Separação de Custos | `86a17d2` | Em vigor |
 | [ADR-011 (estado derivado)](design/adr-011-padrao-estado-derivado-status-consolidado-anuncios.md) | Padrão de Estado Derivado (*Derived State*) com Agregação de Status para Ciclo de Vida e Sincronização Dinâmica de Anúncios | — | `34f5b3f`, `a7463b4`, `fe29593` | Em vigor |
 | [ADR-011 (state)](design/substituidos/adr-011-padrao-state-maquina-estados-ciclo-anuncios.md) | Padrão Comportamental State (Máquina de Estados) para Ciclo de Vida e Sincronização Dinâmica de Anúncios | State Pattern (Finite State Machine) | `34f5b3f`, `a7463b4`, `fe29593` | Substituído pela revisão (Estado Derivado) |
 | [ADR-012](design/adr-012-mocking-modo-hibrido-feature-flags.md) | Camada de Mocking, Modo Híbrido e Feature Flags para Simulação de Ambiente e Alternância OAuth | Feature Toggle Pattern / Mocking | `1baa5b9`, `bee4786`, `745f074` | Em vigor |
 | [ADR-013 (segurança)](design/adr-013-seguranca-defensiva-apresentacao-governanca.md) | Segurança Defensiva na Camada de Apresentação, Prevenção de Information Leakage e Governança de Código | Hardening Anti-Leakage / AI Governance | `d58cc2e`, `7aa267f`, `5dedfaa`, `2a6a90a`, `a4b7c89` | Em vigor |
-| [ADR-014 (ergonomia)](design/adr-014-ergonomia-operacional-e-acessibilidade.md) | Ergonomia Operacional e Acessibilidade | Design System Acessível (WCAG 2.1) | Não citado no ADR | Em vigor |
-| [ADR-015 (service)](design/adr-015-extrair-service-da-view-anuncio-toggle-ignorar.md) | Extrair um Service da view AnuncioToggleIgnorarView | Domain Service Pattern / Separação de Camadas | `5511bdd` | Planejado: o service ainda não existe |
-| [ADR-016](design/adr-016-nao-adocao-padrao-mvvm-django-mvt.md) | Decisão de Não Adoção do Padrão MVVM (Uso Nativo de Django MVT) | MVVM (Não aplicado — MVT/HTMX) | Não citado no ADR | Em vigor |
-| [ADR-017](design/adr-017-adocao-padrao-adapter-conectores-e-mongodb.md) | Formalização do Padrão Adapter nos Conectores Externos e MongoDB | Adapter Pattern (Semi-implantado) | Não citado no ADR | Em implantação |
-| [ADR-018](design/adr-018-adocao-padrao-facade-orquestracao-servicos.md) | Formalização do Padrão Facade sobre a Camada de Serviços | Facade Pattern (Semi-implantado) | Não citado no ADR | Em implantação |
-| [ADR-019](design/adr-019-nao-adocao-padrao-decorator-gof-python.md) | Decisão de Não Adoção do Padrão Decorator (GoF) e Delimitação em Python | Decorator GoF (Não aplicado — Python/Django) | Não citado no ADR | Em vigor |
+| [ADR-014 (ergonomia)](design/adr-014-ergonomia-operacional-e-acessibilidade.md) | Ergonomia Operacional e Acessibilidade | Design System Acessível (WCAG 2.1) | `5dedfaa`, `a4b7c89`, `2a6a90a` | Em vigor; faltam as seções 3 e 4 |
+| [ADR-015 (service)](design/adr-015-extrair-service-da-view-anuncio-toggle-ignorar.md) | Extrair um Service da view AnuncioToggleIgnorarView | Domain Service Pattern / Separação de Camadas | `5511bdd`, `1c0ff41` | Em vigor (#024) |
+| [ADR-016](design/adr-016-nao-adocao-padrao-mvvm-django-mvt.md) | Decisão de Não Adoção do Padrão MVVM (Uso Nativo de Django MVT) | MVVM (Não aplicado — MVT/HTMX) | `7d35b3a` | Em vigor |
+| [ADR-017](design/adr-017-adocao-padrao-adapter-conectores-e-mongodb.md) | Formalização do Padrão Adapter nos Conectores Externos e MongoDB | Adapter Pattern (Semi-implantado) | `7d35b3a` | Em implantação |
+| [ADR-018](design/adr-018-adocao-padrao-facade-orquestracao-servicos.md) | Formalização do Padrão Facade sobre a Camada de Serviços | Facade Pattern (Semi-implantado) | `7d35b3a` | Em implantação |
+| [ADR-019](design/adr-019-nao-adocao-padrao-decorator-gof-python.md) | Decisão de Não Adoção do Padrão Decorator (GoF) e Delimitação em Python | Decorator GoF (Não aplicado — Python/Django) | `7d35b3a` | Em vigor |
 | [ADR-020 (antigo 013b)](design/adr-020-blindagem-erros-camada-apresentacao.md) | Blindagem de Erros | Hardening Defensivo / Sanitização HTTP | `d58cc2e` | Em vigor |
 | [ADR-021 (antigo 014b)](design/adr-021-governanca-codigo-e-conformidade-ia.md) | Conformidade Acadêmica e Governança de Código (Uso Nível 2 de IA) | Diretrizes FATEC / Autoria Híbrida | `7aa267f` | Em vigor |
 | [ADR-022 (antigo 015b)](design/adr-022-ergonomia-operacional-temas-e-grid.md) | Arquitetura de Apresentação, Temas Visuais e Ergonomia Operacional | Client-Side Storage / Grid Responsivo | `5dedfaa`, `2a6a90a`, `a4b7c89` | Em vigor |
@@ -153,7 +153,7 @@ Resumo do estado de cada ADR. O texto completo (contexto, decisão, implementaç
 
 #### Conferência dos ADRs com os commits (27/12/2026)
 
-Comparados: os commits citados em cada ADR, o que eles alteraram e o código no `7d35b3a`. Todos os commits citados existem. O texto dos ADRs ainda **não foi corrigido** (DT-06, §3.4).
+Comparados: os commits citados em cada ADR, o que eles alteraram e o código no `7d35b3a`. Todos os commits citados existem. As divergências abaixo foram **corrigidas** na entrada #024 (DT-06), sem mudar nenhuma decisão. A tabela fica como histórico.
 
 | ADR | Divergência encontrada | Correção sugerida |
 | :--- | :--- | :--- |
@@ -190,7 +190,7 @@ Decisões menores, sem gatilho de ADR.
 
 ### 3.4. Decisões técnicas propostas pelo agente
 
-Propostas em 27/12/2026. **A DT-02 e a DT-03 estão no código; a DT-01 e a DT-05, na documentação. A DT-04 está no código (ADR-023). A DT-06 é só proposta.** Cada uma só passa a regra vigente depois de aprovada pelo responsável, codificada e testada. Até lá, vale a coluna "Situação no código" do `regras_de_negocio.md` (§8).
+Propostas em 27/12/2026. **A DT-02 e a DT-03 estão no código; a DT-01 e a DT-05, na documentação. A DT-04 está no código (ADR-023). A DT-06 está nos ADRs.** Cada uma só passa a regra vigente depois de aprovada pelo responsável, codificada e testada. Até lá, vale a coluna "Situação no código" do `regras_de_negocio.md` (§8).
 
 | ID | Decisão | Motivo | Falta fazer |
 | :-: | :--- | :--- | :--- |
@@ -199,7 +199,7 @@ Propostas em 27/12/2026. **A DT-02 e a DT-03 estão no código; a DT-01 e a DT-0
 | DT-03 | **Aprovada e implementada (entrada #002).** Produto sem preço fica com o campo **vazio** ("a definir"), nunca zero, e não pode ser ativado, publicado nem sincronizado | Zero era ambíguo: servia de valor e de "não definido" | Nada. Preço irrisório é tratado pela RN-10 |
 | DT-04 | **Aplicada (entrada #008).** Manter o usuário padrão do Django (`auth.User`). Os campos de conta (2FA, senha temporária) ficam em um modelo ligado a ele | Já há migrações aplicadas e usuários gravados; trocar agora obrigaria toda a equipe a refazer o banco | Nada: registrada no ADR-023 |
 | DT-05 | **Aplicada (entrada #005).** Numeração única de RF, RN e RNF no `regras_de_negocio.md`, que incorporou o `requisitos.md` | É a numeração citada no código | Atualizar os cartões do Taiga, se a equipe quiser |
-| DT-06 | **Divergências dos ADRs (§3.2):** corrigir só os fatos (hash, nome de variável, caminho), sem mudar a decisão | O ADR precisa apontar para o commit certo; a decisão é da equipe | Aplicar as correções da tabela |
+| DT-06 | **Aplicada (entrada #024).** Divergências dos ADRs (§3.2): corrigir só os fatos (hash, nome de variável, caminho), sem mudar a decisão | O ADR precisa apontar para o commit certo; a decisão é da equipe | Aplicar as correções da tabela |
 
 **Continua pendente, só o responsável decide:** os itens **[PREENCHER]** do `project_spec.md`.
 
@@ -225,7 +225,7 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 | 12 | Tema padrão, `/tema.css`, `base.html` como casca fina | Doc ① §11.5 | ☑ Quatro cores, 6 tons e tela Aparência (ADR 024) | #012 |
 | 13 | `TENANCY_MODE` declarado; ADR se não for `single`; **nível da matriz RBAC** declarado (de sistema, só o Desenvolvedor altera) | Doc ① §10.6, §17.6, §7.9 | ☑ `row`, ADR-003; matriz de sistema | #021 |
 | 14 | `projeto/design/` criado; teste do caderno passando | Doc ① §7.9 | ☑ `apps/core/test_caderno_design.py` | #022 |
-| 15 | Antes do primeiro deploy público: CSP imposta, e-mail real (ou Modo A desabilitado), **A+** registrado no §2 | Anexo ①-A §8 | ☐ | |
+| 15 | Antes do primeiro deploy público: CSP imposta, e-mail real (ou Modo A desabilitado), **A+** registrado no §2 | Anexo ①-A §8 | Adiado: não há publicação prevista | #023 |
 | 16 | LNLN: motor em `libs/lnln/`, `LNLN_CHAVE` própria, `tipos.json` versionado, `core/codigos.py` e `core/busca_codigo.py` | Doc ① §10.4, §19.4, §21.1 | ☑ | #015 |
 
 ---
@@ -256,6 +256,21 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-27] #024 — ADR 015 implementado e fatos dos ADRs corrigidos
+
+- **ADR 015:** a regra de cancelar e reativar a sincronização saiu da tela e foi para `AnuncioCicloService`, em `apps/anuncios/services.py`. O comportamento é o mesmo, e o status e o histórico agora são gravados juntos ou não são gravados.
+- **DT-06:** corrigidos nome de variável, caminhos e commits dos ADRs 004 a 007, 009 a 014 e 016 a 020, além do índice. Nenhuma decisão mudou. No ADR 014, os três commits foram aprovados pelo responsável.
+- **Pendente da equipe:** as seções "Alternativa Descartada" e "Consequência" do ADR 014 ainda têm só o texto de modelo.
+- **Testes:** suíte completa, 465 aprovados.
+- **Commit:** `1c0ff41` (código); os ADRs, no commit de documentação seguinte.
+
+### [2026-12-27] #023 — Adoção do padrão v3.4 concluída
+
+- **Decisão do responsável:** encerrar a adoção agora. O provedor de e-mail não será escolhido neste momento, e o sistema não será publicado só para medir a nota A+.
+- **Situação:** 15 dos 16 itens do checklist estão prontos. O item 15 fica adiado e volta a ser **obrigatório antes de qualquer publicação**.
+- **Até lá:** com `EMAIL_PROVEDOR=console`, nenhum e-mail é enviado. Quem esquecer a senha recebe uma senha temporária do responsável pela loja (Modo B).
+- **Commit:** só documentação, no mesmo commit da entrada #024.
 
 ### [2026-12-27] #022 — Teste automático do caderno de ADRs
 

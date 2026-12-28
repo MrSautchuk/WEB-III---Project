@@ -47,6 +47,6 @@ A equipe analisou e **rejeitou formalmente duas abordagens arquiteturais**:
 
 ## 5. Commit
 
-- **Hash Principal**: `06d7a33` — `feat(estoque): implementa broadcast multi-canal com clamping e politica de canal de origem (RF-08)`.
-- **Hash de Refinamento de Signals e Lote**: `8284bc8` — `feat(anuncios): implementa Fase 2 de sincronizacao segura de estoque e preco com circuit breaker e signals`.
+- **Hash da Propagação Inicial, ainda sem Signals**: `06d7a33` — `feat(estoque): implementa broadcast multi-canal com clamping e politica de canal de origem (RF-08)`.
+- **Hash Principal (criação de `apps/anuncios/signals.py`)**: `8284bc8` — `feat(anuncios): implementa Fase 2 de sincronizacao segura de estoque e preco com circuit breaker e signals`.
 - **Hash de Reabertura de Pendência**: `fe29593` — `fix(catalogo,anuncios): reabre pendencia de sync sob alteracao fisica, badge acumulativo e decisao estrita em lote`.

@@ -17,7 +17,7 @@ A equipe decidiu implementar uma arquitetura de **Simulação de Ambiente basead
 1. **Feature Flags de Simulação via `.env`**:
    - `SIMULAR_OAUTH_MERCADOLIVRE`: Quando ativado (`True`), o sistema redireciona o fluxo de autorização OAuth para um formulário de consentimento interno simulado, gerando tokens sintéticos válidos com criptografia Fernet sem disparar requisições para a internet.
    - `MELI_SIMULATION_MODE`: Ativa geradores de payloads sintéticos de anúncios e webhooks de pedidos para validação completa de ponta a ponta.
-2. **Conector Mock e Injeção de Dados de Homologação (`apps/core/mockar_dados.py`)**:
+2. **Conector Mock e Injeção de Dados de Homologação (`apps/mockar_dados/`)**:
    - Módulo isolado e restrito ao modo de desenvolvimento (`DEBUG=True`), responsável por semear o banco com categorias realistas, produtos mestres e lojas de demonstração para testes rápidos de interface e carga.
 3. **Modo Híbrido de Credenciais (`ContaMarketplace.modo_hibrido`)**:
    - Permite que uma mesma instância da aplicação gerencie contas reais conectadas à API do Mercado Livre e contas de homologação simuladas em paralelo, garantindo testes de concorrência sem custos operacionais.

@@ -16,7 +16,7 @@ A equipe adotou um conjunto de medidas de **Hardening Defensivo de Apresentaçã
 1. **Páginas Customizadas de Erro e Prevenção de Information Leakage (`templates/404.html` e `templates/500.html`)**:
    - Sob `DEBUG=False`, o sistema renderiza uma página de erro 404/500 customizada, visualmente limpa e integrada à identidade do Hub.
    - Nenhuma informação interna de rotas, nomes de classes, parâmetros de URL, exceções Python ou versões de dependências é exposta ao cliente HTTP.
-   - Foram implementados testes automatizados em `core/tests.py` assegurando que rotas inexistentes retornem estritamente status `404` sanitizado.
+   - Foram implementados testes automatizados em `apps/core/tests.py` assegurando que rotas inexistentes retornem estritamente status `404` sanitizado.
 
 2. **Governança de Código e Padrão Ético de IA (Cabeçalho Compulsorio)**:
    - Introdução padronizada do cabeçalho de conformidade acadêmica em todos os arquivos de código-fonte (`.py`) do projeto:

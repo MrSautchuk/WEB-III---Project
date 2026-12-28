@@ -134,10 +134,10 @@ A equipe avaliou e **rejeitou formalmente três alternativas de modelagem**. As 
 
 **Implementação (inalterada nesta revisão):**
 - **Hash de Publicação de Anúncios e RF-04**: `56d4a7f` — `feat(anuncios): implementa publicacao de anuncios em marketplaces (RF-04)`.
-- **Hash de Importação com Suporte a Kits**: `259a925` — `feat(anuncios): finaliza Fase 1 de importacao de anuncios Mercado Livre com suporte a kits e correcao no items/bulk`.
+- **Hash de Criação de `AnuncioComposicao` e Importação com Suporte a Kits**: `259a925` — `feat(anuncios): finaliza Fase 1 de importacao de anuncios Mercado Livre com suporte a kits e correcao no items/bulk`.
 - **Hash de Listagem Reversa de Composições**: `acb7f7f` — `fix(catalogo): corrige listagem de anuncios vinculados via composicao no detalhe do produto`.
 - **Hash de Blindagem de Deleção e Snapshots**: `c5981a0` — `fix(anuncios): blindagem de delecao incorreta de composicao, auditoria com snapshots e alerta de produto sem vinculo`.
 
 **Revisão documental (v2):**
 - **Branch**: `fix-docs-adr-009-tabela-n-m-nao-composite-gof-recursivo`.
-- **Hash da Revisão do ADR 009**: `<hash>` — `docs(adr-009): reclassifica composicao de anuncios como relacionamento N:M (BOM de um nivel), nao Composite GoF recursivo`. *(preencher após o commit)*
+- **Hash da Revisão do ADR 009**: `4ba4f38` — `docs(adr-009): reclassifica composicao de anuncios como relacionamento N:M (BOM de um nivel), nao Composite GoF recursivo`.

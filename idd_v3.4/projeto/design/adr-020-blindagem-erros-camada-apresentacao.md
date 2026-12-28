@@ -12,7 +12,7 @@
 
  **Adotar páginas de erro customizadas e blindadas (templates/404.html e templates/500.html)**:
   - Sob DEBUG=False, o sistema renderiza páginas de erro limpas e padronizadas, sem expor nenhuma rota, nome de classe, exceção ou dependência tecnológica.
-  - Foram implementados testes automatizados em core/tests.py para validar o comportamento e o status HTTP 404 sanitizado em rotas inexistentes.
+  - Foram implementados testes automatizados em apps/core/tests.py para validar o comportamento e o status HTTP 404 sanitizado em rotas inexistentes.
 
 ## 3. Alternativa Descartada
 

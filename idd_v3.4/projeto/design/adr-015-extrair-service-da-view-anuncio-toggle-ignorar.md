@@ -112,4 +112,14 @@ A equipe considerou e descartou formalmente duas alternativas:
 ---
 
 ## Status
-Planejado — a extração será feita na sprint. (Registrando a decisão de design.)
+Implementado em 27/12/2026. O contexto acima descreve o código anterior à extração.
+
+- **Service:** `AnuncioCicloService.alternar_status_ignorar`, em `apps/anuncios/services.py`, com o contrato previsto na decisão.
+- **Acréscimo:** o status e o histórico são gravados na mesma transação; se um falhar, nenhum fica gravado.
+- **View:** confere permissão e loja, chama o service, mostra a mensagem e redireciona.
+- **Testes:** `apps/anuncios/test_ciclo.py`.
+
+## Commit
+
+- **Hash de Registro da Decisão**: `5511bdd` — `docs(adr-014): documentar decisao de extracao de service da view AnuncioToggleIgnorarView`.
+- **Hash da Implementação**: `1c0ff41` — `refactor(anuncios): extrair a regra de cancelar e reativar a sincronizacao (ADR-015)`.

@@ -30,4 +30,6 @@ O padrão **MVVM cabe** em aplicações com estado complexo e reatividade bidire
 
 ## Commit
 
+- **Hash de Registro da Decisão**: `7d35b3a` — `docs(adr): adicionar ADRs 016 a 019 para MVVM, Adapter, Facade e Decorator`.
+
 Rastreável a partir do commit de consolidação do Caderno de Design (Sprint 3) na branch `main`.

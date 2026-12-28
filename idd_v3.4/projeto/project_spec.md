@@ -909,7 +909,7 @@ Dois modos (Doc ① §16.3): **A** por e-mail, quando houver e-mail e provedor; 
 | Item | Valor |
 | :--- | :--- |
 | Modo A (`ACCOUNTS_RECUPERACAO_EMAIL`) | Habilitado **[PADRÃO]**. Com `DEBUG=False` e sem provedor, a tela mostra as instruções do Modo B |
-| Provedor de e-mail (`EMAIL_PROVEDOR`, `django-anymail`) | **[PREENCHER]** (ex.: `brevo`, `mailgun`, `amazon_ses`; `console` em desenvolvimento) |
+| Provedor de e-mail (`EMAIL_PROVEDOR`, `django-anymail`) | `console`; escolha adiada para a publicação, por decisão de 27/12/2026 (ex.: `brevo`, `mailgun`, `amazon_ses`; `console` em desenvolvimento) |
 | Remetente (`DEFAULT_FROM_EMAIL`) | **[PREENCHER]** |
 | Domínio dos links (`SITE_DOMINIO`) | **[PREENCHER]** |
 | `PASSWORD_RESET_TIMEOUT` | 900 s (15 min) **[PADRÃO]** |

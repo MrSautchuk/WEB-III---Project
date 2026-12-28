@@ -29,4 +29,6 @@ Diversos fluxos críticos do Hub Central orquestram múltiplos subsistemas em se
 
 ## Commit
 
+- **Hash de Registro da Decisão**: `7d35b3a` — `docs(adr): adicionar ADRs 016 a 019 para MVVM, Adapter, Facade e Decorator`.
+
 Rastreável a partir do commit de consolidação do Caderno de Design e da refatoração planejada na Sprint 3 (`main`).

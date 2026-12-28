@@ -22,4 +22,6 @@
 
 ## 5. Commit
 
-#incluir commit
+- **Hash de Temas Visuais (Dark/Light/Sistema)**: `5dedfaa` — `feat(ui): adiciona suporte a 4 temas (padrao, claro, escuro e sistema) com persistencia local`.
+- **Hash de Remodelagem da Home em Grid e Navbar**: `a4b7c89` — `feat(ui): ordenar navbar sequencial pós-logs e reestruturar layout da home em grid 4x2`.
+- **Hash de Responsividade e Correção de Overflow**: `2a6a90a` — `fix(ui): ajusta responsividade da navbar e elimina overflow horizontal`.

@@ -53,4 +53,4 @@ A equipe avaliou e **rejeitou duas abordagens arquiteturais inferiores**:
 ## 5. Commit
 
 - **Hash Principal**: `86a17d2` — `feat(financial): implementa motor de inteligencia financeira e simulador de promocoes`.
-- **Hash de Atributos de Custo no Catálogo**: `apps/catalogo/models.py` integrado com campos `custo_aquisicao`, `custo_embalagem` e `modalidade_full` no commit `c2ae6bf`.
+- **Hash de Atributos de Custo no Catálogo**: `apps/catalogo/models.py` integrado com campos `custo_aquisicao`, `custo_embalagem` e `modalidade_full` no próprio commit `86a17d2`.

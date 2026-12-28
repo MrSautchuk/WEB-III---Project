@@ -61,7 +61,7 @@ A equipe analisou e **rejeitou duas abordagens arquiteturais inferiores**:
 - **Hash de Centralização Global e Histórico com SKU**: `a7463b4` — `fix(catalogo,anuncios): centraliza sincronizacao global, duplo historico com sku e correcao nos modais de estoque`.
 - **Hash de Badge Acumulativo e Reabertura de Pendência**: `fe29593` — `fix(catalogo,anuncios): reabre pendencia de sync sob alteracao fisica, badge acumulativo e decisao estrita em lote`.
 - **Branch**: `fix-docs-adr-011-padrao-estado-derivado-status-consolidado-anuncios`.
-- **Hash de Revisão Terminológica (pós-arguição do Marco 1)**: `<hash>` — `docs(adr-011): renomeia padrao do ADR 011 de State para Estado Derivado (Derived State) nos comentarios e documentacao`. *(preencher após o commit)*
+- **Hash de Revisão Terminológica (pós-arguição do Marco 1)**: `06fb0f7` — `docs(adr-011): renomeia padrao do ADR 011 de State para Estado Derivado (Derived State) nos comentarios e documentacao`.
 
 ## 6. Histórico de Evolução
 

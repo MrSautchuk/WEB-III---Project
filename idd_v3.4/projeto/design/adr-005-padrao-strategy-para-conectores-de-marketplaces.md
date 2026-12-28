@@ -76,5 +76,6 @@ A equipe analisou minuciosamente e **rejeitou duas abordagens arquiteturais infe
 
 ## 5. Commit
 
-- **Hash Principal**: `2ec1349` — `feat(meli): implementa strategy/adapter oauth, auto-refresh com lock pessimista, csrf state e validacao ativa` (Criação formal da classe base `BaseMarketplaceConnector`, implementações concretas e `factory.py`).
+- **Hash de Criação da Classe Base**: `f3d40a3` — `refactor(architecture): modulariza apps, adiciona modulo marketplaces expansivel e controle por tenant` (Criação de `BaseMarketplaceConnector` e dos conectores).
+- **Hash Principal**: `2ec1349` — `feat(meli): implementa strategy/adapter oauth, auto-refresh com lock pessimista, csrf state e validacao ativa` (Estratégia do Mercado Livre com OAuth, renovação de tokens e validação ativa).
 - **Hash de Consumo no Catálogo**: `8284bc8` — `feat(anuncios): implementa Fase 2 de sincronizacao segura de estoque e preco com circuit breaker e signals` (Consumo polimórfico das estratégias na sincronização em lote).
