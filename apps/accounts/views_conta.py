@@ -22,7 +22,7 @@ from apps.core.ratelimit import bloqueio_restante, limpar_falhas, registrar_falh
 from apps.core.rede import rede_cliente
 from apps.marketplaces.enums import EventoAuditoriaEnum
 
-from . import mfa, totp
+from . import mfa, qr, totp
 from .forms import (
     CodigoForm, ConfirmarIdentidadeForm, EntrarForm, PoliticaAcessoForm, RecuperarSenhaForm, TrocarSenhaForm,
 )
@@ -123,9 +123,10 @@ def mfa_cadastrar(request):
             return redirect('accounts:mfa_codigos')
         registrar_falha(request, 'mfa_cadastro', usuario, *LIMITE_2FA)
         form.add_error('codigo', 'Código incorreto. Confira o horário do celular e tente o próximo código.')
+    endereco = totp.uri(segredo, request.user.get_username(), EMISSOR)
     return _pagina(request, 'mfa_cadastrar', {
         'form': form, 'chave': ' '.join(segredo[i:i + 4] for i in range(0, len(segredo), 4)),
-        'uri': totp.uri(segredo, request.user.get_username(), EMISSOR),
+        'uri': endereco, 'qr': qr.data_uri(endereco),
     }, 400 if form.errors else 200)
 
 
