@@ -63,7 +63,7 @@ C4Container
     Person(usuario, "Usuário / Lojista", "Opera o sistema via navegador web ou aplicações clientes autorizadas.")
 
     Container_Boundary(c1, "Infraestrutura da Aplicação") {
-        Container(web, "Aplicação Web / API (Django 5.1)", "Python 3.12, Django, DRF", "Processa requisições HTTP, executa regras de negócio, simulador de preços e despacha tarefas.")
+        Container(web, "Aplicação Web / API (Django 6.1)", "Python 3.12, Django, DRF", "Processa requisições HTTP, executa regras de negócio, simulador de preços e despacha tarefas.")
         Container(auth, "Módulo de Segurança & Criptografia", "Fernet (AES-128-CBC), Argon2id e 2FA", "Gerencia chaves criptografadas de conectores, senhas e segundo fator.")
         Container(mock, "Mock Lab / Simulador", "Módulo Interno de Testes", "Permite simular APIs de marketplace para desenvolvimento offline e suíte de 213 testes.")
         ContainerDb(db_relacional, "Banco de Dados Relacional", "SQLite (dev) / PostgreSQL (prod)", "Persiste entidades de domínio: Lojas, Usuários, Produtos, Anúncios, Pedidos com ACID.")

@@ -5,7 +5,7 @@
 > Professor: Prof. Me. José Ceron
 
 [![Python Version](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
-[![Django Version](https://img.shields.io/badge/django-5.1-green.svg)](https://www.djangoproject.com/)
+[![Django Version](https://img.shields.io/badge/django-6.1-green.svg)](https://www.djangoproject.com/)
 [![Test Suite](https://img.shields.io/badge/tests-213%20passed-success.svg)](manage.py)
 [![Coverage](https://img.shields.io/badge/coverage-%3E%3D%2040%25-brightgreen.svg)](idd_v3.4/projeto/decisoes.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -46,7 +46,7 @@ O **Hub Central de Marketplaces** resolve essa dor ao centralizar a gestão de m
 
 ## Tecnologias e Stack
 
-- **Linguagem & Core:** Python 3.12 + Django 5.1
+- **Linguagem & Core:** Python 3.12 + Django 6.1
 - **API & Autenticação:** Django REST Framework (DRF), com acesso pela sessão do sistema. JWT desligado: nenhuma rota emite token
 - **Documentação de API:** drf-spectacular (Swagger UI / ReDoc / OpenAPI 3.0), só com login
 - **Front-end:** Django Templates + TailwindCSS / CSS Moderno + Componentes Interativos

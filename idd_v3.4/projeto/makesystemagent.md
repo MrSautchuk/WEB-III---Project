@@ -57,12 +57,12 @@
 
 | Item | Valor |
 | :--- | :--- |
-| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #026 |
+| Última atualização | 2026-12-27 — Claude Code (Opus 5.6), entrada #027 |
 | Fase | Adoção do padrão v3.4 **concluída** em 27/12/2026 (#023); itens de publicação adiados |
-| Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `bdc0e04`, com o v3.4 mesclado nos três repositórios |
-| Branch atual / PR aberto | `branch/correcoes-revisao` / nenhum |
+| Repositório Git | `web3-fatec-olimpia-2026-2/hub_central_marketplace` (público). `main` em `475ee1d`, com o v3.4 e a #026 mesclados nos três repositórios |
+| Branch atual / PR aberto | `branch/correcoes-webhooks` / nenhum |
 | Ambiente | WSL 2, Django 6.1.4, `.venv` e `.env` locais; SQLite local |
-| Testes (linha de base) | `pytest`: 467 aprovados, com e sem `.env`. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
+| Testes (linha de base) | `pytest`: 469 aprovados, com e sem `.env`. Com `DEBUG=True` ou `REDIS_URL`, `check` sem erros; `makemigrations --check` sem mudanças |
 | Segurança externa | Pendente de endereço público; cabeçalhos conferidos localmente com gunicorn (#019) |
 | Decisões pendentes do responsável | Seções 3 e 4 do ADR 014, a cargo da equipe; só na publicação: provedor de e-mail e KMS; itens **[PREENCHER]** do `project_spec.md` (§3.4) |
 | Próximo passo recomendado | Receber o cancelamento feito no marketplace e devolver as unidades (RN-05) |
@@ -256,6 +256,16 @@ Itens do Doc ① §23.1 e §23.4, feitos **antes da primeira funcionalidade de d
 ---
 
 ## 6. Registro de alterações (mais recente no topo)
+
+### [2026-12-28] #027 — Avisos de marketplace: segredo de exemplo e aviso sem assinatura
+
+- **Segredo de exemplo:** os textos do `.env.example` são públicos e valem como ausentes em todos os segredos do Mercado Livre, da Shopee e do Magalu, inclusive o da aplicação.
+- **Aviso sem assinatura no Mercado Livre:** só segue se for de pedido e de conta real e ativa, e o pedido continua sendo confirmado na API. O que é descartado não grava nada no banco.
+- **Resposta única a quem não assina:** é sempre a mesma, sem dizer se o pedido, o vendedor ou a conta existem. Aviso assinado continua registrado e com a resposta detalhada.
+- **Documentação:** `SECURITY.md`, `README.md` e `arquitetura.md` citavam versão antiga do Django e a biblioteca errada de leitura do `.env`.
+- **Pendência:** a tabela de avisos recebidos não tem limpeza automática.
+- **Testes:** dois novos e dois ajustados; suíte completa, 469 aprovados.
+- **Commit:** `4524da3`.
 
 ### [2026-12-27] #026 — Correções da revisão após o merge
 
