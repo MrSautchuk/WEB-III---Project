@@ -113,9 +113,12 @@ Proibido em qualquer diretiva: `'unsafe-inline'`, `'unsafe-eval'`, `'unsafe-hash
 ### 3.2. Regras do nonce
 
 1. **Gerado pelo Django a cada resposta** (`secrets.token_urlsafe(16)`, 128 bits). Nunca fixo, nunca reaproveitado, nunca gravado em log.
-2. **Uso nos templates:** `<script nonce="{{ csp_nonce }}" src="{% static 'js/app.js' %}" defer></script>`. Todo `<script>` e todo `<style>` dos layouts levam o nonce. Script ou estilo **inline** continuam proibidos por padrão (Doc ① §11.4). Quando inevitáveis, levam nonce e são justificados no plano.
+2. **Uso nos templates:** `<script nonce="{{ csp_nonce }}" src="{% static 'js/app.js' %}" defer></script>`. Todo `<script>` dos templates leva o nonce.
+   - **Nada embutido na página:** código em `static/js/`, estilo em `static/css/`. Valor do servidor vai por `data-*` ou `json_script`, nunca escrito dentro do código. O arquivo lê os `data-*` por `document.currentScript.dataset`.
+   - **Exceção:** só quando não houver como separar em arquivo. Exige as três coisas: registro no Doc ② §10.3 com o motivo, entrada na lista do teste (§7) e **nonce obrigatório**. `style=` e `on*=` nunca são exceção, porque não aceitam nonce.
+   - **Navegação parcial** (HTMX ou JavaScript que troca só o miolo da tela): só executa `<script src>` com o nonce daquela resposta; código embutido é descartado. Não reenvia formulário que a tela já tratou (`event.defaultPrevented`) e nunca leva o `csrfmiddlewaretoken` para o endereço, que fica em histórico e log.
 3. O nonce é **preguiçoso**: o Django só o coloca no cabeçalho se ele foi usado na renderização. Como as cascas do tema usam o nonce nos seus `<script>`, toda página HTML o recebe.
-4. **Cache:** página com nonce **nunca** vai para cache compartilhado (CDN ou proxy), senão o nonce se repete para todos. Página autenticada: `no-store` (§2, linha 11). Página pública: `Cache-Control: private` ou cache só de partes sem nonce.
+4. **Cache:** página com nonce **nunca** vai para cache compartilhado (CDN ou proxy), senão o nonce se repete para todos. Página autenticada: `no-store` (§2, linha 11). Página pública: `Cache-Control: private`, posto pelo middleware (§4.2), ou cache só de partes sem nonce.
 5. O nonce **não** protege conteúdo injetado dentro de um script que já tem nonce: dados para JavaScript sempre por `json_script` (Doc ① §15.3).
 6. **Estilos por JavaScript:** alterar `elemento.style.propriedade` (CSSOM) é permitido pela CSP, e é o que o Bootstrap e o seletor de cores do tema fazem. `setAttribute('style', …)` e HTML com `style=` são bloqueados.
 7. **Exceção por view:** `@csp_override(...)` e `@csp_report_only_override(...)` (`django.views.decorators.csp`) só com exceção registrada no Doc ② §10.2.
@@ -169,7 +172,7 @@ X_FRAME_OPTIONS = 'DENY'
 ```python
 # apps/core/middleware.py — cabeçalhos que o Django não envia (cabeçalho de segurança.md §2 e §4.2)
 from django.conf import settings
-from django.utils.cache import add_never_cache_headers
+from django.utils.cache import add_never_cache_headers, patch_cache_control
 
 PERMISSIONS_POLICY_PADRAO = {        # () = negado a todos; (self) = só a própria origem
     'accelerometer': '()', 'autoplay': '()', 'camera': '()', 'display-capture': '()',
@@ -208,8 +211,11 @@ class CabecalhosSegurancaMiddleware:
             if nome in resposta:
                 del resposta[nome]
         usuario = getattr(request, 'user', None)
-        if usuario is not None and usuario.is_authenticated and 'Cache-Control' not in resposta:
-            add_never_cache_headers(resposta)          # no-store em resposta autenticada sem política própria
+        if 'Cache-Control' not in resposta:
+            if usuario is not None and usuario.is_authenticated:
+                add_never_cache_headers(resposta)      # no-store em resposta autenticada sem política própria
+            elif "'nonce-" in resposta.get('Content-Security-Policy', ''):
+                patch_cache_control(resposta, private=True)     # proxy ou CDN repetiria o nonce para todos
         return resposta
 ```
 
@@ -247,7 +253,9 @@ A resposta do logout (POST) envia `Clear-Site-Data: "cache", "cookies", "storage
 
 1. **Uma só fonte por cabeçalho:** a aplicação envia os cabeçalhos desta tabela, inclusive em desenvolvimento e nos testes. O proxy **não** os duplica: dois cabeçalhos CSP viram a interseção das duas políticas, e dois HSTS diferentes geram comportamento imprevisível.
 2. **Sem versão exposta:** o proxy não revela produto nem versão (ex.: `server_tokens off;` no nginx) e não repassa `X-Powered-By`. O Django não envia `X-Powered-By`.
-3. **Estáticos e mídia servidos pelo proxy** recebem lá, no mínimo, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy` e cache longo com nome versionado.
+3. **Estáticos e mídia servidos pelo proxy** recebem lá, no mínimo, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy` e cache longo com nome versionado. Nunca `Access-Control-Allow-Origin: *`.
+   - **Com WhiteNoise**, que responde antes do middleware do `core`: `WHITENOISE_ALLOW_ALL_ORIGINS = False` (o padrão dele é aberto) e `WHITENOISE_ADD_HEADERS_FUNCTION`, uma **função** no `settings.py`, acrescentando `Cross-Origin-Resource-Policy`.
+   - **Com gunicorn**, que se identifica no cabeçalho `Server`: `gunicorn.conf.py` na raiz com `gunicorn.SERVER = 'web'`.
 4. **CDN ou proxy reverso** (ex.: Cloudflare, como no relatório de referência) pode acrescentar cabeçalhos. Conferir o resultado final na verificação externa (§8).
 
 ---
@@ -347,13 +355,21 @@ class CabecalhosSegurancaTests(TestCase):
         self.assertNotIn('Access-Control-Allow-Origin', r.headers)
 ```
 
+Acrescentar também, sem servidor publicado:
+
+- **nada embutido:** percorrer os templates (menos os de e-mail) e falhar com `<style>`, `style=`, `on*=`, `javascript:` ou `<script>` sem `src` e sem nonce; `application/json` é permitido. As exceções ficam em uma lista no próprio teste, vazia por padrão;
+- **CDN:** todo `<script>` e `<link>` de CDN com `integrity` e `crossorigin`;
+- **página pública e login em HTTPS**, com HSTS de um ano: todos os cabeçalhos da §2, `Cache-Control` com `private` ou `no-store` e HTTP redirecionado para HTTPS;
+- **estáticos** sem `Access-Control-Allow-Origin`;
+- **check de deploy** que avisa quando `SECURE_HSTS_SECONDS` fica abaixo de 31536000.
+
 Com CORS ligado, acrescentar: origem fora da lista não recebe `Access-Control-Allow-Origin`; origem da lista recebe o valor **exato** (nunca `*`); rota fora de `/api/` não recebe cabeçalho CORS; *preflight* (`OPTIONS`) devolve só os métodos permitidos. Acrescentar também: resposta autenticada traz `Cache-Control` com `no-store`, e o endpoint de relatórios responde `204`, recusa corpo acima de 16 KiB e aplica rate limit.
 
 ---
 
 ## 8. Verificação externa
 
-1. **Local**, antes do PR: `curl -sI https://127.0.0.1:8000/ | sort` (ou `http://` com `DEBUG=True`, sem HSTS).
+1. **Local**, antes do PR, com o servidor de produção (não o `runserver`), `DEBUG=False` e um domínio de exemplo em `ALLOWED_HOSTS`: `curl -s -o /dev/null -D - -H 'Host: <dominio>' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8000/`. Conferir a página pública, o login, um erro 404 e um arquivo estático. A nota só existe em endereço público: esta conferência antecipa o resultado, não o substitui.
 2. **Homologação e produção**, a cada deploy que mexa em cabeçalhos, CSP ou proxy:
    - [securityheaders.com](https://securityheaders.com), com **"Hide results"** marcado (o resultado não fica público) e **"Follow redirects"** marcado. Meta: **A+**.
    - Mozilla HTTP Observatory. Meta: **A+**.
@@ -365,10 +381,10 @@ Com CORS ligado, acrescentar: origem fora da lista não recebe `Access-Control-A
 ## 9. Checklist
 
 - [ ] CSP em Report-Only desde o primeiro commit; imposta antes do primeiro deploy público; sem `'unsafe-*'`.
-- [ ] Todo `<script>`/`<style>` das cascas com `nonce="{{ csp_nonce }}"`; nenhuma página com nonce em cache compartilhado.
+- [ ] Nada embutido nos templates; todo `<script>` com `nonce="{{ csp_nonce }}"`; exceção registrada e com nonce; nenhuma página com nonce em cache compartilhado.
 - [ ] Endpoint de relatórios de CSP com limite de corpo, rate limit e log sem dados sensíveis.
 - [ ] `CabecalhosSegurancaMiddleware` ativo: Permissions-Policy, CORP, COEP (Report-Only), Reporting-Endpoints, `no-store` em resposta autenticada.
-- [ ] Cabeçalhos obsoletos (`X-XSS-Protection`, `Expect-CT`, `Feature-Policy`) e `X-Powered-By` ausentes; proxy sem versão.
+- [ ] Cabeçalhos obsoletos (`X-XSS-Protection`, `Expect-CT`, `Feature-Policy`) e `X-Powered-By` ausentes; proxy e servidor de aplicação sem produto nem versão; estáticos sem CORS aberto.
 - [ ] HSTS de produção com meta de 1 ano; `preload` só por decisão registrada.
 - [ ] CORS ausente; se houver API entre origens, allowlist exata, só em `/api/`, sem credenciais por padrão.
 - [ ] Testes da §7 passando.
@@ -380,7 +396,10 @@ Com CORS ligado, acrescentar: origem fora da lista não recebe `Access-Control-A
 
 ### v3.4
 
-- Alinhamento de versão com o Doc ① e nomes de arquivos em minúsculas; o anexo passa a ficar em `padrao/` (Doc ① §0.4). Nenhuma regra deste anexo mudou.
+- Alinhamento de versão com o Doc ① e nomes de arquivos em minúsculas; o anexo passa a ficar em `padrao/` (Doc ① §0.4).
+- **Nada embutido** (§3.2): código e estilo só em arquivo; exceção exige registro, entrada na lista do teste e nonce. Navegação parcial descarta código embutido.
+- **Fora do alcance da nota A+** (§4.2 e §4.4): página pública com nonce em `Cache-Control: private`; WhiteNoise sem CORS aberto; gunicorn sem o nome do produto.
+- **Conferência antes de publicar** (§7 e §8): testes e medição local com o servidor de produção.
 
 ### v3.3
 

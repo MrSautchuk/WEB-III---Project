@@ -1690,7 +1690,7 @@ O Admin é ferramenta de backoffice técnico e **não substitui** a interface do
 
 - `templates/base.html` é uma **casca fina**: a estrutura vem do tema ativo (Seção 11.5). As cores vêm do `/tema.css` gerado pela aplicação, e a estrutura estática vem de `static/css/base.css`.
 - Bootstrap 5 e Bootstrap Icons por **CDN, com versão fixada e SRI** (`integrity` com o hash oficial da versão, `crossorigin="anonymous"`). Sem Node.js no WSL.
-- **Sem `style="..."` e sem `onclick="..."` inline** (a CSP os bloqueia). JS e CSS em arquivos estáticos.
+- **Nada embutido na página:** sem `style="..."`, `onclick="..."`, `<style>` ou `<script>` com código. JS e CSS só em arquivos estáticos. Exceção apenas para `<script>` ou `<style>`, registrada no Doc ② §10.3 e com **nonce obrigatório** (Anexo ①-A §3.2).
 - Tipografia: pilhas de fontes do sistema, por padrão. Fonte web externa é exceção: o host entra na CSP e é registrado no Doc ② §10.
 - O tema padrão do produto, os modelos habilitados e o briefing de design são definidos no Doc ② §4.
 
@@ -2138,7 +2138,7 @@ CDN somente em allowlist exata, **versão fixa**, com **SRI** e `crossorigin="an
 O detalhamento normativo está no **`cabeçalho de segurança.md`** (Anexo ①-A). Resumo do que é obrigatório:
 
 1. **Tabela-mestre** de cabeçalhos: CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, **`Permissions-Policy`**, `Cross-Origin-Opener-Policy`, **`Cross-Origin-Resource-Policy`**, `Cross-Origin-Embedder-Policy` (Report-Only no início) e `Cache-Control: no-store` em respostas autenticadas.
-2. **Nonce** novo a cada resposta em todo `<script>`/`<style>` das cascas; página com nonce nunca em cache compartilhado.
+2. **Nada embutido**, e **nonce** novo a cada resposta em todo `<script>`; exceção embutida só registrada e com nonce; página com nonce nunca em cache compartilhado.
 3. **Proibidos:** `'unsafe-inline'`, `'unsafe-eval'` e os cabeçalhos obsoletos `X-XSS-Protection`, `Expect-CT` e `Feature-Policy`; nenhuma versão de servidor exposta (`Server`, `X-Powered-By`).
 4. **CORS fechado por padrão** (nenhum `Access-Control-*`). API entre origens só com `django-cors-headers`, allowlist exata, restrita a `/api/` e sem credenciais por padrão. CORS não é autorização.
 5. **Meta:** A+ no securityheaders.com e no Mozilla Observatory, verificada a cada deploy que mexa em cabeçalhos e registrada no Doc ④.
@@ -4222,7 +4222,7 @@ Nunca registrar senhas, tokens, chaves, corpo sensível de webhook ou dados clí
 | 12 | `check --deploy` sem avisos injustificados. |
 | 13 | **Tema:** Destaque do T10 abaixo de 4,5:1 é trocado pelo mais próximo que passa; nenhum tema é gravado com contraste reprovado; valor fora de `#RRGGBB` ou opção fora da lista fechada é rejeitado (sem injeção de CSS). Os 10 modelos e as 20 paletas passam na Seção 11.7 nos 6 tons, inclusive os derivados. No T10, cores extremas (branco, preto, amarelo) também passam, e a prévia mostra as mesmas cores que o servidor grava. |
 | 14 | **Tema:** `/tema.css` é público, versionado e `text/css`; trocar tema, cor ou layout muda o CSS e a variante renderizada **sem editar páginas de domínio**; com configuração ausente aplica o padrão. |
-| 15 | **Sem estilo inline:** nenhuma página renderizada emite `style=` ou `onclick=`. |
+| 15 | **Nada embutido:** nenhum template traz `style=`, `on*=`, `<style>` ou `<script>` com código; exceção só registrada e com nonce (Anexo ①-A §7). |
 | 16 | **Login:** a ordem do formulário segue a Seção 16.2 (o link "Esqueci minha senha" vem depois do botão Entrar, no DOM). |
 | 17 | **Visibilidade pública:** ativa → `/` mostra a landing; desativada → `/` mostra o login e as páginas controláveis respondem `404`; as páginas sempre acessíveis continuam acessíveis. |
 | 18 | **Tenancy:** com modo diferente de `single`, usuário de um tenant não acessa recurso, arquivo, exportação nem configuração de outro (`404`); em `single`, o resolvedor devolve o tenant fixo. |
@@ -4592,6 +4592,7 @@ O documento `dev_environment_guidelines.txt` permanece como registro de análise
 Revisão de 27/12/2026, com base na decisão do responsável.
 
 - **`makesystemagent.md` é a primeira leitura do agente** (7.8 e 23.1), em toda sessão e em projeto novo; a entrada #001 vem antes de qualquer outra alteração.
+- **Nada embutido na página** (11.4, 14.7 e Anexo ①-A): código e estilo só em arquivo; exceção registrada e com nonce obrigatório.
 - **2FA sem biblioteca de terceiro** (16.5 e 22.2): módulo próprio em `padrao/totp_2fa/`, com o TOTP da RFC 6238 e o desenho do QR code; `segno`, `pyotp` e `qrcode` só por ADR.
 - **Temas** (Seções 11.5 a 11.12): quarta cor **Barras**, **tela de escolha com visualização ao vivo obrigatória** (`temas/exemplo-dinamico.html`), T10 com escolha de Fundos e Destaques e o restante calculado, 6 tons por modelo com Tom 3 como padrão, **Profissional passa a T01** (padrão) e Alegre a T05, T10 com paleta inicial própria (azul vivo, no Escuro), derivados com contraste medido e novas paletas de T01 a T09. Imagem única em `temas/temas.md` e cálculo em `temas/temas.py`.
 - **Dependências separadas por ambiente** (3.2): `requirements.txt` só com o que a produção usa; `requirements.dev.txt` com o que é exclusivo de desenvolvimento. `pip freeze > requirements.txt` fica restrito à criação do projeto.
