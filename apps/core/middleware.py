@@ -1,7 +1,7 @@
 # Os códigos foram gerados com auxilio de I.A.
 """Cabeçalhos que o Django não envia (cabeçalho de segurança.md, §2 e §4.2)."""
 from django.conf import settings
-from django.utils.cache import add_never_cache_headers
+from django.utils.cache import add_never_cache_headers, patch_cache_control
 
 PERMISSIONS_POLICY_PADRAO = {        # () = negado a todos; (self) = só a própria origem
     'accelerometer': '()', 'autoplay': '()', 'camera': '()', 'display-capture': '()',
@@ -34,6 +34,9 @@ class CabecalhosSegurancaMiddleware:
             if nome in resposta:
                 del resposta[nome]
         usuario = getattr(request, 'user', None)
-        if usuario is not None and usuario.is_authenticated and 'Cache-Control' not in resposta:
-            add_never_cache_headers(resposta)          # tela com login não fica guardada no navegador nem no proxy
+        if 'Cache-Control' not in resposta:
+            if usuario is not None and usuario.is_authenticated:
+                add_never_cache_headers(resposta)      # tela com login não fica guardada no navegador nem no proxy
+            elif "'nonce-" in resposta.get('Content-Security-Policy', ''):
+                patch_cache_control(resposta, private=True)     # proxy ou CDN repetiria o nonce para todos
         return resposta

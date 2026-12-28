@@ -506,7 +506,7 @@
                     if (scriptType === 'application/json') {
                         return;
                     }
-                    if (!nonceDaResposta || oldScript.nonce !== nonceDaResposta) {
+                    if (!nonceDaResposta || oldScript.nonce !== nonceDaResposta || !oldScript.src) {     // embutido não roda
                         oldScript.remove();
                         return;
                     }
@@ -518,13 +518,6 @@
                     });
                     newScript.nonce = nonceDaPagina;
                     newScript.async = false;    // mantém a ordem quando a tela traz mais de um arquivo
-                    // Se o script registrava DOMContentLoaded, executa imediatamente pois o DOM jÃ¡ carregou
-                    let code = oldScript.textContent || '';
-                    code = code.replace(
-                        /document\.addEventListener\(\s*['"]DOMContentLoaded['"]\s*,\s*/g,
-                        '((fn) => { fn(); })('
-                    );
-                    newScript.textContent = code;
                     oldScript.parentNode.replaceChild(newScript, oldScript);
                 });
             };
@@ -548,7 +541,7 @@
     // Intercepta formulÃ¡rios GET (filtros e buscas) dentro do painel para transicionar sem recarregar
     document.addEventListener('submit', evento => {
         const form = evento.target;
-        if (!(form instanceof HTMLFormElement)) {
+        if (evento.defaultPrevented || !(form instanceof HTMLFormElement)) {     // a tela já tratou o envio
             return;
         }
         const insideLayout = form.closest('#fokus-dynamic-view');
@@ -556,7 +549,9 @@
         if (insideLayout && method === 'get') {
             evento.preventDefault();
             const action = form.getAttribute('action') || window.location.pathname;
-            const params = new URLSearchParams(new FormData(form)).toString();
+            const dados = new URLSearchParams(new FormData(form));
+            dados.delete('csrfmiddlewaretoken');        // o token nunca vai para o endereço
+            const params = dados.toString();
             const targetUrl = params ? `${action}?${params}` : action;
             navigateFokusPage(targetUrl, true);
         }

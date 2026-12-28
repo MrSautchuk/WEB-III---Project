@@ -383,6 +383,14 @@ STATICFILES_DIRS = [
 # Em ambiente de teste automatizado (pytest/manage.py test), usa StaticFilesStorage padrão
 # para não exigir manifesto estático gerado por collectstatic durante a renderização de views nos testes.
 
+WHITENOISE_ALLOW_ALL_ORIGINS = False                  # sem Access-Control-Allow-Origin: * nos estáticos (CORS fechado)
+
+
+def WHITENOISE_ADD_HEADERS_FUNCTION(headers, path, url):          # noqa: N802 — nome exigido pelo WhiteNoise
+    """O WhiteNoise responde antes do CabecalhosSegurancaMiddleware; aqui entra o que faltaria nos arquivos."""
+    headers['Cross-Origin-Resource-Policy'] = 'same-origin'
+
+
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",

@@ -6,14 +6,15 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from wsgiref.headers import Headers
 
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from apps.core.rede import checar_admin
+from apps.core.rede import checar_admin, checar_hsts
 from apps.core.testes_apoio import entrar
 from apps.tenancy.models import PerfilUsuario
 
@@ -81,17 +82,75 @@ class CabecalhosTests(TestCase):
 
 
 class TemplatesCompativeisComCspTests(SimpleTestCase):
-    def test_sem_estilo_nem_evento_embutido_e_com_nonce(self):
-        for arquivo in Path(settings.BASE_DIR, 'templates').rglob('*.html'):
+    """Nada embutido. Exceção exige registro no Doc ② §10.3, entrada aqui e nonce."""
+    EXCECOES_COM_NONCE = ()
+
+    def test_sem_nada_embutido_e_com_nonce(self):
+        base = Path(settings.BASE_DIR, 'templates')
+        for arquivo in base.rglob('*.html'):
             if 'emails' in arquivo.parts:
                 continue
             texto = arquivo.read_text(encoding='utf-8')
-            with self.subTest(arquivo=arquivo.name):
-                self.assertNotRegex(texto, r'<[^<>]*\sstyle="', 'use uma classe CSS')
-                self.assertNotRegex(texto, r'\son[a-z]+="|javascript:', 'use addEventListener')
+            with self.subTest(arquivo=str(arquivo.relative_to(base))):
+                self.assertNotRegex(texto, r'<[^<>]*\sstyle\s*=', 'use uma classe CSS')
+                self.assertNotRegex(texto, r'\son[a-z]+\s*=\s*["\']|javascript:', 'use addEventListener')
                 for tag in re.findall(r'<(?:script|style)\b[^>]*>', texto):
-                    if 'application/json' not in tag:
-                        self.assertIn('csp_nonce', tag)
+                    if 'application/json' in tag:
+                        continue
+                    self.assertIn('nonce="{{ csp_nonce }}"', tag)
+                    if str(arquivo.relative_to(base)) not in self.EXCECOES_COM_NONCE:
+                        self.assertIn(' src="', tag, 'mova o código para static/')
+
+    def test_arquivo_de_cdn_tem_integridade(self):
+        for arquivo in Path(settings.BASE_DIR, 'templates').rglob('*.html'):
+            for tag in re.findall(r'<(?:script|link)\b[^>]*cdn\.jsdelivr[^>]*>', arquivo.read_text(encoding='utf-8')):
+                with self.subTest(arquivo=arquivo.name):
+                    self.assertIn('integrity="sha384-', tag)
+                    self.assertIn('crossorigin="anonymous"', tag)
+
+
+class NotaAMaisTests(TestCase):
+    """O que securityheaders.com e o Observatory cobram, na página pública e no login."""
+
+    def setUp(self):
+        cache.clear()
+
+    @override_settings(SECURE_HSTS_SECONDS=31536000, SECURE_HSTS_INCLUDE_SUBDOMAINS=True, SECURE_SSL_REDIRECT=True)
+    def test_paginas_publicas_em_https(self):
+        for url in ('/', reverse('login')):
+            with self.subTest(url=url):
+                r = self.client.get(url, secure=True)
+                self.assertEqual(r.status_code, 200)
+                for nome in OBRIGATORIOS:
+                    self.assertIn(nome, r.headers)
+                self.assertEqual(r['Strict-Transport-Security'], 'max-age=31536000; includeSubDomains')
+                self.assertIn("default-src 'self'", r['Content-Security-Policy'])
+                self.assertRegex(r['Cache-Control'], 'private|no-store')          # o nonce não vai para CDN
+                self.assertNotIn('Access-Control-Allow-Origin', r.headers)
+        r = self.client.get('/')
+        self.assertEqual((r.status_code, r['Location']), (301, 'https://testserver/'))
+
+    def test_estatico_sem_cors_aberto(self):
+        from whitenoise.middleware import WhiteNoiseMiddleware
+        ouvinte = WhiteNoiseMiddleware(lambda r: None)
+        cabecalhos = Headers()
+        ouvinte.add_headers_function(cabecalhos, 'x.css', '/static/x.css')
+        self.assertFalse(ouvinte.allow_all_origins)
+        self.assertEqual(cabecalhos['Cross-Origin-Resource-Policy'], 'same-origin')
+
+    def test_aviso_de_hsts_curto(self):
+        for https, segundos, avisos in ((True, 3600, 1), (True, 31536000, 0), (False, 0, 0)):
+            with self.settings(HTTPS_OBRIGATORIO=https, SECURE_HSTS_SECONDS=segundos):
+                self.assertEqual(len(checar_hsts(None)), avisos)
+
+    def test_navegacao_interna_nao_reenvia_nem_expoe_o_token(self):
+        codigo = Path(settings.BASE_DIR, 'static/js/app.js').read_text(encoding='utf-8')
+        self.assertIn('evento.defaultPrevented ||', codigo)
+        self.assertIn("delete('csrfmiddlewaretoken')", codigo)
+        self.assertIn('|| !oldScript.src', codigo)
+
+    def test_ficha_do_anuncio_nao_interpreta_o_nome_do_produto(self):
+        self.assertNotIn('innerHTML = `', Path(settings.BASE_DIR, 'static/js/telas/anuncio-detail.js').read_text())
 
 
 class HttpsTests(SimpleTestCase):

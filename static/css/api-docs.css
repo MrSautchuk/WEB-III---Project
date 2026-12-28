@@ -1,0 +1,5 @@
+/* Os códigos foram gerados com auxilio de I.A. */
+html { box-sizing: border-box; }
+*, *::after, *::before { box-sizing: inherit; }
+body { margin: 0; }
+body.swagger { background: #fafafa; overflow-y: scroll; }

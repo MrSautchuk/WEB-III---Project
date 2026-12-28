@@ -1,51 +1,21 @@
+{% load static %}<!DOCTYPE html>
 <!-- Os códigos foram gerados com auxilio de I.A. -->
-<!DOCTYPE html>
-<html>
+<html lang="pt-br">
   <head>
-    {% block head %}
     <title>{{ title|default:"Redoc" }}</title>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;700&family=Roboto:wght@300;400;700&display=swap">
-    <style nonce="{{ csp_nonce }}">
-      {# Redoc doesn't change outer page styles. #}
-      body { margin: 0; padding: 0; }
-    </style>
-    {% endblock head %}
+    <link rel="stylesheet" href="{% static 'css/api-docs.css' %}">
   </head>
   <body>
-    {% block body %}
-    {% if settings %}
     <div id="redoc-container"></div>
-    <script nonce="{{ csp_nonce }}">
-      // O Redoc cria os próprios blocos de estilo; sem o nonce, a CSP os bloqueia
-      const criarElemento = document.createElement.bind(document);
-      document.createElement = (nome, opcoes) => {
-        const elemento = criarElemento(nome, opcoes);
-        if (String(nome).toLowerCase() === 'style') { elemento.nonce = "{{ csp_nonce }}"; }
-        return elemento;
-      };
-    </script>
+    {# settings vem do servidor (REDOC_UI_SETTINGS), nunca de quem usa #}
+    <script id="redoc-opcoes" type="application/json">{{ settings|default:"{}"|safe }}</script>
+    <script nonce="{{ csp_nonce }}" src="{% static 'js/api/estilo-com-nonce.js' %}"></script>
     <script nonce="{{ csp_nonce }}" src="{{ redoc_standalone }}"></script>
-    <script nonce="{{ csp_nonce }}">
-      const redocSettings = {{ settings|safe }};
-      Redoc.init("{{ schema_url }}", redocSettings, document.getElementById('redoc-container'))
-    </script>
-    {% else %}
-    <redoc spec-url="{{ schema_url }}"></redoc>
-    <script nonce="{{ csp_nonce }}">
-      // O Redoc cria os próprios blocos de estilo; sem o nonce, a CSP os bloqueia
-      const criarElemento = document.createElement.bind(document);
-      document.createElement = (nome, opcoes) => {
-        const elemento = criarElemento(nome, opcoes);
-        if (String(nome).toLowerCase() === 'style') { elemento.nonce = "{{ csp_nonce }}"; }
-        return elemento;
-      };
-    </script>
-    <script nonce="{{ csp_nonce }}" src="{{ redoc_standalone }}"></script>
-    {% endif %}
-    {% endblock body %}
+    <script nonce="{{ csp_nonce }}" src="{% static 'js/api/redoc-iniciar.js' %}" data-url="{{ schema_url }}"></script>
   </body>
 </html>

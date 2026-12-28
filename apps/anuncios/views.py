@@ -209,6 +209,10 @@ class AnuncioDetailView(LoginRequiredMixin, ModuloRequeridoMixin, RBACFuncionali
         context['form_composicao'] = AnuncioComposicaoForm(anuncio=self.object)
         # Calcula a cota física disponível a partir do inventário atual
         context['cota_calculada'] = self.object.calcular_cota_disponivel()
+        context['composicao_dados'] = [
+            {'id': str(i.public_id), 'nome': i.produto.nome, 'sku': i.produto.sku,
+             'estoque': i.produto.estoque or 0, 'quantidade': i.quantidade}
+            for i in self.object.itens_composicao.select_related('produto')]
         # Carrega os últimos 30 registros da trilha de auditoria do ciclo de sincronização
         context['historicos_ciclo'] = so_o_registro(
             self.request, self.object.historico_ciclo.select_related('usuario').order_by('-criado_em'))[:30]

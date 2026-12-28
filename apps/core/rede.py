@@ -65,3 +65,14 @@ def checar_admin(app_configs, **kwargs):
         return []
     return [Warning('O Admin está no endereço padrão /admin/, o primeiro que os robôs procuram.',
                     hint='Defina ADMIN_URL no .env com um caminho próprio.', id='core.W011')]
+
+
+HSTS_UM_ANO = 31536000
+
+
+@register(Tags.security, deploy=True)
+def checar_hsts(app_configs, **kwargs):
+    if not settings.HTTPS_OBRIGATORIO or settings.SECURE_HSTS_SECONDS >= HSTS_UM_ANO:
+        return []
+    return [Warning('HSTS abaixo de um ano: a nota A+ não se sustenta.',
+                    hint='Com o HTTPS estável, suba SECURE_HSTS_SECONDS no .env até 31536000.', id='core.W012')]

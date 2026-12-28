@@ -1,5 +1,6 @@
 <!-- Os códigos foram gerados com auxilio de I.A. -->
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Mercado Livre Conectado com Sucesso — Hub Marketplaces{% endblock %}
 
@@ -43,19 +44,5 @@
     </div>
 </div>
 
-<script nonce="{{ csp_nonce }}">
-  let segundos = 3;
-  const el = document.getElementById('contador');
-  const timer = setInterval(function() {
-    segundos--;
-    if (el) el.textContent = segundos;
-    if (segundos <= 0) {
-      clearInterval(timer);
-    }
-  }, 1000);
-
-  setTimeout(function() {
-    window.location.href = "{% url 'core:home' %}";
-  }, 3000);
-</script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/callback-sucesso.js' %}?v=20261228" data-url="{% url 'core:home' %}"></script>
 {% endblock %}

@@ -1,5 +1,6 @@
 <!-- Os códigos foram gerados com auxilio de I.A. -->
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{{ produto.sku }} — {{ produto.nome }} — Hub Marketplaces{% endblock %}
 
@@ -351,17 +352,5 @@
     </div>
 </div>
 
-<script nonce="{{ csp_nonce }}">
-document.addEventListener('DOMContentLoaded', function() {
-    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
-    const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
-
-    const selectAll = document.getElementById('selectAllAnuncios');
-    if (selectAll) {
-        selectAll.addEventListener('change', function() {
-            document.querySelectorAll('.check-anuncio').forEach(cb => cb.checked = selectAll.checked);
-        });
-    }
-});
-</script>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/telas/produto-detail.js' %}?v=20261228"></script>
 {% endblock %}
